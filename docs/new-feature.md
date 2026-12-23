@@ -502,8 +502,8 @@ func TestANotice(t *testing.T) {
 make check
 ```
 
-`make check` runs the same checks as CI. The tests should be run with this command or with `make test-db`, as
-`go test ./...` skips the tests that need the database.
+`make check` runs the lint, the tests, and the build. CI also runs the browser tests, which can be run with `make e2e`.
+The Go tests should be run with `make check` or `make test-db`, as `go test ./...` skips the tests that need the database.
 
 ## Common errors
 

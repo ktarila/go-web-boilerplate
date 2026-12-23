@@ -70,7 +70,7 @@ All the commands are listed by `make`. The following are used frequently:
 | `make migration NAME=add_orders` | creates a migration |
 | `make sqlc` | generates Go code from the SQL. `make dev` also does this when a file is saved |
 | `make openapi` | generates the types of the React app from the Go routes |
-| `make check` | runs the same checks as CI |
+| `make check` | runs the lint, tests, and build. CI runs this and `make e2e` |
 | `make e2e` | runs the browser tests |
 | `make admin EMAIL=you@example.com` | creates an administrator |
 | `go run ./cmd/app` | lists the commands of the application, as `bin/console` does |

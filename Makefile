@@ -170,7 +170,7 @@ run: build
 
 #@ Quality
 
-## check: everything CI runs
+## check: lint, generated code, tests and build (CI runs this and e2e)
 .PHONY: check
 check: lint generated test-db web-check
 
