@@ -97,6 +97,21 @@ func (h *Handlers) openTicket(w http.ResponseWriter, r *http.Request) {
 }
 ```
 
+### The route table
+
+That first line is one entry in the route table. Symfony collects its routes from
+attributes when it builds the cache. Here a route is a value, each file in
+`internal/server/api` returns a list of them, and `Routes` joins the lists. Four
+things read the table:
+
+- **startup**, which refuses a route that does not say who may call it
+- **the router**, which wraps every handler in the check on roles
+- **the OpenAPI document**, and from it the TypeScript types
+- **the page**, which shows a link or a button only to those whose roles allow the
+  call: `<Can op="openTicket">`
+
+There is no `debug:router`. The list is at http://localhost:8090/api/docs/.
+
 ## Kernel events and middleware
 
 ```php
