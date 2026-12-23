@@ -1,25 +1,26 @@
 # auth
 
-*In Symfony: the Security component's hashers and token handlers.*
+*In Symfony: the password hashers and token handlers of the Security component.*
 
-How signing in works, without knowing what a user is: [`users`](../users) does.
+This package signs and verifies tokens and hashes passwords. It has no information about
+users, which are managed by [`users`](../users).
 
 | | |
 |---|---|
-| `token.go` | the access token: a signed JWT, good for 15 minutes |
+| `token.go` | the access token, which is a signed JWT that lasts for 15 minutes |
 | `secret.go` | password hashes (bcrypt), the rules for a new password, and random secrets |
 
-**Tokens, not server-side sessions in memory.** Any instance can check a token, so
-you can run several behind a load balancer, with no sticky sessions, and replace
-one without signing anybody out. They need the same `APP_SECRET` and the same
-database.
+**Tokens are used instead of sessions in memory.** Any instance can verify a token, so several
+instances can run behind a load balancer without sticky sessions, and an instance can be
+replaced without signing users out. The instances must have the same `APP_SECRET` and use the
+same database.
 
-A browser holds two things. The access token is kept in memory and sent with
-every call. The refresh cookie is `HttpOnly`, lasts longer, and is exchanged for
-a new token, and a new cookie, when the old one runs out.
+The browser has two tokens. The access token is kept in memory and sent with each request. The
+refresh token is stored in an `HttpOnly` cookie and is exchanged for a new access token, and a
+new refresh token, when the access token expires.
 
-The token names a sign-in and nothing else. Who the person is, and their roles,
-are read from Postgres on every request, in one query. That is why signing out,
-deactivating someone or changing their roles takes effect at once. To do without
-that query, put the user and roles in the token (`Issue`, and `Authenticate` in
-[`users`](../users)), and accept that such a change can take up to 15 minutes.
+The access token contains the ID of the sign-in. The user and the user's roles are read from
+Postgres for each request, with one query. Thus, signing out, deactivating an account, or
+changing its roles takes effect immediately. This query can be avoided by storing the user and
+roles in the token (in `Issue`, and in `Authenticate` in [`users`](../users)). However, such a
+change could then take up to 15 minutes to apply.

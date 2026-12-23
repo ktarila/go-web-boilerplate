@@ -1,16 +1,14 @@
 # live
 
-Keeps what is on screen up to date.
+This folder contains the code that updates open pages when data changes.
 
-`useLive` listens to `GET /api/v1/events`. The server says only which table has
-changed, and every query whose key starts with that table is fetched again. So a
-page gets this for nothing, if its keys are named that way:
+`useLive` listens to `GET /api/v1/events`. The server sends the name of the table that has changed, and queries whose key starts with that
+name are requested again. A page is therefore updated automatically if its query keys follow this convention:
 
 ```ts
 queryKey: ['tickets', id]
 ```
 
-`sse.ts` reads the stream. The browser's own `EventSource` cannot send an
-`Authorization` header, so it is not used.
+`sse.ts` reads the stream. The browser's `EventSource` is not used because it cannot send an `Authorization` header.
 
-The server's half is [`internal/live`](../../../internal/live).
+The server side is in [`internal/live`](../../../internal/live).

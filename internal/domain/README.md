@@ -1,27 +1,27 @@
 # domain
 
-*In Symfony: the small shared classes: roles, exceptions, a paginator.*
+*In Symfony: shared classes such as roles, exceptions, and a paginator.*
 
-Words every other package uses. It imports nothing of ours, so anything may
-import it.
+This package contains types that are used by the other packages. It imports no other package from the
+application, so it can be imported from any of them.
 
 | | |
 |---|---|
-| `domain.go` | the errors, a page of a list, ids, the time zone |
-| `roles.go` | the roles, and which include which (`role_hierarchy`) |
-| `actor.go` | `Actor`: who is acting, whether a person, a command or a job |
-| `search.go` | what a search box sends |
+| `domain.go` | errors, a page of a list, IDs, and the time zone |
+| `roles.go` | the roles and their hierarchy (`role_hierarchy`) |
+| `actor.go` | `Actor`, which is the user, command, or job that performs an action |
+| `search.go` | the values sent by a search box |
 
-An error here is an answer. A module returns one, and the server turns it into a
-response, so no module knows about HTTP:
+A module reports a problem by returning one of the errors below, and the server converts the error into a
+response. Thus, the modules do not depend on HTTP.
 
-| Return | HTTP | What the person sees |
+| Error | HTTP status | Shown to the user |
 |---|---|---|
 | `domain.FieldErrors{"title": "…"}` | 422 | a message under the field |
 | `domain.Rule("…")` | 409 | the message |
-| `domain.ErrForbidden` | 403 | not allowed |
-| `domain.ErrNotFound` | 404 | not found |
-| anything else | 500 | an apology; the error itself goes to the log |
+| `domain.ErrForbidden` | 403 | a message that the action is not allowed |
+| `domain.ErrNotFound` | 404 | a message that the record was not found |
+| any other error | 500 | a general message. The error is written to the log |
 
-**To add a role:** `roles.go`, the check on `users.roles` in a new migration, and
+**To add a role:** add it to `roles.go`, to the check on `users.roles` in a new migration, and to
 `frontend/src/lib/roles.ts`.

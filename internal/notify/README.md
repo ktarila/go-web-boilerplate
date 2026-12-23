@@ -2,7 +2,7 @@
 
 *In Symfony: Notifier.*
 
-Tells people things: a notification under the bell, and the same words by email.
+This package notifies users in the application and by email.
 
 ```go
 t.notify.Send(ctx, q, []string{agentID}, notify.Message{
@@ -10,6 +10,6 @@ t.notify.Send(ctx, q, []string{agentID}, notify.Message{
 })
 ```
 
-`Send` takes the caller's transaction, so nobody hears of something that did not
-happen. Whoever caused it should not be in the list. `WithRole` finds everyone
-holding a role. An admin can turn the emails off in Settings.
+`Send` uses the transaction of the caller, so a notification is saved together with the change it describes. The
+user who made the change should be left out of the list. `WithRole` returns the users who have a role. An
+administrator can disable the emails in Settings.

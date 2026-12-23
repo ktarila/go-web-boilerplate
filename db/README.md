@@ -1,38 +1,39 @@
 # db
 
-*In Symfony: `migrations/` and the queries inside your repositories.*
+*In Symfony: `migrations/` and the queries inside repositories.*
 
-The database, in SQL you write yourself. There are no entities: a table is
-described once, in its migration.
+This folder contains the database schema and queries, written in SQL. There are no
+entity classes. Each table is described in its migration.
 
 | | |
 |---|---|
-| `migrations/` | the schema, in order. Each file has an `Up` and a `Down` |
-| `queries/` | the SQL the app runs, one file per subject |
-| `migrate.go` | applies the migrations. They are inside the binary |
-| `dbtest/` | gives each test a migrated database of its own |
+| `migrations/` | the schema, in order. Each file has an `Up` and a `Down` section |
+| `queries/` | the SQL used by the application, with one file per subject |
+| `migrate.go` | applies the migrations, which are embedded in the binary |
+| `dbtest/` | gives each test its own migrated database |
 
-[sqlc](https://sqlc.dev) reads both folders and writes a Go function for each
-query into [`internal/store`](../internal/store). It checks the SQL against the
-migrations, so a misspelt column is found when you save, not when a page loads.
+[sqlc](https://sqlc.dev) reads both folders and generates a Go function for each query in
+[`internal/store`](../internal/store). The SQL is checked against the migrations, so a
+misspelt column is reported when the code is generated.
 
-**To change the schema:** `make migration NAME=add_orders`, fill the file in,
-then `make migrate`. Check that `go run ./cmd/app db:rollback` undoes it. Never
-edit a migration that has run anywhere but your own machine.
+**To change the schema:** run `make migration NAME=add_orders`, complete the new file, and
+run `make migrate`. The `Down` section can be tested with `go run ./cmd/app db:rollback`. A
+migration that has been applied to a shared database should not be edited.
 
-**To add a query:** write it in `queries/`, then `make sqlc`:
+**To add a query:** write it in `queries/` and run `make sqlc`:
 
 ```sql
 -- name: GetTicket :one
 SELECT * FROM tickets WHERE id = @id;
 ```
 
-`:one` returns a row, `:many` a list, `:exec` only an error, and `:execrows` how
-many rows changed. `@id` is a parameter; `sqlc.narg('id')` is one that may be
-null. `make dev` runs sqlc for you whenever you save a `.sql` file.
+`:one` returns a row, `:many` returns a list, `:exec` returns an error value, and `:execrows`
+returns the number of rows changed. `@id` is a parameter, and `sqlc.narg('id')` is a
+parameter that may be null. While `make dev` is running, sqlc runs whenever a `.sql` file is
+saved.
 
-**The audit trigger.** A table with this line has every change recorded, and
-open pages hear of it at once. The argument lists columns to leave out:
+**The audit trigger.** Changes to a table that has this trigger are recorded in the audit
+log and announced to open pages. The argument lists the columns to leave out:
 
 ```sql
 CREATE TRIGGER tickets_audit AFTER INSERT OR UPDATE OR DELETE ON tickets

@@ -2,8 +2,8 @@
 
 *In Symfony: RateLimiter.*
 
-Slows down guessing: so many tries, for so long, for each key. Signing in uses
-it, by address and by email.
+This package limits the number of attempts for a key within a period. It is used for signing in and for
+password reset emails, with the email address, the IP address, or both as the key.
 
 ```go
 if !s.resets.Take(email) {
@@ -11,10 +11,10 @@ if !s.resets.Take(email) {
 }
 ```
 
-It is a sliding window: for each key it keeps the times of the recent tries, and
-`Take` says no once there are too many. `Forget` clears a key after a success.
+The limiter uses a sliding window. For each key, it stores the times of recent attempts, and `Take` returns
+false when the maximum has been reached. `Forget` clears a key after a successful attempt.
 
-It counts in memory, which is a good start and needs no other service. A restart
-forgets, and each instance counts for itself, so three instances allow up to three
-times as many tries. If that matters to you, keep the counts in Postgres or Redis
-behind the same two methods.
+The counts are stored in memory, which is a suitable starting point, as no additional service is required.
+However, the counts are lost when the application restarts, and each instance keeps its own. For example, three
+instances may allow up to three times as many attempts. If exact limits are required, the counts can be moved to
+Postgres or Redis behind the same two methods.

@@ -1,18 +1,18 @@
 # From Symfony to Go
 
-Where each thing you know lives in this project, and what is different about it.
+This guide lists common Symfony concepts, their equivalents in this project, and the main differences between them.
 
-## The map
+## Overview
 
-| Symfony | Here | |
+| Symfony | Equivalent | |
 |---|---|---|
 | `bin/console`, Console commands | cobra, in `internal/cli` | [README](../internal/cli/README.md) |
-| `services.yaml`, autowiring | `internal/app`, written by hand | [README](../internal/app/README.md) |
+| `services.yaml`, autowiring | `internal/app`, where services are created explicitly | [README](../internal/app/README.md) |
 | `.env`, parameters | `.env`, `internal/config` | [README](../internal/config/README.md) |
 | Controllers, `#[Route]` | `internal/server/api` | [README](../internal/server/api/README.md) |
 | Kernel events | middleware | [README](../internal/server/middleware/README.md) |
-| `access_control` | each route's `Access` | [README](../internal/server/route/README.md) |
-| The session, the firewall's `stateless: true` | a signed token, in `internal/auth` | [README](../internal/auth/README.md) |
+| `access_control` | the `Access` of each route | [README](../internal/server/route/README.md) |
+| Sessions, and a firewall with `stateless: true` | a signed token, in `internal/auth` | [README](../internal/auth/README.md) |
 | Voters | each module's `voter.go` | [README](../internal/authz/README.md) |
 | `role_hierarchy` | `internal/domain/roles.go` | [README](../internal/domain/README.md) |
 | `switch_user` | impersonation, in `internal/users` | [README](../internal/users/README.md) |
@@ -33,15 +33,15 @@ Where each thing you know lives in this project, and what is different about it.
 | Loggable | a Postgres trigger, read by `internal/audit` | [README](../internal/audit/README.md) |
 | NelmioApiDoc | `internal/server/apidoc` | [README](../internal/server/apidoc/README.md) |
 | Twig, AssetMapper | React and Vite, in `frontend` | [README](../frontend/README.md) |
-| Monolog | `log/slog`, from Go's own library | |
+| Monolog | `log/slog`, from Go's standard library | |
 | PHPUnit, `KernelTestCase` | `go test`, `internal/apptest` | [README](../internal/apptest/README.md) |
 | Composer | `go.mod` | |
-| the `var/cache` warm-up | the compiler | |
-| the profiler | none: read the log, and `make psql` | |
+| Compiling the container (`cache:warmup`) | the Go compiler | |
+| The profiler | no equivalent. The log and `make psql` can be used | |
 
 ## Dependency injection
 
-Symfony reads your constructor and finds the services. In Go you pass them.
+Symfony reads the constructor of a service and finds its dependencies. In Go, the dependencies are passed explicitly.
 
 ```php
 final class TicketService
@@ -60,20 +60,19 @@ func New(db *postgres.DB, decider *authz.Decider, notifier *notify.Notifier) *Ti
 }
 ```
 
-It is the same idea, constructor injection, without the container. The call that a
-container would make for you is in `internal/app/app.go`:
+Both examples use constructor injection. The call that Symfony's container makes automatically is written in
+`internal/app/app.go`:
 
 ```go
 a.Tickets = tickets.New(db, authz.NewDecider(tickets.Vote), a.Notify)
 ```
 
-You write one line for each service. In return there is no cache to clear, a
-missing service is a compile error, and the order things start in is the order you
-read.
+One line is written for each service. In return, there is no container cache to clear, a missing service is reported by the
+compiler, and services are created in the order in which they are written.
 
-There is also no request scope. A PHP service lives for one request; these live as
-long as the process, and serve many requests at the same moment. **Never keep
-something about one request in a field.** Pass it as an argument.
+There is also no request scope. A PHP service usually exists for one request, while these services exist for as long as the process
+and handle many requests at the same time. **Data about a request should not be stored in a field of a service.** It should be
+passed as an argument.
 
 ## A request
 
@@ -99,18 +98,16 @@ func (h *Handlers) openTicket(w http.ResponseWriter, r *http.Request) {
 
 ### The route table
 
-That first line is one entry in the route table. Symfony collects its routes from
-attributes when it builds the cache. Here a route is a value, each file in
-`internal/server/api` returns a list of them, and `Routes` joins the lists. Four
-things read the table:
+The first line of the Go example is one entry in the route table. Symfony collects routes from attributes when the cache is built. In
+this project, a route is a value. Each file in `internal/server/api` returns a list of routes, and `Routes` joins the lists. The table
+is used for four purposes:
 
-- **startup**, which refuses a route that does not say who may call it
-- **the router**, which wraps every handler in the check on roles
-- **the OpenAPI document**, and from it the TypeScript types
-- **the page**, which shows a link or a button only to those whose roles allow the
-  call: `<Can op="openTicket">`
+- **Startup:** the application does not start if a route does not declare who may call it.
+- **The router:** every handler is wrapped in the check on roles.
+- **The OpenAPI document:** the document is generated from the table, and the TypeScript types are generated from the document.
+- **The pages:** a link or a button is shown to users whose roles allow the operation, as in `<Can op="openTicket">`.
 
-There is no `debug:router`. The list is at http://localhost:8090/api/docs/.
+There is no equivalent of `debug:router`. The routes are listed at http://localhost:8090/api/docs/.
 
 ## Kernel events and middleware
 
@@ -134,15 +131,14 @@ func RequestLog(logger *slog.Logger) func(http.Handler) http.Handler {
 }
 ```
 
-(Shortened. The real one is in `internal/server/middleware`.)
+This example is shortened. The complete version is in `internal/server/middleware`.
 
-A listener is found by its attribute and placed by its priority. A middleware is
-placed by hand, in the list in `server.go`.
+A Symfony listener is found by its attribute and ordered by its priority. A middleware is added to the list in `server.go`, which also
+determines the order.
 
 ## Exceptions and errors
 
-Go has no exceptions. A function that can fail returns an error as its last value,
-and you decide there and then.
+Errors in Go are ordinary values. A function that can fail returns an error as its last value, and the caller handles it.
 
 ```php
 $ticket = $repository->find($id) ?? throw new NotFoundHttpException();
@@ -155,14 +151,13 @@ if err != nil {
 }
 ```
 
-`if err != nil { return err }` is what an exception does for you out of sight. The
-handler at the top turns the error into a response: see the table in
-[domain](../internal/domain/README.md).
+`if err != nil { return err }` passes the error to the caller, which is similar to an exception that is not caught. The handler converts
+the error into a response, as described in the README of [domain](../internal/domain/README.md).
 
 ## Doctrine and sqlc
 
-With Doctrine you describe objects, and it writes the SQL. With sqlc you write the
-SQL, and it writes the objects.
+With Doctrine, the developer describes the objects and Doctrine generates the SQL. With sqlc, the developer writes the SQL and sqlc
+generates the Go code.
 
 ```php
 #[ORM\Entity(repositoryClass: TicketRepository::class)]
@@ -186,19 +181,18 @@ ids, err := q.ListStaleTickets(ctx, time.Now().AddDate(0, 0, -7))
 
 | Doctrine | sqlc |
 |---|---|
-| change the entity, run `make:migration` | write the migration |
-| `$em->persist($t); $em->flush();` | `q.InsertTicket(ctx, …)`, which runs now |
+| change the entity, then run `make:migration` | write the migration |
+| `$em->persist($t); $em->flush();` | `q.InsertTicket(ctx, …)`, which runs immediately |
 | `$em->wrapInTransaction(…)` | `db.InTx(ctx, actor, …)` |
-| `$ticket->getAuthor()->getName()`, a second query | `JOIN users`, in the one query |
+| `$ticket->getAuthor()->getName()`, which runs a second query | `JOIN users`, in the same query |
 | `$em->lock($t, LockMode::PESSIMISTIC_WRITE)` | `SELECT … FOR UPDATE` |
-| `Paginator`, a second query for the total | `count(*) OVER ()` |
-| lifecycle callbacks | a line of Go, or a trigger |
-| identity map, lazy loading, proxies | none |
+| `Paginator`, which runs a second query for the total | `count(*) OVER ()` |
+| lifecycle callbacks | Go code, or a trigger |
+| identity map, lazy loading, and proxies | no equivalent |
 
-What you lose: a filter that is only sometimes there takes a little care in SQL
-(see `ListTickets`), and a new column means touching the `INSERT`. What you gain:
-the query you read is the query that runs, there are no surprise queries in a
-loop, and sqlc refuses a column that does not exist.
+Optional filters require more care in SQL (`ListTickets` is an example), and a new column has to be added to the `INSERT` query. However,
+the query in the file is the query that is executed, lazy loading cannot cause additional queries in a loop, and sqlc reports columns that
+do not exist.
 
 ## Voters
 
@@ -221,9 +215,8 @@ case View, Reopen:
 …
 ```
 
-`supports()` is the check at the top that returns `authz.Abstain`. A refusal can
-carry a reason, which the person sees. The whole voter is
-[`tickets/voter.go`](../internal/tickets/voter.go).
+`supports()` corresponds to the check at the start of the function, which returns `authz.Abstain`. A refusal can include a reason, which is
+shown to the user. The complete voter is in [`tickets/voter.go`](../internal/tickets/voter.go).
 
 ## Validation
 
@@ -244,8 +237,8 @@ if err := v.Err(); err != nil {
 }
 ```
 
-Nothing runs it for you. The module calls it, so the rules also hold for commands
-and jobs, where `#[MapRequestPayload]` never looks.
+The validator is not run automatically. It is called by the module, so the rules also apply to commands and jobs, which do not use
+`#[MapRequestPayload]`.
 
 ## Messenger
 
@@ -265,25 +258,20 @@ err := t.db.InTx(ctx, actor, func(q *store.Queries) error {
 })
 ```
 
-In the PHP above, a crash between the last two lines leaves a ticket that nobody
-hears of. Here the ticket and the job are saved together. Symfony can do the same
-with the Doctrine transport and `DispatchAfterCurrentBusStamp`, or an outbox.
+In the PHP example, a crash between the last two lines results in a ticket that is not announced. In the Go example, the ticket and the job are
+saved together. Symfony can provide the same guarantee when the Doctrine transport uses the same connection and the message is dispatched
+inside the transaction, or with an outbox.
 
-The worker is part of the same program: `app serve` runs one, or run `app worker`
-on its own.
+The worker is part of the same program. `app serve` runs a worker with the web server, and `app worker` runs one separately.
 
-## Go habits that will surprise you
+## Differences in Go
 
-- **A folder is a package**, and the package is the unit of privacy. A name with a
-  capital letter is public; any other is private to its folder.
-- **No classes.** A struct has fields, and functions can be attached to it. There is
-  no inheritance.
-- **Interfaces are small, and belong to the user of the thing.** You do not write an
-  interface for each service. You pass the struct.
-- **Two packages cannot import each other.** This is why `features` in
-  `internal/arch_test.go` has an order.
-- **`nil` is not `null` everywhere.** A string cannot be nil; its empty value is `""`.
-  A column that may be null arrives as a pointer: `*string`.
-- **Unused imports and variables do not compile.** Your editor removes them.
-- **`make dev` restarts the server when you save**, because the code is compiled. It
-  takes a few seconds.
+- **Packages.** Each folder is a package. Names that start with a capital letter can be used by other packages, and other names are private to the
+  folder.
+- **Structs.** Go has no classes or inheritance. A struct has fields, and methods can be defined on it.
+- **Interfaces.** Interfaces are usually small, and are defined by the code that uses them. An interface is not needed for each service, as the struct
+  can be passed directly.
+- **Imports.** Two packages cannot import each other, which is why `features` in `internal/arch_test.go` has an order.
+- **Null values.** A string cannot be `nil`, and its empty value is `""`. A column that may be null is a pointer, such as `*string`.
+- **Unused code.** Unused imports and local variables are compile errors. The majority of editors can remove unused imports automatically.
+- **Reloading.** Go code is compiled, so `make dev` rebuilds and restarts the server when a file is saved, which takes a few seconds.

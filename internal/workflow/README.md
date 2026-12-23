@@ -2,8 +2,7 @@
 
 *In Symfony: the Workflow component.*
 
-A small state machine. An item is in one place, and only a named transition moves
-it.
+This package is a small state machine. An item is in one place at a time, and named transitions move it to another place.
 
 ```go
 w := workflow.New("ticket", Opened, []workflow.Place{Opened, Answered, Closed},
@@ -12,10 +11,10 @@ w := workflow.New("ticket", Opened, []workflow.Place{Opened, Answered, Closed},
 w.Guard("close", …) // refuses, with a reason
 ```
 
-`Apply` moves an item and keeps a history of who moved it and why. `Options` is
-what a person can do next, and the page draws a button for each.
+`Apply` moves an item and records who moved it and the reason. `Options` returns the transitions that are available to a user,
+which are shown on the page as buttons.
 
-`app workflow:dump` prints them as Mermaid diagrams.
+`app workflow:dump` prints the workflows as Mermaid diagrams.
 
-**To use it:** copy [`tickets/workflow.go`](../tickets/workflow.go). Its guards ask
-the voter, so a rule is written once.
+**To add a workflow:** follow [`tickets/workflow.go`](../tickets/workflow.go), in which the guards call the voter so that each rule
+is defined once.

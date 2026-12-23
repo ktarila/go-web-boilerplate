@@ -2,11 +2,10 @@
 
 *In Symfony: Controllers.*
 
-The routes of the JSON API and their handlers, one file per subject.
+This package contains the routes of the JSON API and their handlers, with one file per subject.
 
-A handler reads the request, calls a module and writes the answer. If you find
-yourself writing an `if` about the business here, it belongs in the module, where
-commands and jobs meet it too.
+A handler reads the request, calls a module, and writes the response. Business rules belong in the module, so that they
+also apply to commands and jobs.
 
 ```go
 func (h *Handlers) openTicket(w http.ResponseWriter, r *http.Request) {
@@ -17,7 +16,6 @@ func (h *Handlers) openTicket(w http.ResponseWriter, r *http.Request) {
 }
 ```
 
-**To add a route:** a line in the file's `…Routes()` table and a handler, then
-`make openapi`, which gives React its types. A new file's table goes in `Routes`
-in `api.go`. Access is a list of roles; admins hold them all. For anyone signed
-in, say `route.AnyUser`; for everyone, `route.AuthPublic`.
+**To add a route:** add an entry to the `…Routes()` table in the file, write its handler, and run `make openapi`, which
+generates the React types. The table of a new file has to be added to `Routes` in `api.go`. `Access` is a list of roles, and
+administrators have all of them. `route.AnyUser` allows any signed-in user, and `route.AuthPublic` makes a route public.

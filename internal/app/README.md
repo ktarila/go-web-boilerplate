@@ -2,18 +2,18 @@
 
 *In Symfony: `services.yaml` and the service container.*
 
-Every module is made here, once, and given what it needs. `app.go` is the
-container, written out as ordinary code:
+Each module is created here, once, and is given its dependencies. `app.go` has the role of
+the container and is written as ordinary code:
 
 ```go
 a.Tickets = tickets.New(db, authz.NewDecider(tickets.Vote), a.Notify)
 ```
 
-There is no autowiring. If an argument is missing or of the wrong type, the app
-does not compile, and "find usages" shows where every service comes from.
+There is no autowiring. If an argument is missing or has the wrong type, the compiler
+reports an error, and an editor can show where each service is created.
 
-The web server, the worker and the commands all start with `app.Open`, so a rule
-in a module holds for all three.
+The web server, the worker, and the commands start with `app.Open`, so the rules in a module
+apply to all three.
 
-**To add a module:** add a field to `App`, make it in `OpenWith`, and give its
-settings, exports and jobs to the lists below that.
+**To add a module:** add a field to `App`, create the module in `OpenWith`, and add its
+settings, exports, and jobs to the lists that follow.

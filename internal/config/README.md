@@ -2,16 +2,16 @@
 
 *In Symfony: `.env` and `parameters:`.*
 
-Reads the configuration from the environment, once, when the app starts. A
-missing or impossible value stops it there, naming the variable.
+This package reads the configuration from the environment when the application starts. If a value is
+missing or invalid, the application stops and reports the name of the variable.
 
 | | |
 |---|---|
-| `config.go` | `Config`, and the check on each value |
-| `dotenv.go` | reads `.env`, which never overrides a real variable |
+| `config.go` | `Config`, and the validation of each value |
+| `dotenv.go` | reads `.env`. Variables that are already set are not replaced |
 
-This is for what the *server* must be told: addresses, passwords, keys. What an
-admin may change while the app runs is a [setting](../settings).
+The configuration is suitable for values that belong to a server, such as addresses, passwords, and
+keys. Values that an administrator may change while the application is running are
+[settings](../settings).
 
-**To add a value:** a field on `Config`, a line in `Load`, and a line in
-`.env.example`.
+**To add a value:** add a field to `Config`, a line in `Load`, and a line in `.env.example`.

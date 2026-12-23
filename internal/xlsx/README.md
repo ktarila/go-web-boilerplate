@@ -1,9 +1,9 @@
 # xlsx
 
-*In Symfony: PhpSpreadsheet, a very small part of it.*
+*In Symfony: a small part of PhpSpreadsheet.*
 
-Writes an Excel file: one sheet of text with a bold first row. Rows are written as
-they come, so a large file never has to fit in memory.
+This package writes an Excel file that contains one sheet of text with a bold first row. The rows are written one at a time, so a
+large file does not have to be held in memory.
 
-Use it through [`exports`](../exports). If you need formulas, colours or several
-sheets, bring in `github.com/xuri/excelize/v2` instead.
+It is used through [`exports`](../exports). If formulas, colours, or several sheets are needed, `github.com/xuri/excelize/v2` may be
+more suitable.

@@ -2,19 +2,18 @@
 
 *In Symfony: the Doctrine connection and `wrapInTransaction()`.*
 
-The only way to the database. There are two functions:
+The database is accessed through two functions:
 
 ```go
 db.Read(ctx, func(q *store.Queries) error { … })        // cannot write
 db.InTx(ctx, actor, func(q *store.Queries) error { … }) // must say who is acting
 ```
 
-Return an error from the function and nothing is saved. There is no `flush()` and
-no unit of work: each query runs when you call it.
+If the function passed to them returns an error, the transaction is rolled back. There is no equivalent of
+`flush()` or the unit of work, as each query is executed when it is called.
 
-`InTx` insists on an actor because the audit trigger records one. A command uses
-`domain.Command`, a job `domain.Job`, and code that nobody signed in for
-`domain.Visitor`.
+`InTx` requires an actor because the audit trigger records it. A command uses `domain.Command`, a job uses
+`domain.Job`, and a request from a user who is not signed in uses `domain.Visitor`.
 
-`Translate` turns Postgres's own errors into the ones in [`domain`](../domain): no
-row becomes `ErrNotFound`.
+`Translate` converts errors from Postgres into the errors in [`domain`](../domain). For example, a query that finds no
+row returns `ErrNotFound`.

@@ -1,18 +1,16 @@
 # Build a feature
 
-This walks through a small feature from the table to the page: **notices**. An
-editor posts a notice, everyone signed in reads it, and its author or an admin
-takes it down.
+This guide describes how to build a small feature, **notices**, from the table to the page. An editor posts a
+notice, signed-in users read it, and its author or an administrator removes it.
 
-Every line below has been run. Type it in as it is, or put your own feature in its
-place. For anything larger, the thing to copy is [`internal/tickets`](../internal/tickets).
+The code below has been run and can be used as it is, or adapted for another feature. For a larger feature,
+[`internal/tickets`](../internal/tickets) is a more suitable example to copy.
 
-Before any code, write down **who reads, who writes, who removes**. Those three
-sentences become the route's access, the voter and the tests.
+Before writing code, it is useful to write down **who can read, create, and remove** a record. These rules determine
+the access of the routes, the voter, and the tests.
 
-The order: table → queries → voter → module → wiring → routes → page → tests.
-
-With `make dev` running, each step is built as you save it.
+The steps are the table, queries, voter, module, wiring, routes, page, and tests. While `make dev` is running, the
+application is rebuilt after each file is saved.
 
 ## 1. The table
 
@@ -20,8 +18,8 @@ With `make dev` running, each step is built as you save it.
 make migration NAME=notices
 ```
 
-This makes the file; the number is chosen for you. In Symfony you would change an
-entity and have the migration written. Here the migration is the source.
+This command creates the file and chooses its number. In Symfony, the entity is changed and the migration is generated
+from it. In this project, the migration is written by hand.
 
 New file `db/migrations/00010_notices.sql`:
 
@@ -49,7 +47,7 @@ DROP TABLE notices;
 make migrate
 ```
 
-Ids are made in Go with `domain.NewID()`. Times are always `timestamptz`.
+IDs are created in Go with `domain.NewID()`, and times are stored as `timestamptz`.
 
 ## 2. The queries
 
@@ -76,13 +74,12 @@ DELETE FROM notices WHERE id = @id;
 make sqlc
 ```
 
-Look at `internal/store/notices.sql.go`: those are the functions you now have. If
-sqlc refuses the SQL, a table or column name is usually misspelt. Commit what it
-writes, along with your change.
+The generated functions are in `internal/store/notices.sql.go`. If sqlc reports an error, a common cause is a misspelt
+table or column name. The generated files should be committed with the change.
 
 ## 3. The voter
 
-A voter answers "may this person do this to that record?".
+A voter decides whether a user may perform an action on a record.
 
 New file `internal/notices/voter.go`:
 
@@ -111,11 +108,11 @@ func Vote(actor domain.Actor, action authz.Action, subject any) authz.Answer {
 }
 ```
 
-The reason is shown to the person. Leave it empty for a plain "not allowed".
+The reason is shown to the user. If it is empty, a general message is shown.
 
 ## 4. The module
 
-This is the service. Its arguments are its dependencies.
+The module is equivalent to a service, and the arguments of `New` are its dependencies.
 
 New file `internal/notices/notices.go`:
 
@@ -206,34 +203,31 @@ func (n *Notices) Delete(ctx context.Context, actor domain.Actor, id string) err
 }
 ```
 
-Every action has the same shape: check what was typed, open a transaction, load
-the record, ask the voter, make the change. Return an error anywhere inside the
-transaction and nothing is saved.
+An action that changes data validates the input, opens a transaction, loads the record, asks the voter, and makes the
+change. If an error is returned inside the transaction, the changes are not saved.
 
-- `CanDelete` is the voter's answer, sent along so the page knows whether to show
-  the button.
-- If two people could change the same record at once, load it with `FOR UPDATE`, as
-  `LockTicket` does.
-- To do something later, such as emailing everyone, call `jobs.Enqueue` inside the
-  same transaction. `Open` in `tickets/actions.go` shows how.
+- `CanDelete` is the answer of the voter. It is sent with the notice so that the page can hide the button.
+- If two users may change the same record at the same time, the record should be loaded with `FOR UPDATE`, as in
+  `LockTicket`.
+- Work that can be done later, such as sending emails, is added with `jobs.Enqueue` inside the same transaction. `Open` in
+  `tickets/actions.go` is an example.
 
 New file `internal/notices/README.md`:
 
 ```md
 # notices
 
-*In Symfony: an entity, repository, service and voter.*
+*In Symfony: an entity, repository, service, and voter.*
 
-Short messages to everyone who signs in. An editor posts one; its author or an
-admin takes it down.
+This package manages short messages to signed-in users. An editor posts a notice, and its author or an
+administrator removes it.
 ```
 
 ## 5. Wiring
 
-There is no container to find your service, so say that it exists. Four lines, in
-three files.
+Services are not discovered automatically, so the new module has to be registered. This requires four lines in three files.
 
-In `internal/app/app.go`, a field on `App`, and the line that makes it:
+In `internal/app/app.go`, add a field to `App` and the line that creates the module:
 
 ```go
 	Notices *notices.Notices
@@ -243,13 +237,13 @@ In `internal/app/app.go`, a field on `App`, and the line that makes it:
 	a.Notices = notices.New(db, authz.NewDecider(notices.Vote))
 ```
 
-In `internal/arch_test.go`, add it to the features:
+In `internal/arch_test.go`, add the module to the features:
 
 ```go
 var features = []string{"users", "tickets", "notices"}
 ```
 
-In `internal/live/live.go`, say who hears when the table changes, in `Topics`:
+In `internal/live/live.go`, add the table to `Topics`, with the roles that are notified when it changes:
 
 ```go
 	"notices": everyone,
@@ -305,8 +299,8 @@ In `internal/server/api/api.go`, add `h.noticeRoutes()` to the list in `Routes`.
 make openapi
 ```
 
-That writes the OpenAPI document and the React types from what you declared. Try
-the route at http://localhost:8090/api/docs/.
+This command generates the OpenAPI document and the React types from the routes. The routes can be tested at
+http://localhost:8090/api/docs/.
 
 ## 7. The page
 
@@ -433,11 +427,10 @@ function PostNotice() {
 }
 ```
 
-`fieldError` puts the validator's message under the right field. Because the
-query's key starts with the table's name, the page updates by itself when someone
-else posts.
+`fieldError` returns the validation message for a field. As the key of the query starts with the name of the table, the page is
+updated automatically when another user posts a notice.
 
-Its address, in `frontend/src/routes/index.tsx`, beside the tickets:
+In `frontend/src/routes/index.tsx`, add the address of the page next to the tickets:
 
 ```tsx
                   {
@@ -448,8 +441,7 @@ Its address, in `frontend/src/routes/index.tsx`, beside the tickets:
                   },
 ```
 
-Its line in the menu, in `frontend/src/components/layout/menu.ts` (and add
-`Megaphone` to the icons imported at the top):
+In `frontend/src/components/layout/menu.ts`, add the page to the menu, and add `Megaphone` to the imported icons:
 
 ```ts
       { to: '/app/notices', needs: 'listNotices', label: 'Notices', icon: Megaphone },
@@ -510,24 +502,24 @@ func TestANotice(t *testing.T) {
 make check
 ```
 
-`make check` runs everything CI does. Use it, or `make test-db`, rather than
-`go test ./...`, which skips every test that needs the database.
+`make check` runs the same checks as CI. The tests should be run with this command or with `make test-db`, as
+`go test ./...` skips the tests that need the database.
 
-## If something goes wrong
+## Common errors
 
-| What you see | Why |
+| Error | Cause |
 |---|---|
-| `internal/notices has no README.md` | every folder says what it is for |
-| the app stops at once, naming a route | it does not say who may call it, or an OperationID is used twice |
+| `internal/notices has no README.md` | each folder in `internal/` requires a README |
+| the application stops at startup and names a route | the route does not declare who may call it, or an `OperationID` is used twice |
 | `a database write must say who is acting` | an empty `domain.Actor` was passed to `InTx` |
-| `cannot execute INSERT in a read-only transaction` | a change inside `db.Read`; use `db.InTx` |
-| 403 for an admin | every voter abstained: check the subject's type, which must be the struct and not a pointer |
-| `api/openapi.json` out of date | run `make openapi` |
-| a page does not update by itself | the table is missing from `Topics`, or the query key does not start with its name |
+| `cannot execute INSERT in a read-only transaction` | data was changed inside `db.Read`. `db.InTx` should be used |
+| 403 for an administrator | every voter abstained. The subject may have the wrong type, as it has to be the struct and not a pointer |
+| `api/openapi.json` is out of date | `make openapi` has to be run |
+| a page is not updated automatically | the table is missing from `Topics`, or the query key does not start with its name |
 
 ## Removing the example
 
-When you no longer need the tickets, delete:
+The tickets feature can be deleted when it is no longer needed:
 
 ```sh
 git rm -r internal/tickets frontend/src/features/tickets frontend/e2e/tickets.spec.ts
@@ -535,31 +527,30 @@ git rm db/migrations/00009_tickets.sql db/queries/tickets.sql internal/store/tic
 git rm internal/server/api/tickets.go
 ```
 
-Then remove what refers to them. The compiler finds the first group for you, with
-`make sqlc` and then `go vet ./...` and `make web-check`:
+The code that refers to the feature then has to be removed. The references in the first table are reported by the compiler, after
+running `make sqlc`, `go vet ./...`, and `make web-check`:
 
-| Where | What |
+| File | Code to remove or change |
 |---|---|
-| `internal/app/app.go` | the field, `tickets.New`, its settings, exports and jobs |
+| `internal/app/app.go` | the field, `tickets.New`, and its settings, exports, and jobs |
 | `internal/server/api/api.go` | `h.ticketRoutes()` |
 | `internal/cli/db_seed.go` | the sample tickets |
-| `internal/cli/workflow_dump.go` | `tickets.Flow`: list your own workflow, or delete the command |
-| `frontend/src/routes/index.tsx`, `components/layout/menu.ts` | the two addresses and the menu's line |
-| `frontend/src/features/app/TodayPage.tsx` | the dashboard's tickets |
-| `frontend/src/components/ui/Exports.tsx` | the list's name |
-| `frontend/src/components/ui/SearchSelect.tsx` | it searches `/options/agents`: point it at a list of your own |
+| `internal/cli/workflow_dump.go` | `tickets.Flow`. Another workflow can be listed, or the command can be deleted |
+| `frontend/src/routes/index.tsx`, `components/layout/menu.ts` | the two addresses, and the line in the menu |
+| `frontend/src/features/app/TodayPage.tsx` | the tickets on the dashboard |
+| `frontend/src/components/ui/Exports.tsx` | the name of the list |
+| `frontend/src/components/ui/SearchSelect.tsx` | the address `/options/agents`, which should be replaced with another list |
 
-These are only words or lists, so nothing complains until you look:
+The references in the second table are text or lists, so the compiler does not report them:
 
-| Where | What |
+| File | Code to remove or change |
 |---|---|
 | `internal/arch_test.go` | `features`, and the examples in `TestImportRules` |
 | `internal/live/live.go` | the two tables in `Topics` |
-| `internal/exports/exports_test.go`, `internal/settings/settings_test.go` | the tickets cases |
-| `frontend/src/features/admin/changes.ts`, `SettingsPage.tsx` | the audit log's words, and the settings area |
-| `frontend/e2e/pages.spec.ts` | the menu each role sees |
-| `internal/domain/roles.go`, `frontend/src/lib/roles.ts` | the `agent` role, if you have no use for it |
+| `internal/exports/exports_test.go`, `internal/settings/settings_test.go` | the test cases for tickets |
+| `frontend/src/features/admin/changes.ts`, `SettingsPage.tsx` | the descriptions in the audit log, and the settings area |
+| `frontend/e2e/pages.spec.ts` | the menu shown to each role |
+| `internal/domain/roles.go`, `frontend/src/lib/roles.ts` | the `agent` role, if it is not needed |
 
-Deleting the migration is fine for a database you will recreate with
-`make db-reset`. Once an app is live, write a new migration that drops the tables
-instead.
+The migration can be deleted if the database will be created again with `make db-reset`. For an application that is already in use,
+a new migration that drops the tables should be written instead.

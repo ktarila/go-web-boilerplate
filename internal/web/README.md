@@ -2,10 +2,9 @@
 
 *In Symfony: serving `public/build` from Webpack Encore or AssetMapper.*
 
-Serves the React app from inside the binary, so a deployment is one file.
+This package serves the React app, which is embedded in the binary. Thus, the application can be deployed as one file.
 
-An address that is not a file gets `index.html`, and React Router takes it from
-there. Files with a hash in their name are cached for a year.
+If an address does not match a file, `index.html` is returned and React Router displays the page. Files with a hash in their name
+are cached for a year.
 
-In development Vite serves the pages instead, at http://localhost:5190, and passes
-`/api` on to the Go server.
+During development, Vite serves the pages at http://localhost:5190 and forwards requests for `/api` to the Go server.

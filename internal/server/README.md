@@ -2,26 +2,25 @@
 
 *In Symfony: the HttpKernel.*
 
-The web server: the routes, what every request passes through, and the React app.
+This package contains the web server, including the routes, the middleware, and the React app.
 
 | | |
 |---|---|
-| `server.go` | puts it together, and enforces what each route declares |
+| `server.go` | creates the server and enforces the access declared by each route |
 | `api/` | the routes and handlers (controllers) |
-| `route/` | how a route is declared |
-| `middleware/` | what every request passes through (kernel events) |
-| `core/` | reading and writing JSON, and errors into responses |
+| `route/` | the type that describes a route |
+| `middleware/` | the code that runs for every request (kernel events) |
+| `core/` | reading and writing JSON, and converting errors into responses |
 | `apidoc/` | the OpenAPI document (NelmioApiDocBundle) |
 | `docs.go`, `swagger/` | Swagger UI, at http://localhost:8090/api/docs/ |
 
-A request goes through them in this order:
+A request passes through the following steps:
 
 ```
 RequestID → placed → RequestLog → Recover → SecureHeaders → sameOrigin
   → the router → authenticate → gate → your handler
 ```
 
-`authenticate` finds out who is calling. `gate` checks the route's `Access`. A
-handler never has to remember either.
+`authenticate` determines who is calling, and `gate` compares the caller's roles with the `Access` of the route.
 
-The app does not start with a route that does not say who may call it.
+The application does not start if a route does not declare who may call it.

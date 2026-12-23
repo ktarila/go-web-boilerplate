@@ -2,11 +2,10 @@
 
 *In Symfony: Flysystem.*
 
-Puts files in an S3 bucket and gets them back. In development that is SeaweedFS,
-in a container. In tests it is `Memory`.
+This package stores files in an S3 bucket and retrieves them. SeaweedFS is used during development, and `Memory` is used in
+tests.
 
-`Store` is an interface with four methods, and the only one in the app with two
-implementations. Go code tends to write an interface when a second implementation
-exists, not before.
+`Store` is an interface with four methods. It exists because there are two implementations. In Go, it is common to add an
+interface when a second implementation is needed.
 
-Use [`files`](../files), not this: it also records what each file is.
+Modules should use [`files`](../files), which also records information about each file.

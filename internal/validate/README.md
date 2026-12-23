@@ -2,7 +2,7 @@
 
 *In Symfony: the Validator component.*
 
-Checks what people type, and gathers a message for every field that is wrong.
+This package validates input and returns a message for each invalid field.
 
 ```go
 v := validate.New()
@@ -13,17 +13,17 @@ if err := v.Err(); err != nil {
 }
 ```
 
-| Symfony | Here |
+| Symfony | Equivalent |
 |---|---|
 | `NotBlank` | `Required` |
 | `Length` | `Min`, `Max` |
 | `Email`, `Choice`, `Regex` | `Email`, `OneOf`, `Matches` |
 | `Count` | `v.Count` |
 | `Valid`, on a collection | `v.At("items.2")` |
-| `Callback` | an `if`, and `v.Add(field, message)` |
+| `Callback` | an `if` statement and `v.Add(field, message)` |
 
-A rule is a function from the text to what is wrong with it, or `""`. **Writing
-your own** is writing a function:
+A rule is a function that takes the text and returns a message, or `""` if the text is valid. **A custom rule** is written in
+the same way:
 
 ```go
 func Even(value string) string {
@@ -34,4 +34,4 @@ func Even(value string) string {
 }
 ```
 
-`Text` also trims what it is given, so do not use it for a password.
+`Text` also removes spaces from the start and end of a value, so it is not suitable for passwords.

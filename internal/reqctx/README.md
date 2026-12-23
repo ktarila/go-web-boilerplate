@@ -1,12 +1,12 @@
 # reqctx
 
-*In Symfony: request attributes, `RequestStack` and the token storage.*
+*In Symfony: request attributes, `RequestStack`, and the token storage.*
 
-What middleware puts on a request's context: who is calling, from where, and the
-request's id.
+This package stores the values that middleware adds to the context of a request: the user, the IP address, and the ID
+of the request.
 
-In Go a `context.Context` is passed down through every call. It carries values
-like these, and is also how a query is stopped when the browser goes away.
+In Go, a `context.Context` is passed from one function to the next. It carries values such as these, and it is also used
+to cancel a query when the browser disconnects.
 
-Only the edges read it. A module is *given* its actor, as an argument, so it works
-the same when a command or a job calls it.
+The values are read by the server. The modules receive the actor as an argument, so they can also be called by a command
+or a job.

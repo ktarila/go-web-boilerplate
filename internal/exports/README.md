@@ -2,20 +2,18 @@
 
 *In Symfony: a Messenger message and PhpSpreadsheet.*
 
-Turns a list into an Excel file, in the background. Asking queues a
-[job](../jobs) and answers at once. When the file is ready the person is told,
-and the link works for an hour.
+This package exports a list to an Excel file. A request for an export adds a [job](../jobs) and returns
+immediately. When the file is ready, the user is notified, and the download link is valid for one hour.
 
 | | |
 |---|---|
-| `exports.go` | `Source`: what a module offers |
-| `actions.go` | asking for one, and opening it |
+| `exports.go` | `Source`, which describes a list that a module can export |
+| `actions.go` | requesting and opening an export |
 | `jobs.go` | building the file |
-| `audit.go` | the audit log's own export |
+| `audit.go` | the export of the audit log |
 
-A source reads its rows with the module's own `List`, as the person who asked, so
-a spreadsheet never holds a row its owner could not see on the page.
+A source reads its rows with the `List` function of the module, on behalf of the user who requested the
+export. The file therefore contains the rows that the user can see on the page.
 
-**To export a list:** write an `Exports` method, as in
-[`tickets/export.go`](../tickets/export.go), pass it to `a.Exports.Add` in
-[`app`](../app), and put an `ExportButton` on the page.
+**To export a list:** write an `Exports` method, as in [`tickets/export.go`](../tickets/export.go), pass it to
+`a.Exports.Add` in [`app`](../app), and add an `ExportButton` to the page.

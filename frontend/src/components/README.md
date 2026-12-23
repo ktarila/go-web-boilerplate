@@ -1,20 +1,17 @@
 # components
 
-What pages are made of. Use these before making anything new, so that every page
-looks and behaves alike.
+This folder contains the shared components. They should be used where possible, so that the pages have the same appearance and behaviour.
 
-|           |                                                    |
-| --------- | -------------------------------------------------- |
-| `ui/`     | buttons, fields, tables, cards, dialogs, messages  |
-| `layout/` | the sidebar, the top bar, the public site's header |
-| `editor/` | the text editor, downloaded only when needed       |
+|           |                                                                |
+| --------- | -------------------------------------------------------------- |
+| `ui/`     | buttons, fields, tables, cards, dialogs, and messages          |
+| `layout/` | the sidebar, the top bar, and the header of the public website |
+| `editor/` | the text editor, which is downloaded when it is needed         |
 
-Sign in as an admin and open http://localhost:5190/app/design to see them all.
+The components are shown together at http://localhost:5190/app/design, which requires signing in.
 
-- **A list page** is `PageHeader`, then `Table`. `useFilters` keeps the search, the
-  filters and the page number in the address.
-- **A page that loads something** wraps it in `Loaded`, which handles waiting,
-  failure and "nothing here".
-- **A status** is a `StatusPill` with a tone, never a colour of your own.
+- **A list page** consists of a `PageHeader` and a `Table`. `useFilters` stores the search, the filters, and the page number in the address.
+- **A page that loads data** uses `Loaded`, which displays the loading and error states.
+- **A status** is shown with a `StatusPill` and one of the defined tones.
 
-**To add a page to the menu:** a line in `layout/menu.ts`.
+**To add a page to the menu:** add a line to `layout/menu.ts`.

@@ -1,15 +1,15 @@
 # server/core
 
-*In Symfony: `#[MapRequestPayload]`, `$this->json()` and the exception listener.*
+*In Symfony: `#[MapRequestPayload]`, `$this->json()`, and the exception listener.*
 
-What every handler shares.
+This package contains the functions shared by the handlers.
 
 | | |
 |---|---|
-| `Read[T]` | the JSON body as a Go struct. An unknown field is refused |
-| `Actor` | who is calling: `$this->getUser()` |
-| `WriteJSON`, `WriteProblem` | the response |
-| `Base.Fail` | the one place an error becomes a response |
+| `Read[T]` | reads the JSON body into a Go struct. Unknown fields are refused |
+| `Actor` | returns the user, as `$this->getUser()` does |
+| `WriteJSON`, `WriteProblem` | write the response |
+| `Base.Fail` | converts an error into a response |
 
-`Fail` knows the errors in [`domain`](../../domain). It logs any other, and tells
-the person only that something went wrong.
+`Fail` recognises the errors in [`domain`](../../domain). Any other error is written to the log, and the user receives a
+general message.

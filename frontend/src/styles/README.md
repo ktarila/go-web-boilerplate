@@ -1,12 +1,10 @@
 # styles
 
-The look of the whole app, in one file. Change `theme.css` and everything follows.
+The appearance of the application is defined in one file, `theme.css`.
 
-Colours are named for what they are for, not what they are: `surface`, `line`,
-`accent`, `danger`. Each has a light and a dark value. Components use only these
-names, so a rebrand is an edit to the values here, plus `public/logo.svg` and
+Colours are named after their purpose, such as `surface`, `line`, `accent`, and `danger`, and each has a light and a dark value. The components
+use these names. Thus, the application can be rebranded by changing the values in this file, `public/logo.svg`, and
 `components/layout/Brand.tsx`.
 
-The style is flat: no shadows, no gradients, small corners. Areas are set apart by
-colour. If you change a colour, run `make e2e`, which checks that all text is
-still readable, in both themes.
+The design is flat, without shadows or gradients. Areas are separated by colour, and corners have a small radius. After a colour is changed,
+`make e2e` can be used to check that the text has adequate contrast in both themes.

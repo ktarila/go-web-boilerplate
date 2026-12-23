@@ -1,9 +1,9 @@
 # apptest
 
-*In Symfony: `KernelTestCase`, and its test container.*
+*In Symfony: `KernelTestCase` and its test container.*
 
-Starts the whole app for a test: a database of its own, files kept in memory,
-email that goes nowhere.
+This package starts the complete application for a test. Each test has its own database,
+files are kept in memory, and emails are saved without being sent.
 
 ```go
 a := apptest.New(t)
@@ -12,7 +12,7 @@ ticket, err := a.Tickets.Open(t.Context(), member, tickets.NewTicket{…})
 a.RunJobs()                       // do what a worker would
 ```
 
-`a.SQL` and `apptest.One` look behind the app's back, to set a date in the past
-or to count rows. Tests run side by side, because they share nothing.
+`a.SQL` and `apptest.One` access the database directly, for example to set a date in the past
+or to count rows. The tests share no data, so they can run in parallel.
 
-See [`tickets_test.go`](../tickets/tickets_test.go) for all of it in use.
+[`tickets_test.go`](../tickets/tickets_test.go) demonstrates how the package is used.

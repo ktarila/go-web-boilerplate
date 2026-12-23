@@ -2,16 +2,16 @@
 
 *In Symfony: Mercure.*
 
-Tells open pages that something has changed, so nobody has to reload.
+This package notifies open pages of changes, so that the data on a page is updated without reloading it.
 
 1. A trigger calls `pg_notify` when a change is committed.
-2. `Hub` listens, one connection for each server.
-3. The browser hears "tickets changed" over `GET /api/v1/events`, a stream of
-   server-sent events, and asks the API for its tickets again.
+2. `Hub` receives the notification. Each server has one connection for this purpose.
+3. The browser receives the name of the table over `GET /api/v1/events`, as Server-Sent Events, and requests
+   the data from the API again.
 
-Only the name of the table and the row's id are sent, never the data. The page
-fetches that through the API, where every permission applies.
+The notification contains the name of the table and the ID of the row, without the data. The data is requested
+through the API, where the permissions are checked.
 
-**To make a table live:** give it the audit trigger ([`db`](../../db)), add it to
-`Topics` with the roles that may hear of it, and start its React Query keys with
-the table's name.
+**To add live updates to a table:** add the audit trigger to the table ([`db`](../../db)), add the table to
+`Topics` with the roles that may be notified, and use the name of the table as the first part of its React Query
+keys.

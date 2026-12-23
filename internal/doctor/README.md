@@ -1,10 +1,9 @@
 # doctor
 
-*In Symfony: `about`, `debug:*` and LiipMonitorBundle.*
+*In Symfony: `about`, `debug:*`, and LiipMonitorBundle.*
 
-Checks everything the app depends on: the database, its migrations, file storage
-and the mail server. It is what `make doctor`, the admin's Connections page and
-the container's health check run.
+This package checks the services that the application depends on: the database and its migrations, file
+storage, and the mail server. It is used by `make doctor`, the Connections page, and the health check of
+the container.
 
-**To check something else:** add it to `Check`, with a message that says what to
-do about it.
+**To add a check:** add it to `Check`, with a message that explains how to correct the problem.

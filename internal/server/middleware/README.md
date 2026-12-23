@@ -1,22 +1,20 @@
 # server/middleware
 
-*In Symfony: kernel events: `kernel.request`, `kernel.response`, `kernel.exception`.*
+*In Symfony: kernel events, such as `kernel.request`, `kernel.response`, and `kernel.exception`.*
 
-What every request passes through, before any route.
+This package contains the code that runs for every request, before the router.
 
-A middleware is a function that takes a handler and returns a handler. It does
-something, calls the next, and may do something afterwards. One function covers
-what in Symfony needs a `kernel.request` and a `kernel.response` subscriber.
+A middleware is a function that takes a handler and returns another handler. It can run code before and after it calls the
+next handler, so one middleware can do the work of a `kernel.request` and a `kernel.response` subscriber.
 
 | | |
 |---|---|
-| `RequestID` | gives the request an id, sent back and logged |
-| `RequestLog` | a line in the log for each one |
-| `Recover` | turns a panic into a 500 (`kernel.exception`) |
-| `SecureHeaders` | what the browser may load, and other limits |
+| `RequestID` | assigns an ID to the request, which is returned to the caller and logged |
+| `RequestLog` | writes one line to the log for each request |
+| `Recover` | converts a panic into a 500 response (`kernel.exception`) |
+| `SecureHeaders` | sets the Content Security Policy and similar headers |
 
-There are no priorities. `server.go` lists them and the first is the outermost, so
-the order is what you read.
+Middleware has no priorities. The order is given by the list in `server.go`, and the first item is the outermost.
 
 ```go
 func Timed(logger *slog.Logger) func(http.Handler) http.Handler {
@@ -30,5 +28,5 @@ func Timed(logger *slog.Logger) func(http.Handler) http.Handler {
 }
 ```
 
-**To add one:** write it here and add it to the `Chain` in `server.go`. Business
-rules do not belong here: a command or a job never passes through.
+**To add a middleware:** write it in this package, and add it to the `Chain` in `server.go`. Business rules belong in a
+module, as commands and jobs do not pass through the middleware.

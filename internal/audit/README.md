@@ -2,15 +2,16 @@
 
 *In Symfony: Loggable (Gedmo or DoctrineExtensions).*
 
-Reads the audit log: who changed what, when, from where, and what it said before.
+This package reads the audit log, which records who made each change, the time and address it
+was made from, and the previous values.
 
-The log is written by a Postgres trigger, not by Go, so it also catches a change
-made from a command, a job or `psql`. `postgres.InTx` tells the trigger who is
-acting.
+The log is written by a Postgres trigger, so changes made by a command, a job, or `psql` are
+also recorded. `postgres.InTx` provides the trigger with the name of the user or process that
+is making the change.
 
 | | |
 |---|---|
-| `audit.go` | `Note`, for an event that changes no row, such as a download |
-| `actions.go` | `Search`, for the admin page and `audit:search` |
+| `audit.go` | `Note`, which records an event that changes no row, such as a download |
+| `actions.go` | `Search`, which is used by the administration page and `audit:search` |
 
-**To audit a table:** add the trigger to its migration ([`db`](../../db)).
+**To audit a table:** add the trigger to its migration, as described in [`db`](../../db).

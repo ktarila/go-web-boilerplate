@@ -1,7 +1,6 @@
 # api
 
-The API client. `schema.d.ts` is generated from the Go routes by `make openapi`;
-do not edit it.
+This folder contains the API client. `schema.d.ts` is generated from the Go routes by `make openapi` and should not be edited.
 
 ```ts
 const tickets = useQuery({
@@ -10,9 +9,8 @@ const tickets = useQuery({
 })
 ```
 
-The address, the parameters and the answer are all typed. A call that fails throws
-an `ApiProblem`, and `fieldError(mutation.error, 'title')` is the message for one
-field.
+The address, the parameters, and the response are typed. A failed request throws an `ApiProblem`, and
+`fieldError(mutation.error, 'title')` returns the message for one field.
 
-**Start a query's key with the table it shows.** That is how [`live`](../live)
-knows what to fetch again.
+**The first part of a query key should be the name of the table that it shows.** This is how [`live`](../live) determines which data to
+request again.

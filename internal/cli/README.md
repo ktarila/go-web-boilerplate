@@ -2,22 +2,22 @@
 
 *In Symfony: Console commands.*
 
-The command line, built with [cobra](https://cobra.dev), which takes the place
-of Symfony Console. There is one file per command, named after it: `db:migrate`
-is `db_migrate.go`.
+This package contains the command line, which is built with [cobra](https://cobra.dev) in place of
+Symfony Console. Each command has its own file, which is named after the command. For example,
+`db:migrate` is in `db_migrate.go`.
 
 | | |
 |---|---|
-| `app.go` | the list of commands, and what they share |
-| `style.go` | `Success`, `Ask`, `Table`: `SymfonyStyle`, in short |
-| `serve.go`, `worker.go` | the two that run until stopped |
-| `project_init.go` | `make init`: renames a fresh clone. Delete it once you have |
+| `app.go` | the list of commands, and the functions they share |
+| `style.go` | `Success`, `Ask`, and `Table`, which are similar to `SymfonyStyle` |
+| `serve.go`, `worker.go` | the commands that run until they are stopped |
+| `project_init.go` | `make init`, which renames a new clone. It can be deleted afterwards |
 
-A command calls the same modules as the API, so the same rules apply and the
-audit log names whoever ran it.
+Commands call the same modules as the API. Thus, the same rules apply, and the audit log records
+the name of the user who ran the command.
 
-**To add a command:** write a function that returns a `*cobra.Command`, and add
-it to `commands` in `app.go`:
+**To add a command:** write a function that returns a `*cobra.Command`, and add it to `commands` in
+`app.go`:
 
 ```go
 func ticketCountCmd(a *App) *cobra.Command {
@@ -38,5 +38,5 @@ func ticketCountCmd(a *App) *cobra.Command {
 }
 ```
 
-`a.with` opens the modules and closes them again. A command that needs an option
-adds it with `c.Flags().StringVar`, as in `user_create.go`.
+`a.with` opens the modules and closes them when the command ends. Options are added with
+`c.Flags().StringVar`, as shown in `user_create.go`.

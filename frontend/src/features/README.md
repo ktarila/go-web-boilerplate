@@ -1,18 +1,16 @@
 # features
 
-The pages, one folder per subject, like `internal/` on the server.
+This folder contains the pages, with one folder per subject, similar to `internal/` on the server.
 
-|                                                     |                                                           |
-| --------------------------------------------------- | --------------------------------------------------------- |
-| `tickets/`                                          | **the example**: a list, a page and a form. Copy this one |
-| `app/`                                              | the dashboard, and the design page                        |
-| `admin/`                                            | users, settings, jobs, emails, the audit log              |
-| `website/`                                          | editing the website                                       |
-| `site/`                                             | the website as visitors see it                            |
-| `account/`, `sign-in/`, `notifications/`, `search/` | what they say                                             |
+|                                                     |                                                          |
+| --------------------------------------------------- | -------------------------------------------------------- |
+| `tickets/`                                          | **the example feature**, with a list, a page, and a form |
+| `app/`                                              | the dashboard, and the page that shows the components    |
+| `admin/`                                            | users, settings, jobs, emails, and the audit log         |
+| `website/`                                          | editing the public website                               |
+| `site/`                                             | the public website                                       |
+| `account/`, `sign-in/`, `notifications/`, `search/` | the pages described by their names                       |
 
-A feature may use `components`, `api`, `auth` and `lib`. Avoid importing from
-another feature: move what they share up instead.
+A feature may use `components`, `api`, `auth`, and `lib`. Code that is needed by two features should be moved to one of these folders.
 
-**To add one:** make the folder, then add its address in `routes/index.tsx` and its
-line in `components/layout/menu.ts`.
+**To add a feature:** create a folder, add its address to `routes/index.tsx`, and add a line to `components/layout/menu.ts`.

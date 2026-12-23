@@ -1,18 +1,17 @@
 # Go web boilerplate
 
-A web application to clone and build on, for a Symfony developer who wants to
-write Go. It has accounts, roles, background jobs, email, a website editor and one
-example feature, and every folder has a README that says what it does and what it
-is called in Symfony.
+This is a web application that can be cloned and extended, for Symfony developers who want to write Go.
+It includes accounts, roles, background jobs, email, a website editor, and one example feature. Every folder
+has a README that states what the folder does and what it is called in Symfony.
 
-Go, Postgres and React, in one binary. No framework: the standard library's
-router, SQL you write yourself ([sqlc](https://sqlc.dev)), and
-[cobra](https://cobra.dev) for commands.
+The application is one binary that uses Go, Postgres, and React. It does not use a web framework. Requests are
+handled by the router in Go's standard library, the SQL is written by hand and compiled with
+[sqlc](https://sqlc.dev), and the commands use [cobra](https://cobra.dev).
 
 ## Start
 
-You need Go 1.27, Node 24, Docker and make. Nothing else is installed on your
-machine: the other tools are fetched at a fixed version, for this project only.
+Go 1.27, Node 24, Docker, and make are required. The other tools are downloaded at fixed versions for this
+project and are not installed on the system.
 
 ```sh
 make init MODULE=github.com/you/shop NAME="Shop"   # once, to make the clone yours
@@ -20,69 +19,68 @@ make dev                                           # everything, reloading as yo
 make db-seed                                       # in another terminal: sample users
 ```
 
-Open http://localhost:5190 and sign in. Each has the password `sample-password`:
+The application is available at http://localhost:5190. The sample users have the password `sample-password`:
 
-| | |
+| User | Access |
 |---|---|
-| `admin@example.com` | everything, including users, settings and jobs |
+| `admin@example.com` | all pages, including users, settings, and jobs |
 | `editor@example.com` | the website |
-| `agent@example.com` | answers tickets |
-| `member@example.com` | opens tickets |
+| `agent@example.com` | answering tickets |
+| `member@example.com` | opening tickets |
 
-| | |
+| Address | Contents |
 |---|---|
-| http://localhost:5190 | the app |
-| http://localhost:8090/api/docs/ | the API |
-| http://localhost:8040 | emails sent in development |
+| http://localhost:5190 | the application |
+| http://localhost:8090/api/docs/ | the API documentation |
+| http://localhost:8040 | emails sent during development |
 
-To run the whole app in containers instead: `make docker-up`, then
+The complete application can also be run in containers with `make docker-up`. It is then available at
 http://localhost:8090.
 
-## Where things are
+## Structure
 
 ```
-cmd/app/        the program: one binary for the server, the worker and commands
-internal/       the application, one folder per subject
-  app/          the "container": every module is made here
-  tickets/      the example feature. Read this first
-  server/       routes, handlers and middleware
-  jobs/         background work
+cmd/app/        the program: one binary for the server, the worker, and the commands
+internal/       the application, with one folder per subject
+  app/          the "container", where every module is created
+  tickets/      the example feature, and a suitable place to start reading
+  server/       routes, handlers, and middleware
+  jobs/         background jobs
 db/             migrations and queries, in SQL
 frontend/       the React app
 deploy/         Docker compose files
-docs/           the guides below
+docs/           the guides listed below
 ```
 
-- **[From Symfony to Go](docs/symfony-to-go.md):** where each thing you know lives
-- **[Build a feature](docs/new-feature.md):** from the table to the page, step by
-  step, and how to remove the example
-- **[internal/](internal/README.md):** every package
+- **[From Symfony to Go](docs/symfony-to-go.md)** lists Symfony concepts and their equivalents in this project.
+- **[Build a feature](docs/new-feature.md)** describes how to build a feature, from the table to the page, and
+  how to remove the example.
+- **[internal/](internal/README.md)** lists the packages.
 
 ## Commands
 
-`make` lists them all. The ones you will use:
+All the commands are listed by `make`. The following are used frequently:
 
-| | |
+| Command | Purpose |
 |---|---|
-| `make dev` | run it, with live reload |
-| `make migration NAME=add_orders` | start a migration |
-| `make sqlc` | Go code from your SQL (`make dev` does it as you save) |
-| `make openapi` | the React app's types, from the Go routes |
-| `make check` | everything CI runs |
-| `make e2e` | browser tests |
-| `make admin EMAIL=you@example.com` | a real admin account |
-| `go run ./cmd/app` | the app's own commands, like `bin/console` |
+| `make dev` | runs the application and reloads it when a file is saved |
+| `make migration NAME=add_orders` | creates a migration |
+| `make sqlc` | generates Go code from the SQL. `make dev` also does this when a file is saved |
+| `make openapi` | generates the types of the React app from the Go routes |
+| `make check` | runs the same checks as CI |
+| `make e2e` | runs the browser tests |
+| `make admin EMAIL=you@example.com` | creates an administrator |
+| `go run ./cmd/app` | lists the commands of the application, as `bin/console` does |
 
-## Going live
+## Deployment
 
-`make build` makes one file, `bin/app`, with the React app and the migrations
-inside; the `Dockerfile` makes an image of about the same size. Give it the
-variables in `.env.example`, with `APP_ENV=prod`, an https address and a secret of
-your own, and run `app serve --migrate`.
+`make build` creates one file, `bin/app`, which contains the React app and the migrations. The `Dockerfile`
+creates an image of about the same size. The application requires the variables in `.env.example`, with
+`APP_ENV=prod`, an https address, and a new secret. It is started with `app serve --migrate`.
 
-Run as many instances as you like, behind a load balancer: people carry a signed
-token, and nothing about them is kept in a server's memory. The one thing each
-instance counts for itself is failed sign-ins (`internal/limit`).
+Several instances can run behind a load balancer, as users are identified by a signed token and sessions are not
+kept in the memory of an instance. However, each instance keeps its own count of sign-in attempts
+([`internal/limit`](internal/limit/README.md)).
 
-You still have to arrange a backup of Postgres and of the bucket, and to try
-restoring one.
+Backups of Postgres and of the storage bucket are not included. They have to be arranged separately, and restoring
+them should be tested.

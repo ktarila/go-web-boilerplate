@@ -2,12 +2,12 @@
 
 *In Symfony: NelmioApiDocBundle.*
 
-Writes the OpenAPI document from the route table and the Go types it names. There
-are no annotations to keep up to date.
+This package generates the OpenAPI document from the route table and the Go types that it refers to, so separate
+annotations are not needed.
 
-`make openapi` saves it as `api/openapi.json` and generates the React app's types
-from that. Rename a field in Go, and TypeScript shows every place that used it.
-CI fails if either file is out of date.
+`make openapi` saves the document as `api/openapi.json` and generates the TypeScript types of the React app from it. If a
+field is renamed in Go, TypeScript reports the code that uses the old name. The checks in CI fail if either file is out of
+date.
 
-A field is required unless its tag says `omitempty`. An `enum:"low,normal,high"`
-tag lists the values allowed.
+A field is required unless its tag contains `omitempty`. The permitted values can be listed in a tag, such as
+`enum:"low,normal,high"`.
