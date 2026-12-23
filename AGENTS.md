@@ -30,7 +30,10 @@ Commands (`internal/cli`) and jobs call the same actions, so rules belong in the
 - **Imports:** `internal/arch_test.go` enforces the layers. A feature imports only the
   features to its left in `features`.
 - **Frontend types** come from the Go routes (`make openapi`). `<Can op="openTicket">`
-  asks about a role; a record's `can` field carries the voter's answers.
+  asks about a role; a record's `can` field carries the voter's answers, and `moves`
+  the workflow transitions to show, with a `reason` on those the person cannot make yet.
+- **Notifications:** `notify.WithRole` finds the people who hold that exact role, so ask
+  for admins too if they should hear. `actor.Is` counts implied roles, so an admin is also an agent.
 - **Live updates:** a React Query key starts with the table's name, and the table is in
   `Topics` in `internal/live/live.go`.
 
@@ -62,12 +65,16 @@ In this order; each step compiles before the next:
 1. `make migration NAME=…`: the table, with the `app.audit` trigger. `make migrate`.
 2. `db/queries/<feature>.sql`. `make sqlc`.
 3. `internal/<feature>/`: `voter.go`, types and `New`, `actions.go`, `README.md`.
-4. Wire it: `internal/app/app.go`, `features` in `internal/arch_test.go`, `Topics` in
-   `internal/live/live.go`.
+4. Wire it:
+   - `internal/app/app.go`: the field, `New`, and any `RegisterJobs`, settings and exports
+   - `features` in `internal/arch_test.go`, and `Topics` in `internal/live/live.go`
+   - `allWorkflows` in `internal/cli/workflow_dump.go`, if it has a workflow
+   - its name in the audit log: `SUBJECTS` in `frontend/src/features/admin/changes.ts`
 5. `internal/server/api/<feature>.go`, added to `Routes` in `api.go`. `make openapi`.
 6. `frontend/src/features/<feature>/`, its address in `frontend/src/routes/index.tsx`,
    its line in `frontend/src/components/layout/menu.ts`.
-7. Tests with `apptest.New(t)`: each role allowed and refused, and invalid input.
+7. Tests with `apptest.New(t)`: each role allowed and refused, and invalid input. In
+   `frontend/e2e/`: a spec that calls `checkPage`, and the menus in `pages.spec.ts`.
 
 These fail without a compile error:
 
@@ -75,6 +82,8 @@ These fail without a compile error:
   start with its name.
 - **403 for an admin:** every voter abstained. The subject is the `store` struct, and a
   pointer to it does not match.
+- **An admin deciding on their own record:** a "never their own" rule in a voter compares
+  the owner with `actor.UserID` and `actor.ImpersonatorID`.
 - **Tests that pass without running:** `go test` skips the database tests; use
   `make test-db`.
 
@@ -96,7 +105,7 @@ These fail without a compile error:
 - **Lists:** search, filter, sort and page in SQL (`count(*) OVER ()`, `LIMIT`,
   `OFFSET`). Filters live in the address (`useFilters`).
 - **Permissions:** enforce in the route and the voter. Hide any link or button the
-  person cannot use.
+  person cannot use, or disable it with the reason shown.
 - **Jobs:** enqueue in the transaction that causes them, and make the handler safe to
   run twice.
 - **One rule, one place:** a status, label or colour is worked out once and reused.
@@ -113,7 +122,7 @@ These fail without a compile error:
 
 ## Done means
 
-1. The tests are written and `make check` passes.
+1. The tests are written, and `make check` and `make e2e` pass. CI runs both.
 2. You have walked it in a browser as each role, on desktop and phone width.
 3. You have reviewed the diff for permissions and state changes.
 
