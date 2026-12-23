@@ -231,8 +231,12 @@ shown to the user. The complete voter is in [`tickets/voter.go`](../internal/tic
 {t.can.reply && <ReplyForm ticket={t} />}
 ```
 
-React runs in the browser and cannot call a voter, so the server sends the answers. `<Can>` checks whether the roles of the user allow an
-operation. The `can` field contains the answers of the voter for one record, and an answer that a page needs has to be added to it in Go.
+React runs in the browser and cannot call a voter, so the server sends the answers:
+
+- **Roles.** `Abilities` in `internal/server/api/api.go` goes through the route table and collects the operations that the roles of the user
+  allow. The list is returned by `/api/v1/me`, and `<Can>` looks for the operation in it.
+- **Records.** The module asks the voter with `decider.Can` when it loads a record, and returns the answers in the `can` field. An answer that a
+  page needs has to be added to this field in Go.
 
 ## Validation
 
