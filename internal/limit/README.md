@@ -11,5 +11,10 @@ if !s.resets.Take(email) {
 }
 ```
 
-It counts in memory. A restart forgets, and two servers count separately. If that
-matters to you, keep the counts in Postgres or Redis behind the same two methods.
+It is a sliding window: for each key it keeps the times of the recent tries, and
+`Take` says no once there are too many. `Forget` clears a key after a success.
+
+It counts in memory, which is a good start and needs no other service. A restart
+forgets, and each instance counts for itself, so three instances allow up to three
+times as many tries. If that matters to you, keep the counts in Postgres or Redis
+behind the same two methods.
