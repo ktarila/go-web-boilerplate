@@ -1,0 +1,1 @@
+{"identities":[{"name":"app","credentials":[{"accessKey":"appaccess","secretKey":"appsecret"}],"actions":["Admin","Read","Write","List","Tagging"]}]}

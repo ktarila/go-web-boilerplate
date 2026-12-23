@@ -1,0 +1,17 @@
+# Live reload for the Go server (make dev). Saving a .go file rebuilds and
+# restarts it. Saving a .sql file runs sqlc first, and the restart applies any
+# new migration. Vite reloads the React app itself.
+root = "."
+tmp_dir = "tmp"
+
+[build]
+cmd = "./tools/bin/sqlc generate && go build -o ./tmp/app ./cmd/app"
+full_bin = "$PWD/tmp/app serve --migrate"
+include_dir = ["cmd", "db", "internal"]
+include_ext = ["go", "sql", "html"]
+# internal/store is what sqlc writes: watching it would rebuild for ever.
+exclude_dir = ["internal/store"]
+exclude_regex = ["_test\\.go$"]
+# Lets the job being done finish.
+send_interrupt = true
+kill_delay = "2s"

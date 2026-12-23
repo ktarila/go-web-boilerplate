@@ -1,0 +1,161 @@
+// Package mail sends email. Enqueue saves one in the same transaction as the
+// change it is about, so nobody is told of a change that was never saved, or
+// missed because the mail server was down. A worker sends it.
+package mail
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/mail"
+	"time"
+
+	"github.com/ktarila/go-web-boilerplate/internal/config"
+	"github.com/ktarila/go-web-boilerplate/internal/domain"
+	"github.com/ktarila/go-web-boilerplate/internal/jobs"
+	"github.com/ktarila/go-web-boilerplate/internal/postgres"
+	"github.com/ktarila/go-web-boilerplate/internal/settings"
+	"github.com/ktarila/go-web-boilerplate/internal/store"
+)
+
+var (
+	senderName = settings.Text(settings.Definition{Key: "email.sender_name", Area: "Email", Label: "Sender name",
+		Help: "Who emails appear to come from. The address is set on the server.", Min: 1, Max: 60}, "Boilerplate")
+	replyTo = settings.Text(settings.Definition{Key: "email.reply_to", Area: "Email", Label: "Reply-to address",
+		Help: "Where replies go. Empty means the sending address.", Kind: settings.KindEmail}, "")
+	footer = settings.Text(settings.Definition{Key: "email.footer", Area: "Email", Label: "Footer",
+		Help: "The last line of every email."}, "")
+)
+
+// Settings lists this module's settings.
+var Settings = []settings.Setting{senderName, replyTo, footer}
+
+// Enqueue adds an email to the caller's transaction.
+func Enqueue(ctx context.Context, q *store.Queries, to string, c Content) error {
+	app, err := settings.AppName.Get(ctx, q)
+	if err != nil {
+		return err
+	}
+	foot, err := footer.Get(ctx, q)
+	if err != nil {
+		return err
+	}
+	html, err := c.html(app, foot)
+	if err != nil {
+		return err
+	}
+	view, err := c.forReading().html(app, foot)
+	if err != nil {
+		return err
+	}
+	return q.InsertEmail(ctx, store.InsertEmailParams{ID: domain.NewID(), ToAddress: to, Subject: c.Subject, TextBody: c.text(foot), HtmlBody: html, ViewBody: view})
+}
+
+// Outbox is the emails waiting, sent and failed.
+type Outbox struct {
+	db     *postgres.DB
+	logger *slog.Logger
+	from   string
+	sender sender
+}
+
+// New sends through the configured mail server.
+func New(db *postgres.DB, logger *slog.Logger, cfg config.SMTP) *Outbox {
+	return &Outbox{db: db, logger: logger, from: cfg.From, sender: relay{cfg}}
+}
+
+// Run sends emails until ctx ends.
+func (o *Outbox) Run(ctx context.Context) { jobs.Poll(ctx, o.logger, 2*time.Second, o.SendNext) }
+
+// SendNext sends the next email due, and reports whether there was one. A
+// mail server's refusal is not an error here: it is recorded, and tried again.
+func (o *Outbox) SendNext(ctx context.Context) (bool, error) {
+	more, err := o.deliver(ctx)
+	var refused *undelivered
+	if errors.As(err, &refused) {
+		o.logger.Warn("email not sent", "error", refused.error)
+		return true, nil
+	}
+	return more, err
+}
+
+type undelivered struct{ error }
+
+func (o *Outbox) deliver(ctx context.Context) (bool, error) {
+	var e store.Email
+	var name, reply string
+	err := o.db.InTx(ctx, domain.Job("email"), func(q *store.Queries) (err error) {
+		if name, err = senderName.Get(ctx, q); err != nil {
+			return err
+		}
+		if reply, err = replyTo.Get(ctx, q); err != nil {
+			return err
+		}
+		e, err = q.ClaimEmail(ctx)
+		return err
+	})
+	if errors.Is(err, domain.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	from := o.from
+	if a, err := mail.ParseAddress(from); err == nil {
+		from = (&mail.Address{Name: name, Address: a.Address}).String()
+	}
+	sendErr := o.sender.send(ctx, message{From: from, ReplyTo: reply, To: e.ToAddress, Subject: e.Subject, Text: e.TextBody, HTML: e.HtmlBody})
+	err = o.db.InTx(ctx, domain.Job("email"), func(q *store.Queries) error {
+		if sendErr != nil {
+			return q.FailEmail(ctx, store.FailEmailParams{ID: e.ID, LastError: sendErr.Error()})
+		}
+		return q.SetEmailSent(ctx, e.ID)
+	})
+	if err == nil && sendErr != nil {
+		err = &undelivered{sendErr}
+	}
+	return true, err
+}
+
+// Opened is an email with what it said.
+type Opened struct {
+	Email
+	// HTML is the message as a page of its own, with private links left out.
+	// Empty for an email from before copies were kept.
+	HTML string `json:"html"`
+}
+
+// Email is an email as the list shows it.
+type Email struct {
+	ID          string     `json:"id"`
+	To          string     `json:"to"`
+	Subject     string     `json:"subject"`
+	Status      string     `json:"status" enum:"queued,sent,failed"`
+	Attempts    int        `json:"attempts"`
+	MaxAttempts int        `json:"maxAttempts"`
+	LastError   string     `json:"lastError"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	SentAt      *time.Time `json:"sentAt"`
+}
+
+// Search narrows the list. An empty field does not.
+type Search struct {
+	Text, Status string
+	domain.Paging
+}
+
+// ValidAddress reports whether s is a plain email address.
+func ValidAddress(s string) bool {
+	a, err := mail.ParseAddress(s)
+	return err == nil && a.Address == s && len(s) <= 254
+}
+
+// Flush sends everything due now, and reports the first failure.
+func (o *Outbox) Flush(ctx context.Context) error {
+	for {
+		more, err := o.deliver(ctx)
+		if err != nil || !more {
+			return err
+		}
+	}
+}

@@ -1,0 +1,32 @@
+package cli
+
+import (
+	"github.com/spf13/cobra"
+
+	"github.com/ktarila/go-web-boilerplate/internal/app"
+)
+
+func workerCmd(a *App) *cobra.Command {
+	return &cobra.Command{
+		Use:   "worker",
+		Short: "Do the background jobs and send the emails, until stopped",
+		Long: "Do the background jobs and send the emails, as messenger:consume does.\n" +
+			"Run as many as you like: Postgres gives each job to one of them.",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			cfg, err := a.Config()
+			if err != nil {
+				return err
+			}
+			logger, _ := a.logger(cfg)
+			modules, err := app.Open(cmd.Context(), cfg, logger)
+			if err != nil {
+				return err
+			}
+			defer modules.Close()
+			logger.Info("working")
+			modules.Work(cmd.Context())
+			logger.Info("stopped")
+			return nil
+		},
+	}
+}

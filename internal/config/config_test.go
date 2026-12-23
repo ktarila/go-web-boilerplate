@@ -1,0 +1,58 @@
+package config
+
+import (
+	"strings"
+	"testing"
+)
+
+var complete = map[string]string{
+	"APP_ENV": "prod", "APP_BASE_URL": "https://app.example/",
+	"APP_DATABASE_URL": "postgres://u:hunter2@db/app?options=-c%20statement_timeout%3D10s",
+	"APP_S3_ENDPOINT":  "s3.example", "APP_S3_BUCKET": "b", "APP_S3_ACCESS_KEY": "k", "APP_S3_SECRET_KEY": "s",
+	"APP_SMTP_HOST": "smtp.example", "APP_SMTP_FROM": "a@example",
+	"APP_SECRET": "0123456789012345678901234567890123456789",
+}
+
+func load(t *testing.T, change map[string]string) (*Config, error) {
+	t.Helper()
+	t.Chdir(t.TempDir()) // away from the developer's own .env
+	for k, v := range complete {
+		t.Setenv(k, v)
+	}
+	for k, v := range change {
+		t.Setenv(k, v)
+	}
+	return Load()
+}
+
+func TestACompleteConfigurationLoads(t *testing.T) {
+	c, err := load(t, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.IsProd() || c.BaseURL != "https://app.example" || !c.S3.UseSSL {
+		t.Errorf("%+v", c)
+	}
+}
+
+func TestAnUnusableConfigurationIsRefused(t *testing.T) {
+	for want, change := range map[string]map[string]string{
+		"APP_ENV must be":           {"APP_ENV": ""}, // never assumed to be development
+		"must start with https://":  {"APP_BASE_URL": "http://app.example"},
+		"statement_timeout":         {"APP_DATABASE_URL": "postgres://u:hunter2@db/app"},
+		"APP_SMTP_HOST is req":      {"APP_SMTP_HOST": ""},
+		"APP_SECRET must be":        {"APP_SECRET": DevSecret}, // the one in .env.example
+		"APP_TIMEZONE must be":      {"APP_TIMEZONE": "Mars/Olympus"},
+		"must be a number":          {"APP_SMTP_PORT": "five"},
+		"DATABASE_URL is not valid": {"APP_DATABASE_URL": "postgres://u:hunter2@db:port/app"},
+	} {
+		want = strings.Replace(want, "is not valid", "is not a valid", 1)
+		_, err := load(t, change)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("want %q, got %v", want, err)
+		}
+		if err != nil && strings.Contains(err.Error(), "hunter2") {
+			t.Errorf("the error shows the password: %v", err)
+		}
+	}
+}

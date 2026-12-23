@@ -1,0 +1,19 @@
+# Settings and secrets
+.env
+
+# Built or fetched
+/bin/
+/tmp/
+/tools/bin/
+/frontend/dist/*
+!/frontend/dist/.gitkeep
+node_modules/
+
+# Test output
+/frontend/test-results/
+/frontend/playwright-report/
+*.test
+*.out
+
+.DS_Store
+.idea/

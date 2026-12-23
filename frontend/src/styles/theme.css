@@ -1,0 +1,274 @@
+@import 'tailwindcss';
+
+/*
+ * Every colour, corner and font in the app. To make the look your own, change
+ * the values in :root and .dark; nothing else names a colour, because
+ * Tailwind's own are switched off below.
+ *
+ * The look is flat: no shadows, gradients or pills. What belongs together sits
+ * on one solid block, and blocks are told apart by colour. Every pair of text
+ * and ground meets WCAG AA (4.5:1) in both themes; `make e2e` checks.
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+
+  /* Grounds, from the page up */
+  --c-page: #e9edf2;
+  --c-surface: #ffffff;
+  --c-raised: #f4f6f9;
+  --c-sunken: #e4e9ef;
+  --c-line: #d5dce5;
+  --c-line-strong: #8e9aac;
+
+  /* Text, from the plainest to the quietest */
+  --c-fg: #141b2b;
+  --c-fg-2: #3b4559;
+  --c-fg-3: #566074;
+
+  /* The one colour for what can be done: buttons, links, what is chosen */
+  --c-accent: #1f4fd8;
+  --c-accent-strong: #173da9;
+  --c-on-accent: #ffffff;
+  --c-accent-soft: #dfe7fc;
+  --c-accent-text: #1a44bd;
+
+  /* Status: a soft ground, and the text on it */
+  --c-ok: #12805c;
+  --c-ok-soft: #d3f2e4;
+  --c-ok-text: #0b5a41;
+  --c-warn: #9a6200;
+  --c-warn-soft: #fdebc0;
+  --c-warn-text: #674200;
+  --c-danger: #c8321f;
+  --c-on-danger: #ffffff;
+  --c-danger-soft: #fde0da;
+  --c-danger-text: #9b2313;
+  --c-info: #1f4fd8;
+  --c-info-soft: #dfe7fc;
+  --c-info-text: #1a44bd;
+
+  /* A dark tag on a light page, and the other way round */
+  --c-ink: #141b2b;
+  --c-on-ink: #ffffff;
+}
+
+.dark {
+  color-scheme: dark;
+  --c-page: #10151f;
+  --c-surface: #1a2130;
+  --c-raised: #212a3b;
+  --c-sunken: #2a3447;
+  --c-line: #323d52;
+  --c-line-strong: #6f7d95;
+  --c-fg: #edf1f7;
+  --c-fg-2: #c3ccda;
+  --c-fg-3: #a1adc0;
+  --c-accent: #8aa8ff;
+  --c-accent-strong: #a9bfff;
+  --c-on-accent: #0c1430;
+  --c-accent-soft: #263460;
+  --c-accent-text: #a9bfff;
+  --c-ok: #6fd6ae;
+  --c-ok-soft: #173d33;
+  --c-ok-text: #8fe3c1;
+  --c-warn: #f7b32b;
+  --c-warn-soft: #463513;
+  --c-warn-text: #fbcf73;
+  --c-danger: #ff8a73;
+  --c-on-danger: #2f0a04;
+  --c-danger-soft: #4b2420;
+  --c-danger-text: #ffae9d;
+  --c-info: #8aa8ff;
+  --c-info-soft: #263460;
+  --c-info-text: #a9bfff;
+  --c-ink: #edf1f7;
+  --c-on-ink: #141b2b;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-page: var(--c-page);
+  --color-surface: var(--c-surface);
+  --color-raised: var(--c-raised);
+  --color-sunken: var(--c-sunken);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-fg: var(--c-fg);
+  --color-fg-2: var(--c-fg-2);
+  --color-fg-3: var(--c-fg-3);
+  --color-accent: var(--c-accent);
+  --color-accent-strong: var(--c-accent-strong);
+  --color-on-accent: var(--c-on-accent);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-accent-text: var(--c-accent-text);
+  --color-ok: var(--c-ok);
+  --color-ok-soft: var(--c-ok-soft);
+  --color-ok-text: var(--c-ok-text);
+  --color-warn: var(--c-warn);
+  --color-warn-soft: var(--c-warn-soft);
+  --color-warn-text: var(--c-warn-text);
+  --color-danger: var(--c-danger);
+  --color-on-danger: var(--c-on-danger);
+  --color-danger-soft: var(--c-danger-soft);
+  --color-danger-text: var(--c-danger-text);
+  --color-info: var(--c-info);
+  --color-info-soft: var(--c-info-soft);
+  --color-info-text: var(--c-info-text);
+  --color-ink: var(--c-ink);
+  --color-on-ink: var(--c-on-ink);
+
+  /*
+   * The same in both themes. The panel is the ink of the sidebar, the sign-in
+   * page and the website's bands. The bright blocks always carry dark text.
+   */
+  --color-panel: #141b2b;
+  --color-panel-2: #232d42; /* on the panel: what is hovered, a line */
+  --color-on-panel: #ffffff;
+  --color-panel-muted: #b6c1d3;
+  --color-cobalt: #1f4fd8;
+  --color-on-cobalt: #ffffff;
+  --color-marigold: #f7b32b;
+  --color-coral: #ff8a73;
+  --color-mint: #7ed9b4;
+  --color-sky: #a9c1ff;
+  --color-on-bright: #141b2b;
+  --color-black: #000000; /* behind a dialog */
+
+  --font-sans: 'Instrument Sans Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Instrument Sans Variable', 'Segoe UI', system-ui, sans-serif;
+  --radius-block: 6px; /* dialogs and big panels */
+  --radius-card: 6px;
+  --radius-field: 4px; /* buttons, fields, tags */
+
+  /* They move but do not fade, so that text is never too faint to read. */
+  --animate-rise: rise 120ms ease-out;
+  @keyframes rise {
+    from {
+      transform: translateY(2px);
+    }
+  }
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 4.5rem; /* so the top bar never covers what has focus */
+  }
+  body {
+    @apply bg-page font-sans text-sm text-fg antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  .font-display {
+    letter-spacing: -0.01em;
+    word-spacing: 0.08em;
+  }
+  button:not(:disabled),
+  [role='button'] {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: 2px;
+  }
+  /* On the panel, the light theme's cobalt would not show. */
+  .bg-panel :focus-visible {
+    outline-color: var(--color-marigold);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Rich text: in the editor, and wherever saved text is shown. */
+@layer components {
+  .rich {
+    @apply text-[15px] leading-relaxed text-fg;
+    overflow-wrap: anywhere;
+  }
+  .rich > * + * {
+    @apply mt-3;
+  }
+  .rich h2 {
+    @apply mt-6 text-xl font-semibold;
+  }
+  .rich h3 {
+    @apply mt-5 text-lg font-semibold;
+  }
+  .rich h4 {
+    @apply mt-4 font-semibold;
+  }
+  .rich :is(h2, h3, h4):first-child {
+    @apply mt-0;
+  }
+  .rich ul {
+    @apply list-disc pl-6;
+  }
+  .rich ol {
+    @apply list-decimal pl-6;
+  }
+  .rich ol[type='a'] {
+    list-style-type: lower-alpha;
+  }
+  .rich ol[type='A'] {
+    list-style-type: upper-alpha;
+  }
+  .rich ol[type='i'] {
+    list-style-type: lower-roman;
+  }
+  .rich ol[type='I'] {
+    list-style-type: upper-roman;
+  }
+  .rich li > p {
+    @apply my-0;
+  }
+  .rich li + li {
+    @apply mt-1;
+  }
+  .rich a {
+    @apply font-medium text-accent-text underline underline-offset-2;
+  }
+  .rich blockquote {
+    @apply rounded-card bg-raised px-4 py-3 text-fg-2;
+  }
+  .rich hr {
+    @apply my-6 border-line;
+  }
+  .rich img {
+    @apply h-auto max-w-full rounded-card;
+  }
+  .rich img.ProseMirror-selectednode {
+    @apply ring-2 ring-accent;
+  }
+  .rich .tableWrapper,
+  .rich > table {
+    @apply overflow-x-auto;
+  }
+  .rich table {
+    @apply w-full border-collapse text-sm;
+  }
+  .rich :is(th, td) {
+    @apply min-w-16 border border-line px-3 py-2 text-left align-top;
+  }
+  .rich th {
+    @apply bg-raised font-semibold;
+  }
+  .rich :is(th, td) > p {
+    @apply my-0;
+  }
+  .rich .selectedCell {
+    @apply bg-accent-soft;
+  }
+  .rich p.is-editor-empty:first-child::before {
+    @apply pointer-events-none float-left h-0 text-fg-3;
+    content: attr(data-placeholder);
+  }
+}

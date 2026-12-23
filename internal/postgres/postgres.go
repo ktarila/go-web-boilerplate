@@ -1,0 +1,120 @@
+// Package postgres is the only way to the database. Its interface is two
+// functions: Read, whose transaction cannot write, and InTx, which can and
+// must say who is acting. There is no third way, so no change goes
+// unattributed in the audit log.
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/ktarila/go-web-boilerplate/internal/domain"
+	"github.com/ktarila/go-web-boilerplate/internal/reqctx"
+	"github.com/ktarila/go-web-boilerplate/internal/store"
+)
+
+// ErrNoActor means a write did not say who was making it. It is a bug.
+var ErrNoActor = errors.New("a database write must say who is acting")
+
+// DB is the connection pool.
+type DB struct{ pool *pgxpool.Pool }
+
+// Open connects, and fails if the database cannot be reached.
+func Open(ctx context.Context, url string) (*DB, error) {
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, errors.New("the database URL is not valid") // err repeats the URL
+	}
+	cfg.ConnConfig.RuntimeParams["search_path"] = "public" // see db/migrate.go
+	cfg.MaxConns = 20
+	cfg.MaxConnLifetime = 30 * time.Minute
+	cfg.MaxConnIdleTime = 5 * time.Minute
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("open the database: %w", err)
+	}
+	db := &DB{pool: pool}
+	pingCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if err := db.Ping(pingCtx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("reach the database: %w", err)
+	}
+	return db, nil
+}
+
+// Close releases the pool.
+func (d *DB) Close() { d.pool.Close() }
+
+// Ping checks the database answers.
+func (d *DB) Ping(ctx context.Context) error { return d.pool.Ping(ctx) }
+
+// Read runs fn in a transaction that Postgres will not let write.
+func (d *DB) Read(ctx context.Context, fn func(*store.Queries) error) error {
+	return d.run(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		return fn(store.New(tx))
+	})
+}
+
+// InTx runs fn in a transaction on behalf of actor: committed if fn returns
+// nil, rolled back on an error or a panic.
+func (d *DB) InTx(ctx context.Context, actor domain.Actor, fn func(*store.Queries) error) error {
+	if !actor.Known() {
+		return ErrNoActor
+	}
+	return d.run(ctx, pgx.TxOptions{}, func(tx pgx.Tx) error {
+		// The final true makes each setting local to this transaction. Without it
+		// the setting would stay on the pooled connection, and the next request to
+		// borrow it would be recorded under this person's name.
+		const q = `SELECT set_config('app.actor_id', $1, true), set_config('app.impersonator_id', $2, true),
+		                  set_config('app.actor_source', $3, true), set_config('app.actor_label', $4, true),
+		                  set_config('app.ip', $5, true)`
+		if _, err := tx.Exec(ctx, q, actor.UserID, actor.ImpersonatorID, string(actor.Source), actor.Label, reqctx.Place(ctx)); err != nil {
+			return fmt.Errorf("record who is acting: %w", err)
+		}
+		return fn(store.New(tx))
+	})
+}
+
+func (d *DB) run(ctx context.Context, opts pgx.TxOptions, fn func(pgx.Tx) error) error {
+	tx, err := d.pool.BeginTx(ctx, opts)
+	if err != nil {
+		return fmt.Errorf("begin a transaction: %w", err)
+	}
+	// After a commit this does nothing. The context outlives ctx so that a
+	// cancelled request still rolls back.
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	if err := fn(tx); err != nil {
+		return Translate(err)
+	}
+	return Translate(tx.Commit(ctx))
+}
+
+// Translate turns a Postgres error into a domain error, so no caller needs to
+// know an SQLSTATE.
+func Translate(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrNotFound
+	}
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) {
+		switch pg.Code {
+		case "23505": // unique_violation
+			return fmt.Errorf("%w: %s", domain.ErrConflict, pg.ConstraintName)
+		case "22P02": // an id that is not a uuid names nothing
+			return domain.ErrNotFound
+		case "23502", "23503", "23514": // not null, foreign key, check
+			return fmt.Errorf("%w: %s", domain.ErrInvalidInput, pg.ConstraintName)
+		}
+	}
+	return err
+}

@@ -1,0 +1,45 @@
+# The services the app needs, for development:
+#   make up / make down / make logs
+# Data is in named volumes: `docker compose -f deploy/compose.yml down -v` wipes it.
+name: go-web-boilerplate
+
+services:
+  postgres:
+    image: postgres:19-alpine # use the same version in production; CI does
+    ports: ["127.0.0.1:5440:5432"]
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - postgres:/var/lib/postgresql
+
+  # An S3 bucket, near enough. In production, use a real one.
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.41
+    # Loopback only. The filer UI has no password and is deliberately not published.
+    ports: ["127.0.0.1:9040:8333"]
+    command: [server, -dir=/data, -ip=localhost, -ip.bind=0.0.0.0, -s3, -s3.port=8333,
+      -s3.port.iceberg=0, -s3.config=/etc/seaweedfs/s3.json, -master.volumeSizeLimitMB=256, -volume.max=0]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8333/status"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - seaweedfs:/data
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+
+  # Catches every email. Read it at http://localhost:8040.
+  mailpit:
+    image: axllent/mailpit:v1.31.1
+    ports: ["127.0.0.1:8040:8025", "127.0.0.1:1040:1025"]
+
+volumes:
+  postgres:
+  seaweedfs:
