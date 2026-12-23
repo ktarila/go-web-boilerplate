@@ -45,14 +45,25 @@ init:
 # reach. The full path keeps this from stopping another project's server.
 STOP_SERVER := pkill -f "^$(CURDIR)/tmp/app serve" 2>/dev/null
 
+# A second one would stop the first one's server on its way out, so it is
+# refused before it starts anything.
+IN_USE = for port in $(1); do if (exec 3<>/dev/tcp/127.0.0.1/$$port) 2>/dev/null; then \
+	echo "Port $$port is in use. If make dev is running in another terminal, stop it there with Ctrl-C."; exit 1; fi; done
+
+.PHONY: dev-free dev-api-free
+dev-free:
+	@$(call IN_USE,8090 5190)
+dev-api-free:
+	@$(call IN_USE,8090)
+
 ## dev: run everything with live reload, at http://localhost:5190 (Ctrl-C stops it)
 .PHONY: dev
-dev: setup
+dev: dev-free setup
 	@trap 'trap - INT TERM EXIT; $(STOP_SERVER); kill 0' INT TERM EXIT; $(AIR) & $(MAKE) -s dev-web & wait -n
 
 ## dev-api: only the Go server, with live reload (:8090)
 .PHONY: dev-api
-dev-api: .env $(SQLC)
+dev-api: dev-api-free .env $(SQLC)
 	@trap '$(STOP_SERVER)' EXIT; $(AIR)
 
 ## dev-web: only the React app, with live reload (:5190)
