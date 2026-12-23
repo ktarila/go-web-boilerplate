@@ -50,12 +50,15 @@ db/             migrations and queries, in SQL
 frontend/       the React app
 deploy/         Docker compose files
 docs/           the guides listed below
+AGENTS.md       the architecture and conventions, for AI assistants
 ```
 
 - **[From Symfony to Go](docs/symfony-to-go.md)** lists Symfony concepts and their equivalents in this project.
 - **[Build a feature](docs/new-feature.md)** describes how to build a feature, from the table to the page, and
   how to remove the example.
 - **[internal/](internal/README.md)** lists the packages.
+- **[AGENTS.md](AGENTS.md)** explains the architecture to AI assistants. `CLAUDE.md` imports it for Claude Code, so
+  changes should be made in `AGENTS.md`.
 
 ## Commands
 

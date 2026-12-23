@@ -550,6 +550,7 @@ The references in the second table are text or lists, so the compiler does not r
 | `internal/exports/exports_test.go`, `internal/settings/settings_test.go` | the test cases for tickets |
 | `frontend/src/features/admin/changes.ts`, `SettingsPage.tsx` | the descriptions in the audit log, and the settings area |
 | `frontend/e2e/pages.spec.ts` | the menu shown to each role |
+| `AGENTS.md` | the references to tickets, which should name a feature of the application instead |
 | `internal/domain/roles.go`, `frontend/src/lib/roles.ts` | the `agent` role, if it is not needed |
 
 The migration can be deleted if the database will be created again with `make db-reset`. For an application that is already in use,
