@@ -14,6 +14,7 @@ This guide lists common Symfony concepts, their equivalents in this project, and
 | `access_control` | the `Access` of each route | [README](../internal/server/route/README.md) |
 | Sessions, and a firewall with `stateless: true` | a signed token, in `internal/auth` | [README](../internal/auth/README.md) |
 | Voters | each module's `voter.go` | [README](../internal/authz/README.md) |
+| `is_granted()` in Twig | `<Can op="…">`, and the `can` field of a record | [README](../frontend/src/auth/README.md) |
 | `role_hierarchy` | `internal/domain/roles.go` | [README](../internal/domain/README.md) |
 | `switch_user` | impersonation, in `internal/users` | [README](../internal/users/README.md) |
 | Validator | `internal/validate` | [README](../internal/validate/README.md) |
@@ -217,6 +218,21 @@ case View, Reopen:
 
 `supports()` corresponds to the check at the start of the function, which returns `authz.Abstain`. A refusal can include a reason, which is
 shown to the user. The complete voter is in [`tickets/voter.go`](../internal/tickets/voter.go).
+
+### `is_granted()` in templates
+
+```twig
+{% if is_granted('ROLE_ADMIN') %} … {% endif %}
+{% if is_granted('ticket.reply', ticket) %} … {% endif %}
+```
+
+```tsx
+<Can op="impersonate">…</Can>
+{t.can.reply && <ReplyForm ticket={t} />}
+```
+
+React runs in the browser and cannot call a voter, so the server sends the answers. `<Can>` checks whether the roles of the user allow an
+operation. The `can` field contains the answers of the voter for one record, and an answer that a page needs has to be added to it in Go.
 
 ## Validation
 
