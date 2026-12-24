@@ -72,6 +72,7 @@ All the commands are listed by `make`. The following are used frequently:
 | `make openapi` | generates the types of the React app from the Go routes |
 | `make check` | runs the lint, tests, and build. CI runs this and `make e2e` |
 | `make e2e` | runs the browser tests |
+| `make vuln` | checks the Go code for known vulnerabilities. CI also runs this, on each push and every week |
 | `make admin EMAIL=you@example.com` | creates an administrator |
 | `go run ./cmd/app` | lists the commands of the application, as `bin/console` does |
 

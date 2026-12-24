@@ -6,6 +6,7 @@ LDFLAGS  := -s -w -X main.version=$(VERSION)
 DB       := app
 BUCKET   := app
 SQLC_VER := 1.31.1
+VULN_VER := v1.11.0
 SQLC     := tools/bin/sqlc-$(SQLC_VER)
 COMPOSE  := docker compose -f deploy/compose.yml
 DOCKER   := $(COMPOSE) -f deploy/compose.app.yml
@@ -195,6 +196,11 @@ lint:
 .PHONY: generated
 generated: $(SQLC)
 	@./tools/bin/sqlc diff
+
+## vuln: known vulnerabilities in the Go code this app calls (CI runs it, weekly too)
+.PHONY: vuln
+vuln:
+	@go run golang.org/x/vuln/cmd/govulncheck@$(VULN_VER) ./...
 
 ## fmt: format the code
 .PHONY: fmt

@@ -1,6 +1,6 @@
 module github.com/ktarila/go-web-boilerplate
 
-go 1.27.1
+go 1.27.5
 
 // npm packages ship stray .go files; keep them out of ./...
 ignore ./frontend/node_modules

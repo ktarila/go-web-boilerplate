@@ -10,6 +10,8 @@ COPY frontend ./
 RUN npm run build
 
 FROM golang:1.27-alpine AS build
+# go.mod says which Go. The image refuses one newer than its own without this.
+ENV GOTOOLCHAIN=auto
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
