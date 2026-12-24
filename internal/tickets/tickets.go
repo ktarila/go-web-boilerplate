@@ -29,6 +29,14 @@ type Tickets struct {
 	flow   *workflow.Workflow[store.Ticket]
 }
 
+// Tables are the module's: who hears of a change, and their names in the audit
+// log. Everyone hears which ticket changed, not what it says: a page asks for
+// that, and a voter answers.
+var Tables = []domain.Table{
+	{Name: "tickets", Label: "Ticket", Heard: domain.Everyone},
+	{Name: "ticket_replies", Label: "Reply", Heard: domain.Everyone},
+}
+
 // New makes the module. Its arguments are its dependencies, all of them:
 // this is constructor injection, written out in internal/app instead of
 // worked out by a container.

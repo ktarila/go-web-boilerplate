@@ -4,8 +4,9 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Table } from '@/components/ui/Table'
 import { When } from '@/components/ui/When'
 import { when } from '@/lib/date'
-import { ActionTile, Changes, Sentence } from './auditWords'
-import { changesIn, overview, SUBJECTS } from './changes'
+import { ActionTile, ASKED, Changes, Sentence } from './auditWords'
+import { useSubjects } from './subjects'
+import { changesIn, overview } from './changes'
 
 type Entry = Schema['Entry']
 
@@ -25,6 +26,7 @@ export function AuditTable({
   entries: Entry[]
   page: ComponentProps<typeof Table>['page']
 }) {
+  const subjects = useSubjects()
   return (
     <Table
       label={label}
@@ -32,7 +34,7 @@ export function AuditTable({
       page={page}
       rowKey={(e) => e.id}
       rowName={(e) =>
-        `${e.action} ${SUBJECTS[e.subject] ?? e.subject} ${e.subjectName}, ${when(e.at)}`
+        `${e.action} ${subjects[e.subject] ?? e.subject} ${e.subjectName}, ${when(e.at)}`
       }
       empty="Nothing found"
       details={(e) => {
@@ -46,7 +48,8 @@ export function AuditTable({
           head: 'What',
           sort: 'action',
           cell: (e) => {
-            const about = e.action === 'signed in' ? '' : overview(changesIn(e.changes))
+            const about =
+              e.action === 'signed in' || e.action === ASKED ? '' : overview(changesIn(e.changes))
             return (
               <div className="flex items-center gap-3">
                 <ActionTile action={e.action} />

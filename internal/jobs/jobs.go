@@ -55,6 +55,9 @@ type Queue struct {
 	kinds  map[string]kind
 }
 
+// Tables are the module's: who hears of a change, and their names in the audit log.
+var Tables = []domain.Table{{Name: "jobs", Label: "Job", Heard: domain.HeardBy(domain.RoleAdmin)}}
+
 // New makes a queue. Register its handlers before Run.
 func New(db *postgres.DB, logger *slog.Logger) *Queue {
 	return &Queue{db: db, logger: logger, kinds: map[string]kind{}}

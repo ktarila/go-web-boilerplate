@@ -30,6 +30,9 @@ type Notifier struct {
 	baseURL string
 }
 
+// Tables are the module's. A notification is heard of by the person it is for, and nobody else.
+var Tables = []domain.Table{{Name: "notifications", Heard: domain.Nobody.AndOwner("notifications")}}
+
 // New makes the notifier. baseURL is where the app is, for links in emails.
 func New(db *postgres.DB, baseURL string) *Notifier { return &Notifier{db: db, baseURL: baseURL} }
 

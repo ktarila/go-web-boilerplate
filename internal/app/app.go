@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -52,6 +53,13 @@ type App struct {
 	Tickets *tickets.Tickets
 }
 
+// Tables is what each module says of its tables: who hears of a change as it
+// happens, and what the audit log calls them. Add a module's here.
+func Tables() []domain.Table {
+	return slices.Concat(users.Tables, tickets.Tables, cms.Tables, settings.Tables, jobs.Tables, mail.Tables,
+		notify.Tables, exports.Tables, audit.Tables)
+}
+
 // Workflows is every workflow in the app. Add a module's here.
 func Workflows() []workflow.Any { return []workflow.Any{tickets.Flow()} }
 
@@ -81,10 +89,10 @@ func OpenWith(ctx context.Context, cfg *config.Config, logger *slog.Logger, buck
 	a := &App{
 		Config: cfg,
 		DB:     db,
-		Audit:  audit.New(db),
+		Audit:  audit.New(db, Tables()),
 		Files:  files.New(db, bucket),
 		Jobs:   jobs.New(db, logger),
-		Live:   live.New(cfg.DatabaseURL, logger),
+		Live:   live.New(cfg.DatabaseURL, logger, Tables()),
 		Mail:   mail.New(db, logger, cfg.SMTP),
 		Notify: notify.New(db, cfg.BaseURL),
 	}

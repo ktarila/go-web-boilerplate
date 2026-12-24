@@ -106,6 +106,9 @@ type Exports struct {
 	sources map[string]Source
 }
 
+// Tables are the module's. A spreadsheet is heard of by the person it is for, and nobody else.
+var Tables = []domain.Table{{Name: "exports", Label: "Spreadsheet", Heard: domain.Nobody.AndOwner("exports")}}
+
 // New makes exports kept as files, announced by notifier, and offering the audit log.
 func New(db *postgres.DB, f *files.Files, n *notify.Notifier, actors Actors) *Exports {
 	e := &Exports{db: db, files: f, notify: n, actors: actors, sources: map[string]Source{}}

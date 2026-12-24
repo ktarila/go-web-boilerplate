@@ -50,7 +50,7 @@ func (e *Exports) Ask(ctx context.Context, actor domain.Actor, in Request) (Expo
 		if source.Kind == "audit-log" {
 			subject = "audit_log"
 		}
-		return audit.Note(ctx, q, "asked for a spreadsheet of", subject, id, nil)
+		return audit.Note(ctx, q, "asked for a spreadsheet of", subject, id, map[string]string{"list": source.What})
 	})
 	if err != nil {
 		return Export{}, err

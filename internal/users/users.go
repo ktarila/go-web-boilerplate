@@ -31,6 +31,13 @@ type Users struct {
 	perPersonAndPlace, perPerson, perPlace, resets *limit.Limiter
 }
 
+// Tables are the module's: who hears of a change, and their names in the audit
+// log. Anyone hears that their own account has changed.
+var Tables = []domain.Table{
+	{Name: "users", Label: "User", Heard: domain.HeardBy(domain.RoleAdmin).AndOwner("me")},
+	{Name: "sessions", Heard: domain.HeardBy(domain.RoleAdmin)}, // only those of someone impersonating
+}
+
 // New makes the module.
 func New(d Deps) *Users {
 	const window = 15 * time.Minute

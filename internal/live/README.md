@@ -13,5 +13,5 @@ The notification contains the name of the table and the ID of the row, without t
 through the API, where the permissions are checked.
 
 **To add live updates to a table:** add the audit trigger to the table ([`db`](../../db)), add the table to
-`Topics` with the roles that may be notified, and use the name of the table as the first part of its React Query
+the `Tables` of its module with who may be notified, and use the name of the table as the first part of its React Query
 keys.

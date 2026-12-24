@@ -34,6 +34,7 @@ func (h *Handlers) adminRoutes() route.Table {
 		admin(post, "/emails/test", h.testEmail, route.Doc{OperationID: "sendTestEmail", Summary: "Send a test email.", Request: testEmailJSON{}, Status: http.StatusNoContent}),
 		admin(get, "/audit", h.searchAudit, route.Doc{OperationID: "searchAudit", Summary: "The audit log, newest first.", Response: domain.Page[audit.Entry]{},
 			Query: listParams[audit.Search]("when", "who", "action")}),
+		admin(get, "/audit/subjects", h.auditSubjects, route.Doc{OperationID: "listAuditSubjects", Summary: "What the audit log can be about.", Response: []audit.Subject{}}),
 		admin(get, "/connections", h.connections, route.Doc{OperationID: "checkConnections", Summary: "Check every service the app depends on.", Response: []doctor.Result{}}),
 	}
 }
@@ -114,6 +115,11 @@ func (h *Handlers) testEmail(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) searchAudit(w http.ResponseWriter, r *http.Request) {
 	page, err := h.App.Audit.Search(r.Context(), core.Actor(r), core.Query[audit.Search](r))
 	h.answer(w, r, page, err)
+}
+
+func (h *Handlers) auditSubjects(w http.ResponseWriter, r *http.Request) {
+	list, err := h.App.Audit.Subjects(core.Actor(r))
+	h.answer(w, r, list, err)
 }
 
 func (h *Handlers) connections(w http.ResponseWriter, r *http.Request) {

@@ -16,4 +16,5 @@ The web server, the worker, and the commands start with `app.Open`, so the rules
 apply to all three.
 
 **To add a module:** add a field to `App`, create the module in `OpenWith`, and add its
-settings, exports, and jobs to the lists that follow.
+settings, exports, and jobs to the lists that follow, its tables to `Tables`, and its workflow to `Workflows`.
+A test compares `Tables` with the triggers in the database, so that a table is not forgotten.

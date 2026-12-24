@@ -35,6 +35,13 @@ type CMS struct {
 	files *files.Files
 }
 
+// Tables are the module's: who hears of a change, and their names in the audit
+// log. Drafts are the editors'; the header and footer are on every page.
+var Tables = []domain.Table{
+	{Name: "cms_pages", Label: "Web page", Heard: domain.HeardBy(domain.RoleEditor)},
+	{Name: "cms_site", Label: "Header and footer", Heard: domain.Everyone},
+}
+
 // New makes the module.
 func New(db *postgres.DB, f *files.Files) *CMS {
 	return &CMS{db, f}

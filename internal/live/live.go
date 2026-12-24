@@ -27,51 +27,37 @@ type Event struct {
 // Reset means news may have been missed, so everything should be asked for again.
 var Reset = Event{Topic: "reset"}
 
-// everyone signed in, whatever their roles, even if they have none.
-var everyone = []domain.Role{}
-
-// Topics is who may hear of changes to each table. A table not here is
-// heard of by nobody, so forgetting to decide keeps it private.
-var Topics = map[string][]domain.Role{
-	"users":     {domain.RoleAdmin},
-	"sessions":  {domain.RoleAdmin},
-	"jobs":      {domain.RoleAdmin},
-	"emails":    {domain.RoleAdmin},
-	"audit_log": {domain.RoleAdmin},
-	"settings":  everyone,
-	// Which ticket changed, not what it says: a page asks for that, and a voter answers.
-	"tickets":        everyone,
-	"ticket_replies": everyone,
-	"ping":           everyone,
-}
-
-// hears is the event as the actor should have it; false if they should not.
-func hears(a domain.Actor, e Event) (Event, bool) {
-	// Anyone hears that their own account has changed.
-	if e.Topic == "users" && e.ID == a.UserID {
-		return Event{Topic: "me"}, true
+// hears is the event as the actor should have it; false if they should not. A
+// table no module has declared is heard of by nobody.
+func (h *Hub) hears(a domain.Actor, e Event) (Event, bool) {
+	if e == Reset {
+		return e, true
 	}
-	// A notification, or a spreadsheet being made, is heard by the person it is for, and nobody else.
-	if e.Topic == "notifications" || e.Topic == "exports" {
-		return Event{Topic: e.Topic}, a.UserID != "" && e.ID == a.UserID
-	}
-	may, decided := Topics[e.Topic]
-	return e, e == Reset || (decided && (len(may) == 0 || a.HasAny(may)))
+	topic, id, ok := h.tables[e.Topic].Hears(a, e.ID)
+	return Event{topic, id}, ok
 }
 
 // Hub passes news from the database to the browsers.
 type Hub struct {
 	url    string
 	logger *slog.Logger
+	tables map[string]domain.Table
 
 	mu     sync.Mutex
 	closed bool
 	subs   map[*Subscription]struct{}
 }
 
-// New makes a hub that listens on its own connection to url.
-func New(url string, logger *slog.Logger) *Hub {
-	return &Hub{url: url, logger: logger, subs: map[*Subscription]struct{}{}}
+// New makes a hub that listens on its own connection to url, for changes to
+// the tables.
+func New(url string, logger *slog.Logger, tables []domain.Table) *Hub {
+	h := &Hub{url: url, logger: logger, subs: map[*Subscription]struct{}{}, tables: map[string]domain.Table{
+		"ping": {Name: "ping", Heard: domain.Everyone}, // not a table, but a test; see Ping
+	}}
+	for _, t := range tables {
+		h.tables[t.Name] = t
+	}
+	return h
 }
 
 // Subscription is one browser's.
@@ -126,7 +112,7 @@ func (h *Hub) publish(e Event) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for s := range h.subs {
-		out, ok := hears(s.actor, e)
+		out, ok := h.hears(s.actor, e)
 		if !ok {
 			continue
 		}

@@ -9,10 +9,11 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { SearchField } from '@/components/ui/SearchField'
 import { given, useFilters } from '@/components/ui/filters'
 import { AuditTable } from './AuditTable'
-import { SUBJECTS } from './changes'
+import { useSubjects } from './subjects'
 
 export function AuditPage() {
   const { get, set, page, size, sort } = useFilters()
+  const subjects = useSubjects()
   const [search, subject, subjectId, from, to] = [
     get('search'),
     get('subject'),
@@ -57,7 +58,7 @@ export function AuditPage() {
                 }}
                 options={[
                   { value: '', label: 'About anything' },
-                  ...Object.entries(SUBJECTS).map(([name, label]) => ({
+                  ...Object.entries(subjects).map(([name, label]) => ({
                     value: name,
                     label: `${label}s`,
                   })),

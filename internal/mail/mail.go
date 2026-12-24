@@ -59,6 +59,9 @@ type Outbox struct {
 	sender sender
 }
 
+// Tables are the module's: who hears of a change, and their names in the audit log.
+var Tables = []domain.Table{{Name: "emails", Label: "Email", Heard: domain.HeardBy(domain.RoleAdmin)}}
+
 // New sends through the configured mail server.
 func New(db *postgres.DB, logger *slog.Logger, cfg config.SMTP) *Outbox {
 	return &Outbox{db: db, logger: logger, from: cfg.From, sender: relay{cfg}}

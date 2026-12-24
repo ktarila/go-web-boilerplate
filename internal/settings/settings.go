@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/ktarila/go-web-boilerplate/internal/domain"
 	"github.com/ktarila/go-web-boilerplate/internal/postgres"
 	"github.com/ktarila/go-web-boilerplate/internal/store"
 )
@@ -170,6 +171,10 @@ type Settings struct {
 	db  *postgres.DB
 	all []Definition
 }
+
+// Tables are the module's: who hears of a change, and their names in the audit
+// log. Settings, such as the app's name, show on every page.
+var Tables = []domain.Table{{Name: "settings", Label: "Setting", Heard: domain.Everyone}}
 
 // New takes each module's settings, in the order the page shows them. A key
 // used twice is a bug, and panics.

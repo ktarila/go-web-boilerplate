@@ -23,7 +23,8 @@ import { Avatar } from '@/components/ui/Avatar'
 import { RoleBadge } from '@/components/ui/RoleBadge'
 import { Tile } from '@/components/ui/Tile'
 import { cn } from '@/lib/cn'
-import { SUBJECTS, type Change } from './changes'
+import { useSubjects } from './subjects'
+import { type Change } from './changes'
 
 type Entry = Schema['Entry']
 
@@ -58,9 +59,17 @@ const noted = (changes: unknown, name: string): string => {
   return typeof value === 'string' ? value : ''
 }
 
+/** Said of a list, which is noted beside it. */
+export const ASKED = 'asked for a spreadsheet of'
+
 /** What an entry says happened, as a sentence. */
 export function Sentence({ entry: e }: { entry: Entry }) {
+  const subjects = useSubjects()
   const did = capital(e.action)
+  if (e.action === ASKED) {
+    const list = noted(e.changes, 'list')
+    return <>{list ? `${did} the ${list}` : 'Asked for a spreadsheet'}</>
+  }
   if (e.action === 'signed in') {
     const how = noted(e.changes, 'with')
     return <>{how ? `${did} with ${how}` : did}</>
@@ -87,7 +96,7 @@ export function Sentence({ entry: e }: { entry: Entry }) {
       </>
     )
   }
-  const thing = (SUBJECTS[e.subject] ?? e.subject).toLowerCase()
+  const thing = (subjects[e.subject] ?? e.subject).toLowerCase()
   return (
     <>
       {did} {thing}{' '}

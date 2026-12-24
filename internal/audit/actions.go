@@ -30,3 +30,18 @@ func (l *Log) Search(ctx context.Context, actor domain.Actor, s Search) (domain.
 	}
 	return domain.NewPage(out, total, s.Paging), err
 }
+
+// Subjects is what the log can be about, as the page's filter offers them.
+// Admins only.
+func (l *Log) Subjects(actor domain.Actor) ([]Subject, error) {
+	if !actor.Is(domain.RoleAdmin) {
+		return nil, domain.ErrForbidden
+	}
+	out := []Subject{}
+	for _, t := range l.tables {
+		if t.Label != "" {
+			out = append(out, Subject{t.Name, t.Label})
+		}
+	}
+	return out, nil
+}

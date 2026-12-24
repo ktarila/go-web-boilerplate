@@ -51,8 +51,20 @@ type Search struct {
 	domain.Paging
 }
 
-// Log reads the audit log.
-type Log struct{ db *postgres.DB }
+// Tables are the module's: who hears of a change, and their names in the audit log.
+var Tables = []domain.Table{{Name: "audit_log", Label: "Audit log", Heard: domain.HeardBy(domain.RoleAdmin)}}
 
-// New reads from db.
-func New(db *postgres.DB) *Log { return &Log{db} }
+// Subject is a kind of thing the log is about.
+type Subject struct {
+	Name  string `json:"name"`  // its table, such as cms_pages
+	Label string `json:"label"` // one of them, such as "Web page"
+}
+
+// Log reads the audit log.
+type Log struct {
+	db     *postgres.DB
+	tables []domain.Table
+}
+
+// New reads from db. The tables are every module's.
+func New(db *postgres.DB, tables []domain.Table) *Log { return &Log{db, tables} }

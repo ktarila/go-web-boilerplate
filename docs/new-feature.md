@@ -137,6 +137,9 @@ type Notices struct {
 	db *postgres.DB
 }
 
+// Tables are the module's: who hears of a change, and their names in the audit log.
+var Tables = []domain.Table{{Name: "notices", Label: "Notice", Heard: domain.Everyone}}
+
 // New makes the module.
 func New(db *postgres.DB) *Notices {
 	return &Notices{db: db}
@@ -225,7 +228,7 @@ administrator removes it.
 
 ## 5. Wiring
 
-Services are not discovered automatically, so the new module has to be registered. This requires four lines in three files.
+Services are not discovered automatically, so the new module has to be registered. This requires four lines in two files.
 
 In `internal/app/app.go`, add a field to `App` and the line that creates the module:
 
@@ -237,16 +240,16 @@ In `internal/app/app.go`, add a field to `App` and the line that creates the mod
 	a.Notices = notices.New(db)
 ```
 
+In the same file, add its tables to the list in `Tables`:
+
+```go
+	return slices.Concat(users.Tables, tickets.Tables, notices.Tables, …)
+```
+
 In `internal/arch_test.go`, add the module to the features:
 
 ```go
 var features = []string{"users", "tickets", "notices"}
-```
-
-In `internal/live/live.go`, add the table to `Topics`, with the roles that are notified when it changes:
-
-```go
-	"notices": everyone,
 ```
 
 ## 6. The routes
@@ -513,9 +516,9 @@ The Go tests should be run with `make check` or `make test-db`, as `go test ./..
 | the application stops at startup and names a route | the route does not declare who may call it, or an `OperationID` is used twice |
 | `a database write must say who is acting` | an empty `domain.Actor` was passed to `InTx` |
 | `cannot execute INSERT in a read-only transaction` | data was changed inside `db.Read`. `db.InTx` should be used |
-| 403 for an administrator | every voter abstained. The subject may have the wrong type, as it has to be the struct and not a pointer |
+| `notices is announced, but no module's Tables says who hears of it` | the table has the audit trigger, and is missing from the module's `Tables`, or these from `Tables` in `app.go` |
 | `api/openapi.json` is out of date | `make openapi` has to be run |
-| a page is not updated automatically | the table is missing from `Topics`, or the query key does not start with its name |
+| a page is not updated automatically | the query key does not start with the name of the table, or `Tables` gives it to other roles |
 
 ## Removing the example
 
@@ -532,10 +535,9 @@ running `make sqlc`, `go vet ./...`, and `make web-check`:
 
 | File | Code to remove or change |
 |---|---|
-| `internal/app/app.go` | the field, `tickets.New`, and its settings, exports, and jobs |
+| `internal/app/app.go` | the field, `tickets.New`, and its tables, workflow, settings, exports, and jobs |
 | `internal/server/api/api.go` | `h.ticketRoutes()` |
 | `internal/cli/db_seed.go` | the sample tickets |
-| `internal/cli/workflow_dump.go` | `tickets.Flow`. Another workflow can be listed, or the command can be deleted |
 | `frontend/src/routes/index.tsx`, `components/layout/menu.ts` | the two addresses, and the line in the menu |
 | `frontend/src/features/app/TodayPage.tsx` | the tickets on the dashboard |
 | `frontend/src/components/ui/Exports.tsx` | the name of the list |
@@ -546,9 +548,8 @@ The references in the second table are text or lists, so the compiler does not r
 | File | Code to remove or change |
 |---|---|
 | `internal/arch_test.go` | `features`, and the examples in `TestImportRules` |
-| `internal/live/live.go` | the two tables in `Topics` |
 | `internal/exports/exports_test.go`, `internal/settings/settings_test.go` | the test cases for tickets |
-| `frontend/src/features/admin/changes.ts`, `SettingsPage.tsx` | the descriptions in the audit log, and the settings area |
+| `frontend/src/features/admin/SettingsPage.tsx` | the settings area |
 | `frontend/e2e/pages.spec.ts` | the menu shown to each role |
 | `AGENTS.md` | the references to tickets, which should name a feature of the application instead |
 | `internal/domain/roles.go`, `frontend/src/lib/roles.ts` | the `agent` role, if it is not needed |

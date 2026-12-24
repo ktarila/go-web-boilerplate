@@ -186,19 +186,29 @@ function SiteCard() {
       title="Header and footer"
       description="On every page of the website. A change here is live as soon as it is saved."
     >
-      <Loaded query={site}>{(s) => <SiteForm key={JSON.stringify(s)} site={s} />}</Loaded>
+      <Loaded query={site}>{(s) => <SiteForm site={s} />}</Loaded>
     </Card>
   )
 }
 
 function SiteForm({ site }: { site: Schema['Site'] }) {
   const queryClient = useQueryClient()
+  // What the form started from, to tell its changes from someone else's.
+  const [start, setStart] = useState(site)
   const [edit, setEdit] = useState(site)
-  const dirty = JSON.stringify(edit) !== JSON.stringify(site)
+  const dirty = JSON.stringify(edit) !== JSON.stringify(start)
+  const overtaken = JSON.stringify(site) !== JSON.stringify(start)
+  // Someone else's save shows at once, but never replaces what is being typed.
+  if (overtaken && !dirty) {
+    setStart(site)
+    setEdit(site)
+  }
   const save = useMutation({
     mutationFn: () => body(api.PUT('/api/v1/cms/site', { body: edit })),
     onSuccess: (saved) => {
       queryClient.setQueryData(['cms_site'], saved)
+      setStart(saved)
+      setEdit(saved)
       toast('Saved. Every page shows it now.')
     },
   })
@@ -216,6 +226,12 @@ function SiteForm({ site }: { site: Schema['Site'] }) {
         !(save.error instanceof ApiProblem && Object.keys(save.error.fields).length) && (
           <Alert tone="error">{message(save.error)}</Alert>
         )}
+      {overtaken && dirty && (
+        <Alert tone="notice">
+          Someone else has changed the header or footer since you started. Saving replaces their
+          changes with yours.
+        </Alert>
+      )}
       <div className="grid gap-5 lg:grid-cols-2">
         <Links
           name="Header links"

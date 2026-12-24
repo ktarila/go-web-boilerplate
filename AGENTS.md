@@ -34,8 +34,8 @@ Commands (`internal/cli`) and jobs call the same actions, so rules belong in the
   the workflow transitions to show, with a `reason` on those the person cannot make yet.
 - **Notifications:** `notify.WithRole` finds the people who hold that exact role, so ask
   for admins too if they should hear. `actor.Is` counts implied roles, so an admin is also an agent.
-- **Live updates:** a React Query key starts with the table's name, and the table is in
-  `Topics` in `internal/live/live.go`.
+- **Live updates:** a React Query key starts with the table's name, and the module's
+  `Tables` says who hears of a change.
 
 ## Where to look
 
@@ -66,10 +66,9 @@ In this order; each step compiles before the next:
 2. `db/queries/<feature>.sql`. `make sqlc`.
 3. `internal/<feature>/`: `voter.go`, types and `New`, `actions.go`, `README.md`.
 4. Wire it:
-   - `internal/app/app.go`: the field, `New`, and any `RegisterJobs`, settings and exports
-   - `features` in `internal/arch_test.go`, and `Topics` in `internal/live/live.go`
-   - `allWorkflows` in `internal/cli/workflow_dump.go`, if it has a workflow
-   - its name in the audit log: `SUBJECTS` in `frontend/src/features/admin/changes.ts`
+   - `internal/app/app.go`: the field, `New`, its `Tables` (who hears of a change, and its
+     name in the audit log), and any workflow, `RegisterJobs`, settings and exports
+   - `features` in `internal/arch_test.go`
 5. `internal/server/api/<feature>.go`, added to `Routes` in `api.go`. `make openapi`.
 6. `frontend/src/features/<feature>/`, its address in `frontend/src/routes/index.tsx`,
    its line in `frontend/src/components/layout/menu.ts`.
@@ -78,10 +77,10 @@ In this order; each step compiles before the next:
 
 These fail without a compile error:
 
-- **No live updates:** the table is missing from `Topics`, or the query key does not
-  start with its name.
-- **403 for an admin:** every voter abstained. The subject is the `store` struct, and a
-  pointer to it does not match.
+- **No live updates:** the query key does not start with the table's name, or `Tables`
+  gives it to other roles.
+- **A form that loses what is being typed:** it is keyed by its record, which a live
+  update replaces. Keep the form's own state.
 - **An admin deciding on their own record:** a "never their own" rule in a voter compares
   the owner with `actor.UserID` and `actor.ImpersonatorID`.
 - **Tests that pass without running:** `go test` skips the database tests; use

@@ -1870,6 +1870,22 @@
         ],
         "type": "object"
       },
+      "Subject": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "name"
+        ],
+        "type": "object"
+      },
       "TestEmail": {
         "additionalProperties": false,
         "properties": {
@@ -2306,6 +2322,51 @@
           }
         ],
         "summary": "The audit log, newest first.",
+        "tags": [
+          "admin"
+        ],
+        "x-access": {
+          "auth": "required",
+          "roles": [
+            "admin"
+          ]
+        }
+      }
+    },
+    "/api/v1/admin/audit/subjects": {
+      "get": {
+        "operationId": "listAuditSubjects",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Subject"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error, as an RFC 9457 problem document."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "What the audit log can be about.",
         "tags": [
           "admin"
         ],

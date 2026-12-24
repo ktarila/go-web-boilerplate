@@ -45,16 +45,3 @@ export const overview = (changes: Change[]): string => {
       .join(', ') + (more > 0 ? ` and ${String(more)} more` : '')
   )
 }
-
-/** What the audit log is about, by table. */
-export const SUBJECTS: Record<string, string> = {
-  users: 'User',
-  settings: 'Setting',
-  jobs: 'Job',
-  emails: 'Email',
-  tickets: 'Ticket',
-  ticket_replies: 'Reply',
-  cms_pages: 'Web page',
-  cms_site: 'Header and footer',
-  files: 'File',
-}
