@@ -56,8 +56,17 @@ const (
 // Priorities is every priority, lowest first.
 var Priorities = []Priority{Low, Normal, High}
 
-var closeAfter = settings.Int(settings.Definition{Key: "tickets.close_after_days", Area: "Tickets", Label: "Close answered tickets after",
-	Help: "Days without a reply. The nightly job closes them.", Min: 1, Max: 90}, 7)
+var closeAfter = settings.Int(
+	settings.Definition{
+		Key:   "tickets.close_after_days",
+		Area:  "Tickets",
+		Label: "Close answered tickets after",
+		Help:  "Days without a reply. The nightly job closes them.",
+		Min:   1,
+		Max:   90,
+	},
+	7,
+)
 
 // Settings lists this module's settings. The Settings page draws them.
 var Settings = []settings.Setting{closeAfter}
@@ -120,8 +129,18 @@ type Search struct {
 }
 
 func summary(t store.Ticket, author, assignee string) TicketSummary {
-	s := TicketSummary{ID: t.ID, Number: t.Number, Title: t.Title, Priority: Priority(t.Priority), Place: t.Place,
-		AuthorID: t.AuthorID, Author: author, Assignee: assignee, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt}
+	s := TicketSummary{
+		ID:        t.ID,
+		Number:    t.Number,
+		Title:     t.Title,
+		Priority:  Priority(t.Priority),
+		Place:     t.Place,
+		AuthorID:  t.AuthorID,
+		Author:    author,
+		Assignee:  assignee,
+		CreatedAt: t.CreatedAt,
+		UpdatedAt: t.UpdatedAt,
+	}
 	if t.AssigneeID != nil {
 		s.AssigneeID = *t.AssigneeID
 	}

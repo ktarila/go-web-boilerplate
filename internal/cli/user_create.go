@@ -30,9 +30,10 @@ func userCreateCmd(a *App) *cobra.Command {
 	var email, name string
 	var roles []string
 	c := &cobra.Command{
-		Use:     "user:create --email ADDRESS [--name NAME] [--role ROLE]",
-		Short:   "Make an account, or give one more roles, and email them how to sign in",
-		Long:    "Make an account, or give an existing one more roles. Roles: " + roleNames(domain.Roles) + ".",
+		Use:   "user:create --email ADDRESS [--name NAME] [--role ROLE]",
+		Short: "Make an account, or give one more roles, and email them how to sign in",
+		Long: "Make an account, or give an existing one more roles. Roles: " +
+			roleNames(domain.Roles) + ".",
 		Example: "  app user:create --email musa@example.com --name \"Musa Ali\" --role agent",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			var to []domain.Role
@@ -55,7 +56,12 @@ func userCreateCmd(a *App) *cobra.Command {
 
 // makeUser makes the account, or gives an existing one the roles. A new
 // account asks for a password, or else is emailed how to set one.
-func (a *App) makeUser(cmd *cobra.Command, email, name string, roles []domain.Role, askPassword bool) error {
+func (a *App) makeUser(
+	cmd *cobra.Command,
+	email, name string,
+	roles []domain.Role,
+	askPassword bool,
+) error {
 	ctx := cmd.Context()
 	return a.with(ctx, func(p *app.App) error {
 		u, err := p.Users.FindByEmail(ctx, a.Actor(), email)

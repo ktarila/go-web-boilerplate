@@ -20,8 +20,13 @@ func TestStore(t *testing.T) {
 		if endpoint == "" {
 			t.Skip("needs SeaweedFS; run: make test-db")
 		}
-		s, err := New(config.S3{Endpoint: endpoint, Region: "us-east-1", Bucket: "app",
-			AccessKey: "appaccess", SecretKey: "appsecret"})
+		s, err := New(config.S3{
+			Endpoint:  endpoint,
+			Region:    "us-east-1",
+			Bucket:    "app",
+			AccessKey: "appaccess",
+			SecretKey: "appsecret",
+		})
 		if err != nil {
 			t.Fatal(err)
 		}

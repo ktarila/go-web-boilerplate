@@ -19,7 +19,10 @@ func refused(t *testing.T, what string, err error) {
 	t.Helper()
 	var rule *domain.RuleError
 	var fields domain.FieldErrors
-	if !errors.As(err, &rule) && !errors.As(err, &fields) && !errors.Is(err, domain.ErrForbidden) && !errors.Is(err, domain.ErrUnauthenticated) {
+	if !errors.As(err, &rule) &&
+		!errors.As(err, &fields) &&
+		!errors.Is(err, domain.ErrForbidden) &&
+		!errors.Is(err, domain.ErrUnauthenticated) {
 		t.Errorf("%s: want a refusal, got %v", what, err)
 	}
 }
@@ -39,7 +42,12 @@ func TestSignInGivesTheSameAnswerWhateverIsWrong(t *testing.T) {
 	ok(t, err)
 
 	said := map[string]bool{}
-	for _, c := range [][2]string{{"aisha@example.com", "wrong"}, {"nobody@example.com", apptest.Password}, {"gone@example.com", apptest.Password}, {"", ""}} {
+	for _, c := range [][2]string{
+		{"aisha@example.com", "wrong"},
+		{"nobody@example.com", apptest.Password},
+		{"gone@example.com", apptest.Password},
+		{"", ""},
+	} {
 		_, err := a.Users.SignIn(ctx, "192.0.2.1", c[0], c[1])
 		refused(t, c[0], err)
 		said[err.Error()] = true
@@ -59,7 +67,12 @@ func TestGuessingAPasswordIsSlowed(t *testing.T) {
 		_, err := a.Users.SignIn(ctx, "192.0.2.1", "aisha@example.com", "guess")
 		refused(t, "a guess", err)
 	}
-	if _, err := a.Users.SignIn(ctx, "192.0.2.1", "aisha@example.com", apptest.Password); !errors.Is(err, domain.ErrTooMany) {
+	if _, err := a.Users.SignIn(
+		ctx,
+		"192.0.2.1",
+		"aisha@example.com",
+		apptest.Password,
+	); !errors.Is(err, domain.ErrTooMany) {
 		t.Errorf("after ten guesses: %v", err)
 	}
 	if _, err := a.Users.SignIn(ctx, "192.0.2.2", "aisha@example.com", apptest.Password); err != nil {
@@ -161,7 +174,10 @@ func TestAPasswordLinkWorksOnceAndSignsOutEverywhere(t *testing.T) {
 	ok(t, a.Users.ForgotPassword(ctx, "192.0.2.1", "Aisha@example.com"))
 	link := a.PasswordLink("aisha@example.com")
 	// The copy an administrator can read must not let them use the link.
-	if n := apptest.One[int](a, `SELECT count(*) FROM emails WHERE view_body = '' OR view_body LIKE '%/set-password#%'`); n != 0 {
+	if n := apptest.One[int](
+		a,
+		`SELECT count(*) FROM emails WHERE view_body = '' OR view_body LIKE '%/set-password#%'`,
+	); n != 0 {
 		t.Errorf("%d kept copies are empty or hold a password link", n)
 	}
 
@@ -186,7 +202,11 @@ func TestAnExpiredPasswordLinkIsRefused(t *testing.T) {
 	id := a.User("aisha@example.com")
 	ok(t, a.Users.SendPasswordLink(ctx, apptest.Admin, id))
 	a.SQL(`UPDATE password_links SET expires_at = now()`)
-	refused(t, "an expired link", a.Users.SetPassword(ctx, a.PasswordLink("aisha@example.com"), "a brand new password"))
+	refused(
+		t,
+		"an expired link",
+		a.Users.SetPassword(ctx, a.PasswordLink("aisha@example.com"), "a brand new password"),
+	)
 }
 
 func TestChangingYourPasswordKeepsThisSessionOnly(t *testing.T) {
@@ -194,7 +214,11 @@ func TestChangingYourPasswordKeepsThisSessionOnly(t *testing.T) {
 	a.User("aisha@example.com")
 	here, actor := a.SignIn("aisha@example.com")
 	elsewhere, _ := a.SignIn("aisha@example.com")
-	refused(t, "the wrong current password", a.Users.ChangePassword(ctx, actor, "wrong", "a brand new password"))
+	refused(
+		t,
+		"the wrong current password",
+		a.Users.ChangePassword(ctx, actor, "wrong", "a brand new password"),
+	)
 	ok(t, a.Users.ChangePassword(ctx, actor, apptest.Password, "a brand new password"))
 	a.Actor(here)
 	_, _, err := a.Users.Authenticate(ctx, elsewhere.Token)
@@ -203,7 +227,8 @@ func TestChangingYourPasswordKeepsThisSessionOnly(t *testing.T) {
 
 func TestWhileImpersonatingTheAuditLogNamesBoth(t *testing.T) {
 	a, ctx := apptest.New(t), t.Context()
-	boss, aisha := a.User("boss@example.com", domain.RoleAdmin), a.User("aisha@example.com", domain.RoleAdmin)
+	boss, aisha := a.User("boss@example.com", domain.RoleAdmin),
+		a.User("aisha@example.com", domain.RoleAdmin)
 	musa := a.User("musa@example.com")
 	own, admin := a.SignIn("boss@example.com")
 
@@ -217,7 +242,13 @@ func TestWhileImpersonatingTheAuditLogNamesBoth(t *testing.T) {
 	refused(t, "impersonating while impersonating", err)
 	_, err = a.Users.SetActive(ctx, acting, musa, false)
 	ok(t, err)
-	both := apptest.One[bool](a, `SELECT actor_id = $1 AND impersonator_id = $2 FROM audit_log WHERE subject_id = $3 AND action = 'changed'`, aisha, boss, musa)
+	both := apptest.One[bool](
+		a,
+		`SELECT actor_id = $1 AND impersonator_id = $2 FROM audit_log WHERE subject_id = $3 AND action = 'changed'`,
+		aisha,
+		boss,
+		musa,
+	)
 	if !both {
 		t.Error("the audit log does not name both people")
 	}
@@ -283,7 +314,16 @@ func TestOnlyAdminsManageUsers(t *testing.T) {
 	_, e7 := a.Users.Impersonate(ctx, nosy, id)
 	_, e8 := a.Users.Impersonations(ctx, nosy, domain.Paging{})
 	_, e9 := a.Users.Add(ctx, nosy, users.Account{Email: "x@example.com", Name: "X"})
-	for i, err := range []error{e1, e2, e3, e4, e7, e8, e9, a.Users.SendPasswordLink(ctx, nosy, id)} {
+	for i, err := range []error{
+		e1,
+		e2,
+		e3,
+		e4,
+		e7,
+		e8,
+		e9,
+		a.Users.SendPasswordLink(ctx, nosy, id),
+	} {
 		if !errors.Is(err, domain.ErrForbidden) {
 			t.Errorf("%d: %v", i, err)
 		}
@@ -295,10 +335,15 @@ func TestAListIsSortedAndPaged(t *testing.T) {
 	for i := range 12 {
 		a.User(fmt.Sprintf("u%02d@example.com", i))
 	}
-	for _, sort := range []string{"", "name", "-name", "department", "-department", "state", "-state", "signedIn", "-signedIn", "password_hash"} {
+	for _, sort := range []string{
+		"", "name", "-name", "department", "-department", "state", "-state", "signedIn",
+		"-signedIn", "password_hash",
+	} {
 		seen := map[string]bool{}
 		for n := 1; n <= 2; n++ {
-			page, err := a.Users.List(ctx, apptest.Admin, users.Search{Paging: domain.Paging{Page: n, Size: 10, Sort: sort}})
+			page, err := a.Users.List(ctx, apptest.Admin, users.Search{
+				Paging: domain.Paging{Page: n, Size: 10, Sort: sort},
+			})
 			ok(t, err)
 			if page.Size != 10 || page.Total != 12 {
 				t.Fatalf("%q: %d rows a page, %d in all", sort, page.Size, page.Total)
@@ -312,7 +357,9 @@ func TestAListIsSortedAndPaged(t *testing.T) {
 		}
 	}
 	first := func(sort string) string {
-		page, err := a.Users.List(ctx, apptest.Admin, users.Search{Paging: domain.Paging{Sort: sort, Size: 1_000_000}})
+		page, err := a.Users.List(ctx, apptest.Admin, users.Search{
+			Paging: domain.Paging{Sort: sort, Size: 1_000_000},
+		})
 		ok(t, err)
 		if page.Size != domain.PageSize {
 			t.Errorf("a page of %d", page.Size)
@@ -344,12 +391,19 @@ func TestTheLastAdminStays(t *testing.T) {
 func TestTheAuditLogIsPermanent(t *testing.T) {
 	a := apptest.New(t)
 	a.User("aisha@example.com")
-	for _, sql := range []string{`DELETE FROM audit_log`, `UPDATE audit_log SET action = 'x'`, `TRUNCATE audit_log`} {
+	for _, sql := range []string{
+		`DELETE FROM audit_log`,
+		`UPDATE audit_log SET action = 'x'`,
+		`TRUNCATE audit_log`,
+	} {
 		if err := a.Try(sql); err == nil {
 			t.Errorf("%s worked", sql)
 		}
 	}
-	if label := apptest.One[string](a, `SELECT source || ' ' || label FROM audit_log WHERE subject = 'users' LIMIT 1`); label != "cli test" {
+	if label := apptest.One[string](
+		a,
+		`SELECT source || ' ' || label FROM audit_log WHERE subject = 'users' LIMIT 1`,
+	); label != "cli test" {
 		t.Errorf("a command is recorded as %q", label)
 	}
 }
@@ -360,7 +414,9 @@ func TestHousekeepingKeepsLiveSessions(t *testing.T) {
 	live, _ := a.SignIn("aisha@example.com")
 	dead, _ := a.SignIn("aisha@example.com")
 	a.SQL(`UPDATE sessions SET created_at = now() - interval '30 days'`)
-	a.SQL(`UPDATE refresh_tokens SET expires_at = now() - interval '2 days' WHERE session_id <> (SELECT min(session_id::text)::uuid FROM refresh_tokens)`)
+	a.SQL(
+		`UPDATE refresh_tokens SET expires_at = now() - interval '2 days' WHERE session_id <> (SELECT min(session_id::text)::uuid FROM refresh_tokens)`,
+	)
 	n, err := a.Users.Housekeep(ctx, apptest.Admin)
 	ok(t, err)
 	if n == 0 {
@@ -400,7 +456,13 @@ func TestVote(t *testing.T) {
 		{"an admin deactivates", admin, users.Deactivate, on, true},
 		{"an admin deactivates themself", admin, users.Deactivate, me, false},
 		{"an admin deactivates themself through another", acting, users.Deactivate, behind, false},
-		{"a non-admin deactivates", domain.Web("x", []domain.Role{domain.RoleAgent}), users.Deactivate, on, false},
+		{
+			"a non-admin deactivates",
+			domain.Web("x", []domain.Role{domain.RoleAgent}),
+			users.Deactivate,
+			on,
+			false,
+		},
 		{"an unknown action", admin, "user.explode", on, false},
 	} {
 		if got := authz.NewVoter(users.Vote).Can(c.actor, c.action, c.of); got != c.want {
@@ -414,7 +476,11 @@ func TestAnAdminInvitesSomeone(t *testing.T) {
 	a.User("boss@example.com", domain.RoleAdmin)
 	_, admin := a.SignIn("boss@example.com")
 
-	id, err := a.Users.Add(ctx, admin, users.Account{Email: " New@Example.com ", Name: "New Person", Roles: []domain.Role{domain.RoleAgent}})
+	id, err := a.Users.Add(ctx, admin, users.Account{
+		Email: " New@Example.com ",
+		Name:  "New Person",
+		Roles: []domain.Role{domain.RoleAgent},
+	})
 	ok(t, err)
 	u, err := a.Users.Get(ctx, admin, id)
 	ok(t, err)
@@ -437,6 +503,10 @@ func TestAnAdminInvitesSomeone(t *testing.T) {
 		}
 	}
 	// Only the command line may choose someone's password for them.
-	_, err = a.Users.Add(ctx, admin, users.Account{Email: "other@example.com", Name: "Other", Password: apptest.Password})
+	_, err = a.Users.Add(ctx, admin, users.Account{
+		Email:    "other@example.com",
+		Name:     "Other",
+		Password: apptest.Password,
+	})
 	refused(t, "a password from the web", err)
 }

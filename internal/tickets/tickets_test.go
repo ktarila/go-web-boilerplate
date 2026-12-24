@@ -35,9 +35,11 @@ func ok(t *testing.T, err error) {
 
 // A voter only looks at what it is given, so this needs no database.
 func TestVote(t *testing.T) {
-	author, other := domain.Web("author", []domain.Role{domain.RoleMember}), domain.Web("other", []domain.Role{domain.RoleMember})
+	author, other := domain.Web("author", []domain.Role{domain.RoleMember}),
+		domain.Web("other", []domain.Role{domain.RoleMember})
 	agent := domain.Web("agent", []domain.Role{domain.RoleAgent})
-	open, closed := store.Ticket{AuthorID: "author", Place: "open"}, store.Ticket{AuthorID: "author", Place: "closed"}
+	open, closed := store.Ticket{AuthorID: "author", Place: "open"},
+		store.Ticket{AuthorID: "author", Place: "closed"}
 	d := authz.NewVoter(tickets.Vote)
 	for _, c := range []struct {
 		what    string
@@ -72,7 +74,11 @@ func TestVote(t *testing.T) {
 func TestWhatIsWrongIsSaidFieldByField(t *testing.T) {
 	a := apptest.New(t)
 	member, _, _ := people(t, a)
-	_, err := a.Tickets.Open(t.Context(), member, tickets.NewTicket{Title: "  ", Body: "short", Priority: "huge"})
+	_, err := a.Tickets.Open(t.Context(), member, tickets.NewTicket{
+		Title:    "  ",
+		Body:     "short",
+		Priority: "huge",
+	})
 	var fields domain.FieldErrors
 	if !errors.As(err, &fields) {
 		t.Fatalf("opened: %v", err)
@@ -131,7 +137,8 @@ func TestATicketFromOpeningToClosing(t *testing.T) {
 	}
 	for _, move := range []string{"answer", "burn", ""} { // implied by a reply, unknown, and none
 		var fields domain.FieldErrors
-		if _, err := a.Tickets.Move(ctx, agent, tk.ID, move, ""); !errors.As(err, &fields) || fields["transition"] == "" {
+		if _, err := a.Tickets.Move(ctx, agent, tk.ID, move, ""); !errors.As(err, &fields) ||
+			fields["transition"] == "" {
 			t.Errorf("the move %q: %v", move, err)
 		}
 	}
@@ -150,7 +157,11 @@ func TestTheListIsYourOwnUnlessYouAnswer(t *testing.T) {
 	member, agent, other := people(t, a)
 	first, err := a.Tickets.Open(ctx, member, help)
 	ok(t, err)
-	_, err = a.Tickets.Open(ctx, other, tickets.NewTicket{Title: "Invoice", Body: "Please send me an invoice.", Priority: "low"})
+	_, err = a.Tickets.Open(ctx, other, tickets.NewTicket{
+		Title:    "Invoice",
+		Body:     "Please send me an invoice.",
+		Priority: "low",
+	})
 	ok(t, err)
 
 	count := func(who domain.Actor, in tickets.Search) int64 {
@@ -189,7 +200,11 @@ func TestTheSpreadsheetHoldsWhatThePageShows(t *testing.T) {
 	member, agent, _ := people(t, a)
 	first, err := a.Tickets.Open(ctx, member, help)
 	ok(t, err)
-	_, err = a.Tickets.Open(ctx, member, tickets.NewTicket{Title: "Invoice", Body: "It is the wrong amount.", Priority: "low"})
+	_, err = a.Tickets.Open(ctx, member, tickets.NewTicket{
+		Title:    "Invoice",
+		Body:     "It is the wrong amount.",
+		Priority: "low",
+	})
 	ok(t, err)
 	_, err = a.Tickets.Assign(ctx, agent, first.ID, agent.UserID)
 	ok(t, err)
@@ -214,7 +229,10 @@ func TestTheSpreadsheetHoldsWhatThePageShows(t *testing.T) {
 		}
 	}
 	var rule *domain.RuleError
-	if _, err := a.Exports.Ask(ctx, agent, exports.Request{Kind: "tickets", Filters: exports.Filters{"author": "me"}}); !errors.As(err, &rule) {
+	if _, err := a.Exports.Ask(ctx, agent, exports.Request{
+		Kind:    "tickets",
+		Filters: exports.Filters{"author": "me"},
+	}); !errors.As(err, &rule) {
 		t.Errorf("a filter the list does not have: %v", err)
 	}
 }
@@ -253,7 +271,11 @@ func TestTheNightlyJobClosesOnlyWhatIsAnsweredAndQuiet(t *testing.T) {
 			_, err = a.Tickets.Reply(ctx, agent, tk.ID, "Done.")
 			ok(t, err)
 		}
-		a.SQL(`UPDATE tickets SET updated_at = now() - make_interval(days => $2) WHERE id = $1`, tk.ID, days)
+		a.SQL(
+			`UPDATE tickets SET updated_at = now() - make_interval(days => $2) WHERE id = $1`,
+			tk.ID,
+			days,
+		)
 		return tk.ID
 	}
 	stale, fresh, waiting := open(true, 8), open(true, 6), open(false, 30)
@@ -265,7 +287,11 @@ func TestTheNightlyJobClosesOnlyWhatIsAnsweredAndQuiet(t *testing.T) {
 			t.Errorf("one is %s, not %s", got, want)
 		}
 	}
-	if who := apptest.One[string](a, `SELECT source || ' ' || label FROM audit_log WHERE subject = 'tickets' AND subject_id = $1 ORDER BY id DESC LIMIT 1`, stale); who != "job tickets.close_stale" {
+	if who := apptest.One[string](
+		a,
+		`SELECT source || ' ' || label FROM audit_log WHERE subject = 'tickets' AND subject_id = $1 ORDER BY id DESC LIMIT 1`,
+		stale,
+	); who != "job tickets.close_stale" {
 		t.Errorf("the audit log says it was %q", who)
 	}
 }

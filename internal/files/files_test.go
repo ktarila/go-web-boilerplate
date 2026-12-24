@@ -16,9 +16,14 @@ import (
 )
 
 var (
-	picture = files.Kind{Name: "test_picture", What: "picture", Accept: files.Images, MaxBytes: files.MB}
-	report  = files.Kind{Name: "test_report", What: "report", Accept: files.PDF, MaxBytes: files.MB}
-	png     = append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 64)...)
+	picture = files.Kind{
+		Name:     "test_picture",
+		What:     "picture",
+		Accept:   files.Images,
+		MaxBytes: files.MB,
+	}
+	report = files.Kind{Name: "test_report", What: "report", Accept: files.PDF, MaxBytes: files.MB}
+	png    = append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 64)...)
 )
 
 func TestOnlyWhatAKindAllowsIsKept(t *testing.T) {
@@ -33,7 +38,12 @@ func TestOnlyWhatAKindAllowsIsKept(t *testing.T) {
 		{"photo.png", picture, png, true},
 		{"report.pdf", report, []byte("%PDF-1.7 ..."), true},
 		{"photo.png", report, png, false},
-		{"logo.svg", picture, []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`), false},
+		{
+			"logo.svg",
+			picture,
+			[]byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`),
+			false,
+		},
 		{"notes.png", picture, []byte("only words, named as a picture"), false},
 		{"empty.png", picture, nil, false},
 		{"huge.png", picture, append(bytes.Clone(png), make([]byte, files.MB)...), false},
@@ -56,7 +66,13 @@ func TestAnUploadIsAttachedOnceByItsUploaderToWhatItWasFor(t *testing.T) {
 	a.User("musa@example.com")
 	_, aisha := a.SignIn("aisha@example.com")
 	_, musa := a.SignIn("musa@example.com")
-	f, err := a.Files.Upload(ctx, aisha, picture, `C:\Users\aisha\"site" photo.png`, bytes.NewReader(png))
+	f, err := a.Files.Upload(
+		ctx,
+		aisha,
+		picture,
+		`C:\Users\aisha\"site" photo.png`,
+		bytes.NewReader(png),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +81,9 @@ func TestAnUploadIsAttachedOnceByItsUploaderToWhatItWasFor(t *testing.T) {
 	}
 	owner := domain.NewID()
 	attach := func(actor domain.Actor, kind files.Kind) error {
-		return a.DB.InTx(ctx, actor, func(q *store.Queries) error { return files.Attach(ctx, q, actor, kind, f.ID, owner) })
+		return a.DB.InTx(ctx, actor, func(q *store.Queries) error {
+			return files.Attach(ctx, q, actor, kind, f.ID, owner)
+		})
 	}
 	for name, err := range map[string]error{
 		"by someone else": attach(musa, picture),

@@ -75,7 +75,15 @@ func (d *DB) InTx(ctx context.Context, actor domain.Actor, fn func(*store.Querie
 		const q = `SELECT set_config('app.actor_id', $1, true), set_config('app.impersonator_id', $2, true),
 		                  set_config('app.actor_source', $3, true), set_config('app.actor_label', $4, true),
 		                  set_config('app.ip', $5, true)`
-		if _, err := tx.Exec(ctx, q, actor.UserID, actor.ImpersonatorID, string(actor.Source), actor.Label, reqctx.Place(ctx)); err != nil {
+		if _, err := tx.Exec(
+			ctx,
+			q,
+			actor.UserID,
+			actor.ImpersonatorID,
+			string(actor.Source),
+			actor.Label,
+			reqctx.Place(ctx),
+		); err != nil {
 			return fmt.Errorf("record who is acting: %w", err)
 		}
 		return fn(store.New(tx))

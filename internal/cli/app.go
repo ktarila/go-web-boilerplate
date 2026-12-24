@@ -173,7 +173,11 @@ func (a *App) with(ctx context.Context, do func(*app.App) error) error {
 	if a.verbose {
 		level = slog.LevelDebug
 	}
-	modules, err := app.Open(ctx, cfg, slog.New(slog.NewTextHandler(a.Err, &slog.HandlerOptions{Level: level})))
+	modules, err := app.Open(
+		ctx,
+		cfg,
+		slog.New(slog.NewTextHandler(a.Err, &slog.HandlerOptions{Level: level})),
+	)
 	if err != nil {
 		return err
 	}

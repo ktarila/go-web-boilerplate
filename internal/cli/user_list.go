@@ -24,9 +24,20 @@ func userListCmd(a *App) *cobra.Command {
 				}
 				rows := [][]string{}
 				for _, u := range page.Items {
-					rows = append(rows, []string{u.Name, u.Email, roleNames(u.Roles), activeWord(u.Active)})
+					rows = append(rows, []string{
+						u.Name,
+						u.Email,
+						roleNames(u.Roles),
+						activeWord(u.Active),
+					})
 				}
-				return a.page(page, []string{"name", "email", "roles", "state"}, rows, page.Total, page.Page)
+				return a.page(
+					page,
+					[]string{"name", "email", "roles", "state"},
+					rows,
+					page.Total,
+					page.Page,
+				)
 			})
 		},
 	}

@@ -25,7 +25,12 @@ func userResetPasswordCmd(a *App) *cobra.Command {
 					if a.json {
 						return a.JSON(map[string]string{"link": url})
 					}
-					fmt.Fprintf(a.Out, "Give this to %s. It works once, within the next hour:\n%s\n", u.Name, url)
+					fmt.Fprintf(
+						a.Out,
+						"Give this to %s. It works once, within the next hour:\n%s\n",
+						u.Name,
+						url,
+					)
 					return nil
 				}
 				if err := p.Users.SendPasswordLink(cmd.Context(), a.Actor(), u.ID); err != nil {

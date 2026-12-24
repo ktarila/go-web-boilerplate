@@ -53,7 +53,13 @@ func (s *Users) Add(ctx context.Context, actor domain.Actor, in Account) (string
 	}
 	id := domain.NewID()
 	err = s.DB.InTx(ctx, actor, func(q *store.Queries) error {
-		if err := q.InsertUser(ctx, store.InsertUserParams{ID: id, Email: in.Email, Name: in.Name, Roles: names, PasswordHash: hash}); err != nil {
+		if err := q.InsertUser(ctx, store.InsertUserParams{
+			ID:           id,
+			Email:        in.Email,
+			Name:         in.Name,
+			Roles:        names,
+			PasswordHash: hash,
+		}); err != nil {
 			return err
 		}
 		if hash == nil {
@@ -121,7 +127,9 @@ func (s *Users) SetPassword(ctx context.Context, secret, password string) error 
 	if m := auth.CheckPassword(password); m != "" {
 		return domain.FieldErrors{"password": m}
 	}
-	spent := domain.Rule("This link has expired or has been used. Ask for a new one with Forgot password.")
+	spent := domain.Rule(
+		"This link has expired or has been used. Ask for a new one with Forgot password.",
+	)
 	hash := auth.HashSecret(secret)
 	var userID string
 	err := s.DB.Read(ctx, func(q *store.Queries) (err error) {
@@ -147,7 +155,11 @@ func (s *Users) SetPassword(ctx context.Context, secret, password string) error 
 
 // ChangePassword changes the actor's own password, and signs them out
 // everywhere else.
-func (s *Users) ChangePassword(ctx context.Context, actor domain.Actor, current, next string) error {
+func (s *Users) ChangePassword(
+	ctx context.Context,
+	actor domain.Actor,
+	current, next string,
+) error {
 	if actor.UserID == "" {
 		return domain.ErrForbidden
 	}
@@ -179,7 +191,11 @@ func (s *Users) ChangePassword(ctx context.Context, actor domain.Actor, current,
 
 // PasswordLinkFor makes a link for an administrator at the command line to
 // pass on by hand, for when email is not working.
-func (s *Users) PasswordLinkFor(ctx context.Context, actor domain.Actor, id string) (url string, err error) {
+func (s *Users) PasswordLinkFor(
+	ctx context.Context,
+	actor domain.Actor,
+	id string,
+) (url string, err error) {
 	if actor.Source != domain.SourceCLI {
 		return "", domain.ErrForbidden
 	}
@@ -225,7 +241,10 @@ func (s *Users) Refresh(ctx context.Context, cookie string) (g Grant, err error)
 	refused := false
 	err = s.DB.InTx(ctx, domain.Visitor, func(q *store.Queries) error {
 		hash := auth.HashSecret(cookie)
-		t, err := q.LockRefreshToken(ctx, store.LockRefreshTokenParams{Hash: hash, GraceSeconds: grace})
+		t, err := q.LockRefreshToken(ctx, store.LockRefreshTokenParams{
+			Hash:         hash,
+			GraceSeconds: grace,
+		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			refused = true
 			return nil
@@ -235,7 +254,11 @@ func (s *Users) Refresh(ctx context.Context, cookie string) (g Grant, err error)
 		}
 		if t.Replayed {
 			refused = true
-			s.Logger.Warn("a used sign-in cookie was sent again; its session is ended", "session", t.SessionID)
+			s.Logger.Warn(
+				"a used sign-in cookie was sent again; its session is ended",
+				"session",
+				t.SessionID,
+			)
 			return q.EndSession(ctx, t.SessionID) // committed, though the caller is refused
 		}
 		if t.Expired {
@@ -263,7 +286,9 @@ func (s *Users) Refresh(ctx context.Context, cookie string) (g Grant, err error)
 // SignOut ends the cookie's session. While impersonating, the admin's own too.
 func (s *Users) SignOut(ctx context.Context, cookie string) error {
 	err := s.DB.InTx(ctx, domain.Visitor, func(q *store.Queries) error {
-		t, err := q.LockRefreshToken(ctx, store.LockRefreshTokenParams{Hash: auth.HashSecret(cookie)})
+		t, err := q.LockRefreshToken(ctx, store.LockRefreshTokenParams{
+			Hash: auth.HashSecret(cookie),
+		})
 		if err != nil {
 			return err
 		}
@@ -282,7 +307,10 @@ func (s *Users) SignOut(ctx context.Context, cookie string) error {
 
 // Authenticate is who a token belongs to, as they stand now, and when the
 // token expires.
-func (s *Users) Authenticate(ctx context.Context, token string) (actor domain.Actor, expires time.Time, err error) {
+func (s *Users) Authenticate(
+	ctx context.Context,
+	token string,
+) (actor domain.Actor, expires time.Time, err error) {
 	id, expires, err := s.Tokens.Verify(token)
 	if err != nil {
 		return actor, expires, domain.ErrUnauthenticated
@@ -312,7 +340,13 @@ func (s *Users) Me(ctx context.Context, actor domain.Actor) (me Me, err error) {
 		if err != nil {
 			return err
 		}
-		me = Me{ID: u.ID, Name: u.Name, Email: u.Email, Roles: actor.Roles, HasPassword: u.PasswordHash != nil}
+		me = Me{
+			ID:          u.ID,
+			Name:        u.Name,
+			Email:       u.Email,
+			Roles:       actor.Roles,
+			HasPassword: u.PasswordHash != nil,
+		}
 		if actor.ImpersonatorID != "" {
 			admin, err := q.GetUser(ctx, actor.ImpersonatorID)
 			if err != nil {
@@ -326,11 +360,19 @@ func (s *Users) Me(ctx context.Context, actor domain.Actor) (me Me, err error) {
 }
 
 // Impersonate signs an admin in as someone else.
-func (s *Users) Impersonate(ctx context.Context, actor domain.Actor, id string) (g Grant, err error) {
+func (s *Users) Impersonate(
+	ctx context.Context,
+	actor domain.Actor,
+	id string,
+) (g Grant, err error) {
 	_, err = s.change(ctx, actor, id, Impersonate, func(q *store.Queries, u store.User) error {
 		session := domain.NewID()
-		err := q.InsertSession(ctx, store.InsertSessionParams{ID: session, UserID: u.ID,
-			ImpersonatorID: &actor.UserID, ParentID: &actor.SessionID})
+		err := q.InsertSession(ctx, store.InsertSessionParams{
+			ID:             session,
+			UserID:         u.ID,
+			ImpersonatorID: &actor.UserID,
+			ParentID:       &actor.SessionID,
+		})
 		if err != nil {
 			return err
 		}
@@ -366,17 +408,32 @@ func (s *Users) StopImpersonating(ctx context.Context, actor domain.Actor) (g Gr
 }
 
 // Impersonations is a page of them, newest first. Admins only.
-func (s *Users) Impersonations(ctx context.Context, actor domain.Actor, in domain.Paging) (domain.Page[Impersonation], error) {
+func (s *Users) Impersonations(
+	ctx context.Context,
+	actor domain.Actor,
+	in domain.Paging,
+) (domain.Page[Impersonation], error) {
 	if !actor.Is(domain.RoleAdmin) {
 		return domain.Page[Impersonation]{}, domain.ErrForbidden
 	}
 	var out []Impersonation
 	var total int64
 	err := s.DB.Read(ctx, func(q *store.Queries) error {
-		rows, err := q.ListImpersonations(ctx, store.ListImpersonationsParams{Sort: in.Sort, Lim: in.Limit(), Off: in.Offset()})
+		rows, err := q.ListImpersonations(ctx, store.ListImpersonationsParams{
+			Sort: in.Sort,
+			Lim:  in.Limit(),
+			Off:  in.Offset(),
+		})
 		for _, r := range rows {
 			total = r.Total
-			out = append(out, Impersonation{r.ID, r.Impersonator, r.Person, r.PersonID, r.CreatedAt, r.EndedAt})
+			out = append(out, Impersonation{
+				r.ID,
+				r.Impersonator,
+				r.Person,
+				r.PersonID,
+				r.CreatedAt,
+				r.EndedAt,
+			})
 		}
 		return err
 	})
@@ -384,15 +441,25 @@ func (s *Users) Impersonations(ctx context.Context, actor domain.Actor, in domai
 }
 
 // List is a page of users, by name. Admins only.
-func (s *Users) List(ctx context.Context, actor domain.Actor, in Search) (domain.Page[User], error) {
+func (s *Users) List(
+	ctx context.Context,
+	actor domain.Actor,
+	in Search,
+) (domain.Page[User], error) {
 	if !actor.Is(domain.RoleAdmin) {
 		return domain.Page[User]{}, domain.ErrForbidden
 	}
 	var out []User
 	var total int64
 	err := s.DB.Read(ctx, func(q *store.Queries) error {
-		rows, err := q.ListUsers(ctx, store.ListUsersParams{Search: strings.TrimSpace(in.Text), Role: in.Role, Active: in.Active,
-			Sort: in.Sort, Lim: in.Limit(), Off: in.Offset()})
+		rows, err := q.ListUsers(ctx, store.ListUsersParams{
+			Search: strings.TrimSpace(in.Text),
+			Role:   in.Role,
+			Active: in.Active,
+			Sort:   in.Sort,
+			Lim:    in.Limit(),
+			Off:    in.Offset(),
+		})
 		for _, r := range rows {
 			total = r.Total
 			out = append(out, s.present(actor, r.User))
@@ -431,7 +498,12 @@ func (s *Users) FindByEmail(ctx context.Context, actor domain.Actor, email strin
 }
 
 // SetRoles replaces someone's roles. Admins only.
-func (s *Users) SetRoles(ctx context.Context, actor domain.Actor, id string, to []domain.Role) (User, error) {
+func (s *Users) SetRoles(
+	ctx context.Context,
+	actor domain.Actor,
+	id string,
+	to []domain.Role,
+) (User, error) {
 	names, err := checkRoles(to)
 	if err != nil {
 		return User{}, err
@@ -450,7 +522,12 @@ func (s *Users) SetRoles(ctx context.Context, actor domain.Actor, id string, to 
 }
 
 // SetActive lets someone sign in, or stops them at once. Admins only.
-func (s *Users) SetActive(ctx context.Context, actor domain.Actor, id string, active bool) (User, error) {
+func (s *Users) SetActive(
+	ctx context.Context,
+	actor domain.Actor,
+	id string,
+	active bool,
+) (User, error) {
 	action := Deactivate
 	if active {
 		action = Activate

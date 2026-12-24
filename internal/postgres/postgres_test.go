@@ -27,13 +27,17 @@ func TestAWriteKnowsWhoIsActingAndTheNextOneDoesNotInheritIt(t *testing.T) {
 	d, ctx := open(t), context.Background()
 	account, admin := domain.NewID(), domain.NewID()
 
-	err := d.InTx(ctx, domain.Actor{Source: domain.SourceWeb, UserID: account, ImpersonatorID: admin}, func(q *store.Queries) error {
-		got, err := q.CurrentActor(ctx)
-		if err == nil && (got.ActorID != account || got.ImpersonatorID != admin || got.Source != "web") {
-			t.Errorf("got %+v", got)
-		}
-		return err
-	})
+	err := d.InTx(
+		ctx,
+		domain.Actor{Source: domain.SourceWeb, UserID: account, ImpersonatorID: admin},
+		func(q *store.Queries) error {
+			got, err := q.CurrentActor(ctx)
+			if err == nil && (got.ActorID != account || got.ImpersonatorID != admin || got.Source != "web") {
+				t.Errorf("got %+v", got)
+			}
+			return err
+		},
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +46,11 @@ func TestAWriteKnowsWhoIsActingAndTheNextOneDoesNotInheritIt(t *testing.T) {
 	for range 30 {
 		err = d.InTx(ctx, domain.Command("patrick"), func(q *store.Queries) error {
 			got, err := q.CurrentActor(ctx)
-			if err == nil && (got.ActorID != "" || got.ImpersonatorID != "" || got.Source != "cli" || got.Label != "patrick") {
+			if err == nil &&
+				(got.ActorID != "" ||
+					got.ImpersonatorID != "" ||
+					got.Source != "cli" ||
+					got.Label != "patrick") {
 				t.Errorf("a command was recorded as %+v", got)
 			}
 			return err
@@ -65,8 +73,16 @@ func TestAWriteKnowsWhoIsActingAndTheNextOneDoesNotInheritIt(t *testing.T) {
 
 func TestAWriteByNobodyIsRefused(t *testing.T) {
 	d := open(t)
-	for _, nobody := range []domain.Actor{{}, {Source: domain.SourceWeb}, {Source: domain.SourceJob}, {UserID: domain.NewID()}} {
-		err := d.InTx(t.Context(), nobody, func(*store.Queries) error { t.Error("it ran"); return nil })
+	for _, nobody := range []domain.Actor{
+		{},
+		{Source: domain.SourceWeb},
+		{Source: domain.SourceJob},
+		{UserID: domain.NewID()},
+	} {
+		err := d.InTx(t.Context(), nobody, func(*store.Queries) error {
+			t.Error("it ran")
+			return nil
+		})
 		if !errors.Is(err, postgres.ErrNoActor) {
 			t.Errorf("%+v: %v", nobody, err)
 		}

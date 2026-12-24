@@ -68,7 +68,11 @@ func (b *browser) do(method, path, body string) (*http.Response, map[string]any)
 
 func (b *browser) signIn(email string) {
 	b.t.Helper()
-	resp, v := b.do("POST", "/api/v1/auth/session", `{"email":"`+email+`","password":"`+apptest.Password+`"}`)
+	resp, v := b.do(
+		"POST",
+		"/api/v1/auth/session",
+		`{"email":"`+email+`","password":"`+apptest.Password+`"}`,
+	)
 	if resp.StatusCode != http.StatusOK {
 		b.t.Fatalf("sign in: %s %v", resp.Status, v)
 	}
@@ -83,13 +87,21 @@ func TestSigningInAndOut(t *testing.T) {
 	if resp.StatusCode != 200 || v["session"] != nil {
 		t.Errorf("a stranger: %s %v", resp.Status, v)
 	}
-	resp, _ = b.do("POST", "/api/v1/auth/session", `{"email":"aisha@example.com","password":"`+apptest.Password+`"}`)
+	resp, _ = b.do(
+		"POST",
+		"/api/v1/auth/session",
+		`{"email":"aisha@example.com","password":"`+apptest.Password+`"}`,
+	)
 	c := resp.Cookies()[0]
 	if !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || c.Path != "/" || c.MaxAge != 1800 {
 		t.Errorf("the cookie is %+v", c)
 	}
 	a.Config.BaseURL = "https://app.example"
-	resp, _ = b.do("POST", "/api/v1/auth/session", `{"email":"aisha@example.com","password":"`+apptest.Password+`"}`)
+	resp, _ = b.do(
+		"POST",
+		"/api/v1/auth/session",
+		`{"email":"aisha@example.com","password":"`+apptest.Password+`"}`,
+	)
 	if c := resp.Cookies()[0]; c.Name != "__Host-session" || !c.Secure {
 		t.Errorf("over https the cookie is %+v", c)
 	}
@@ -156,7 +168,12 @@ func TestAnotherSiteCannotChangeAnything(t *testing.T) {
 
 	post := func(headers map[string]string) *http.Response {
 		t.Helper()
-		r, err := http.NewRequestWithContext(t.Context(), "POST", b.url+"/api/v1/auth/session", strings.NewReader(form))
+		r, err := http.NewRequestWithContext(
+			t.Context(),
+			"POST",
+			b.url+"/api/v1/auth/session",
+			strings.NewReader(form),
+		)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -173,7 +190,10 @@ func TestAnotherSiteCannotChangeAnything(t *testing.T) {
 	}
 
 	for name, headers := range map[string]map[string]string{
-		"another site":                     {"Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example"},
+		"another site": {
+			"Sec-Fetch-Site": "cross-site",
+			"Origin":         "https://evil.example",
+		},
 		"a sibling subdomain":              {"Sec-Fetch-Site": "same-site"},
 		"a browser that sends only Origin": {"Origin": "https://evil.example"},
 		"a page with no origin":            {"Origin": "null"},
@@ -197,7 +217,8 @@ func TestAnotherSiteCannotChangeAnything(t *testing.T) {
 func TestBadRequestsAreRefusedPolitely(t *testing.T) {
 	_, b := start(t)
 	for _, body := range []string{"", "{", "[]", `{"email":5}`, `{"surprise":1}`} {
-		if resp, v := b.do("POST", "/api/v1/auth/session", body); resp.StatusCode != http.StatusBadRequest || v["title"] == "" {
+		if resp, v := b.do("POST", "/api/v1/auth/session", body); resp.StatusCode != http.StatusBadRequest ||
+			v["title"] == "" {
 			t.Errorf("%q: %s %v", body, resp.Status, v)
 		}
 	}
@@ -207,11 +228,17 @@ func TestTheAuditLogKeepsTheAddress(t *testing.T) {
 	a, b := start(t)
 	a.User("aisha@example.com")
 	b.signIn("aisha@example.com")
-	if ip := apptest.One[string](a, `SELECT ip FROM audit_log WHERE action = 'signed in' ORDER BY id DESC LIMIT 1`); ip != "127.0.0.1" {
+	if ip := apptest.One[string](
+		a,
+		`SELECT ip FROM audit_log WHERE action = 'signed in' ORDER BY id DESC LIMIT 1`,
+	); ip != "127.0.0.1" {
 		t.Errorf("signing in was noted from %q", ip)
 	}
 	// A change not made over the web has no address.
-	if ip := apptest.One[string](a, `SELECT ip FROM audit_log WHERE action = 'created' AND subject = 'users' ORDER BY id DESC LIMIT 1`); ip != "" {
+	if ip := apptest.One[string](
+		a,
+		`SELECT ip FROM audit_log WHERE action = 'created' AND subject = 'users' ORDER BY id DESC LIMIT 1`,
+	); ip != "" {
 		t.Errorf("a command's change was noted from %q", ip)
 	}
 }
@@ -251,7 +278,11 @@ func TestEveryRouteRefusesTheWrongPeople(t *testing.T) {
 		if e.Auth == route.AuthPublic {
 			continue
 		}
-		if resp, _ := b.do(e.Method, strings.ReplaceAll(e.Path, "{id}", "x"), ""); resp.StatusCode != http.StatusUnauthorized {
+		if resp, _ := b.do(
+			e.Method,
+			strings.ReplaceAll(e.Path, "{id}", "x"),
+			"",
+		); resp.StatusCode != http.StatusUnauthorized {
 			t.Errorf("a stranger calling %s: %s", e.Key(), resp.Status)
 		}
 	}
@@ -329,7 +360,10 @@ func TestLiveUpdates(t *testing.T) {
 	other.signIn("musa@example.com")
 	staff := other.listen()
 	// The hub says reset once it is listening, or is listening already.
-	for apptest.One[int](a, `SELECT count(*) FROM pg_stat_activity WHERE query = 'LISTEN live' AND datname = current_database()`) == 0 {
+	for apptest.One[int](
+		a,
+		`SELECT count(*) FROM pg_stat_activity WHERE query = 'LISTEN live' AND datname = current_database()`,
+	) == 0 {
 		time.Sleep(10 * time.Millisecond)
 	}
 
@@ -364,7 +398,9 @@ func TestLiveUpdates(t *testing.T) {
 	}
 
 	// Losing the database connection is recovered from, and said.
-	a.SQL(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query = 'LISTEN live' AND datname = current_database()`)
+	a.SQL(
+		`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query = 'LISTEN live' AND datname = current_database()`,
+	)
 	hear(t, admin, "reset")
 	a.Live.Close()
 	for range admin { //nolint:revive // until it ends, which it must for the server to stop

@@ -14,20 +14,40 @@ import (
 )
 
 // List is a page of emails, newest first. Admins only.
-func (o *Outbox) List(ctx context.Context, actor domain.Actor, s Search) (domain.Page[Email], error) {
+func (o *Outbox) List(
+	ctx context.Context,
+	actor domain.Actor,
+	s Search,
+) (domain.Page[Email], error) {
 	if !actor.Is(domain.RoleAdmin) {
 		return domain.Page[Email]{}, domain.ErrForbidden
 	}
 	var rows []store.ListEmailsRow
 	err := o.db.Read(ctx, func(q *store.Queries) (err error) {
-		rows, err = q.ListEmails(ctx, store.ListEmailsParams{Status: s.Status, Search: s.Text, Sort: s.Sort, Lim: s.Limit(), Off: s.Offset()})
+		rows, err = q.ListEmails(ctx, store.ListEmailsParams{
+			Status: s.Status,
+			Search: s.Text,
+			Sort:   s.Sort,
+			Lim:    s.Limit(),
+			Off:    s.Offset(),
+		})
 		return err
 	})
 	var total int64
 	var out []Email
 	for _, r := range rows {
 		total = r.Total
-		out = append(out, Email{r.ID, r.ToAddress, r.Subject, r.Status, int(r.Attempts), int(r.MaxAttempts), r.LastError, r.CreatedAt, r.SentAt})
+		out = append(out, Email{
+			r.ID,
+			r.ToAddress,
+			r.Subject,
+			r.Status,
+			int(r.Attempts),
+			int(r.MaxAttempts),
+			r.LastError,
+			r.CreatedAt,
+			r.SentAt,
+		})
 	}
 	return domain.NewPage(out, total, s.Paging), err
 }
@@ -45,8 +65,20 @@ func (o *Outbox) Read(ctx context.Context, actor domain.Actor, id string) (out O
 		if err != nil {
 			return err
 		}
-		out = Opened{Email: Email{r.ID, r.ToAddress, r.Subject, r.Status, int(r.Attempts), int(r.MaxAttempts), r.LastError, r.CreatedAt, r.SentAt},
-			HTML: onScreen(r.ViewBody)}
+		out = Opened{
+			Email: Email{
+				r.ID,
+				r.ToAddress,
+				r.Subject,
+				r.Status,
+				int(r.Attempts),
+				int(r.MaxAttempts),
+				r.LastError,
+				r.CreatedAt,
+				r.SentAt,
+			},
+			HTML: onScreen(r.ViewBody),
+		}
 		return nil
 	})
 	return out, err
@@ -79,13 +111,20 @@ func (o *Outbox) SendTest(ctx context.Context, actor domain.Actor, to string) er
 		return domain.FieldErrors{"to": "Enter a valid email address."}
 	}
 	return o.db.InTx(ctx, actor, func(q *store.Queries) error {
-		return Enqueue(ctx, q, to, Content{Subject: "Test email", Heading: "Email is working",
-			Paragraphs: []string{"This is a test. Nothing needs doing."}})
+		return Enqueue(ctx, q, to, Content{
+			Subject:    "Test email",
+			Heading:    "Email is working",
+			Paragraphs: []string{"This is a test. Nothing needs doing."},
+		})
 	})
 }
 
 // Housekeep removes emails sent, or given up on, before then.
-func (o *Outbox) Housekeep(ctx context.Context, actor domain.Actor, before time.Time) (removed int64, err error) {
+func (o *Outbox) Housekeep(
+	ctx context.Context,
+	actor domain.Actor,
+	before time.Time,
+) (removed int64, err error) {
 	err = o.db.InTx(ctx, actor, func(q *store.Queries) error {
 		removed, err = q.DeleteOldEmails(ctx, before)
 		return err

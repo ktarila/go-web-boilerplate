@@ -22,7 +22,10 @@ func TestAnAuditSpreadsheetIsMadeInTheBackground(t *testing.T) {
 	_, ada := a.SignIn("ada@example.com")
 	_, bola := a.SignIn("bola@example.com")
 
-	x, err := a.Exports.Ask(ctx, ada, exports.Request{Kind: "audit-log", Filters: exports.Filters{"search": "sign"}})
+	x, err := a.Exports.Ask(ctx, ada, exports.Request{
+		Kind:    "audit-log",
+		Filters: exports.Filters{"search": "sign"},
+	})
 	if err != nil || x.Status != "queued" {
 		t.Fatalf("asked: %+v, %v", x, err)
 	}
@@ -33,7 +36,11 @@ func TestAnAuditSpreadsheetIsMadeInTheBackground(t *testing.T) {
 		t.Fatalf("the job: %v %v", ran, err)
 	}
 	mine, _ := a.Exports.Mine(ctx, ada, "audit-log")
-	if len(mine) != 1 || mine[0].Status != "succeeded" || !mine[0].Ready || mine[0].Rows == 0 || !strings.HasSuffix(mine[0].FileName, ".xlsx") {
+	if len(mine) != 1 ||
+		mine[0].Status != "succeeded" ||
+		!mine[0].Ready ||
+		mine[0].Rows == 0 ||
+		!strings.HasSuffix(mine[0].FileName, ".xlsx") {
 		t.Fatalf("made: %+v", mine)
 	}
 	if others, _ := a.Exports.Mine(ctx, bola, "audit-log"); len(others) != 0 {
@@ -51,7 +58,12 @@ func TestAnAuditSpreadsheetIsMadeInTheBackground(t *testing.T) {
 	_ = body.Close()
 	sheet := sheetOf(t, data)
 	if !strings.Contains(sheet, "When") || strings.Count(sheet, "<row ") != mine[0].Rows+1 {
-		t.Errorf("the sheet has %d rows for %d: %.200s", strings.Count(sheet, "<row "), mine[0].Rows, sheet)
+		t.Errorf(
+			"the sheet has %d rows for %d: %.200s",
+			strings.Count(sheet, "<row "),
+			mine[0].Rows,
+			sheet,
+		)
 	}
 
 	// The link stops working, and the nightly clean removes it.
@@ -92,7 +104,10 @@ func TestAListIsExportedAsItIsFiltered(t *testing.T) {
 		}
 	}
 
-	x, err := a.Exports.Ask(ctx, ada, exports.Request{Kind: "users", Filters: exports.Filters{"search": "bola"}})
+	x, err := a.Exports.Ask(ctx, ada, exports.Request{
+		Kind:    "users",
+		Filters: exports.Filters{"search": "bola"},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -22,7 +22,10 @@ func TestEveryAnnouncedTableIsDeclared(t *testing.T) {
 	for table, audited := range announced {
 		i := slices.IndexFunc(tables, func(d domain.Table) bool { return d.Name == table })
 		if i < 0 {
-			t.Errorf("%s is announced, but no module's Tables says who hears of it: use domain.Nobody if nobody should", table)
+			t.Errorf(
+				"%s is announced, but no module's Tables says who hears of it: use domain.Nobody if nobody should",
+				table,
+			)
 		} else if audited && tables[i].Label == "" {
 			t.Errorf("%s is audited, but has no Label for the audit log to call it", table)
 		}

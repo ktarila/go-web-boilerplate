@@ -17,10 +17,23 @@ const (
 )
 
 func flow() *workflow.Workflow[any] {
-	return workflow.New[any]("letter", draft, []workflow.Place{draft, sent, approved},
+	return workflow.New[any](
+		"letter",
+		draft,
+		[]workflow.Place{draft, sent, approved},
 		workflow.Transition{Name: "send", Label: "Send", From: []workflow.Place{draft}, To: sent},
-		workflow.Transition{Name: "approve", Label: "Approve", From: []workflow.Place{sent}, To: approved},
-		workflow.Transition{Name: "recall", Label: "Recall", From: []workflow.Place{sent}, To: draft},
+		workflow.Transition{
+			Name:  "approve",
+			Label: "Approve",
+			From:  []workflow.Place{sent},
+			To:    approved,
+		},
+		workflow.Transition{
+			Name:  "recall",
+			Label: "Recall",
+			From:  []workflow.Place{sent},
+			To:    draft,
+		},
 	)
 }
 
@@ -40,7 +53,9 @@ func TestATransitionIsOpenOnlyFromItsPlacesAndWhenEveryGuardAgrees(t *testing.T)
 		t.Errorf("send from approved: %v", err)
 	}
 
-	w.Guard("send", func(context.Context, domain.Actor, any) error { return domain.Rule("Sign it first.") })
+	w.Guard("send", func(context.Context, domain.Actor, any) error {
+		return domain.Rule("Sign it first.")
+	})
 	if err := w.Can(ctx, anyone, draft, "send", nil); err == nil || err.Error() != "Sign it first." {
 		t.Errorf("a second guard refusing: %v", err)
 	}
@@ -67,7 +82,9 @@ func TestTheCheckNamesEveryTransitionNobodyGuarded(t *testing.T) {
 
 func TestOptionsShowWhatMayBeDoneAndWhyNot(t *testing.T) {
 	w := flow()
-	w.Guard("approve", func(context.Context, domain.Actor, any) error { return domain.Rule("Wait for the deadline.") })
+	w.Guard("approve", func(context.Context, domain.Actor, any) error {
+		return domain.Rule("Wait for the deadline.")
+	})
 	w.Guard("recall", func(context.Context, domain.Actor, any) error { return domain.ErrForbidden })
 	got := w.Options(t.Context(), anyone, sent, nil)
 	want := []workflow.Option{{Name: "approve", Label: "Approve", Reason: "Wait for the deadline."}}
@@ -77,8 +94,13 @@ func TestOptionsShowWhatMayBeDoneAndWhyNot(t *testing.T) {
 }
 
 func TestAnImpliedTransitionIsNeverOffered(t *testing.T) {
-	w := workflow.New[any]("letter", draft, []workflow.Place{draft, sent},
-		workflow.Transition{Name: "send", Label: "Send", From: []workflow.Place{draft}, To: sent, Implied: true})
+	w := workflow.New[any]("letter", draft, []workflow.Place{draft, sent}, workflow.Transition{
+		Name:    "send",
+		Label:   "Send",
+		From:    []workflow.Place{draft},
+		To:      sent,
+		Implied: true,
+	})
 	w.Guard("send", allow)
 	if got := w.Options(t.Context(), anyone, draft, nil); len(got) != 0 {
 		t.Errorf("options: %+v", got)
@@ -94,7 +116,11 @@ func TestAnImpliedTransitionIsNeverOffered(t *testing.T) {
 func TestAMistakeInTheDefinitionPanics(t *testing.T) {
 	for name, make := range map[string]func(){
 		"unknown place": func() {
-			workflow.New[any]("x", draft, []workflow.Place{draft}, workflow.Transition{Name: "go", From: []workflow.Place{draft}, To: sent})
+			workflow.New[any]("x", draft, []workflow.Place{draft}, workflow.Transition{
+				Name: "go",
+				From: []workflow.Place{draft},
+				To:   sent,
+			})
 		},
 		"initial not a place": func() { workflow.New[any]("x", sent, []workflow.Place{draft}) },
 		"named twice": func() {
@@ -116,7 +142,12 @@ func TestAMistakeInTheDefinitionPanics(t *testing.T) {
 
 func TestTheDiagramShowsEveryTransitionAndEnd(t *testing.T) {
 	m := flow().Mermaid()
-	for _, line := range []string{"[*] --> draft", "draft --> sent: Send", "sent --> draft: Recall", "approved --> [*]"} {
+	for _, line := range []string{
+		"[*] --> draft",
+		"draft --> sent: Send",
+		"sent --> draft: Recall",
+		"approved --> [*]",
+	} {
 		if !strings.Contains(m, line) {
 			t.Errorf("missing %q in\n%s", line, m)
 		}

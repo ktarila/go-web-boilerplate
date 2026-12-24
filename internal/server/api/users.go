@@ -13,27 +13,64 @@ var admins = []domain.Role{domain.RoleAdmin}
 
 // admin is a route only admins may call.
 func admin(method, path string, handler http.HandlerFunc, doc route.Doc) route.Endpoint {
-	return route.Endpoint{Method: method, Path: "/api/v1/admin" + path, Auth: route.AuthRequired, Access: admins, Handler: handler, Doc: doc}
+	return route.Endpoint{
+		Method:  method,
+		Path:    "/api/v1/admin" + path,
+		Auth:    route.AuthRequired,
+		Access:  admins,
+		Handler: handler,
+		Doc:     doc,
+	}
 }
 
 func (h *Handlers) userRoutes() route.Table {
 	const post, get, put = http.MethodPost, http.MethodGet, http.MethodPut
 	return route.Table{
-		admin(get, "/users", h.listUsers, route.Doc{OperationID: "listUsers", Summary: "Users, by name.", Response: domain.Page[users.User]{},
-			Query: listParams[users.Search]("name", "state", "signedIn")}),
-		admin(post, "/users", h.addUser, route.Doc{OperationID: "addUser", Summary: "Give someone an account, and email them how to sign in.",
-			Request: users.Account{}, Response: users.User{}}),
-		admin(get, "/users/{id}", h.getUser, route.Doc{OperationID: "getUser", Summary: "A user.", Response: users.User{}}),
-		admin(put, "/users/{id}/roles", h.setRoles, route.Doc{OperationID: "setUserRoles", Summary: "Replace a user's roles.",
-			Request: rolesJSON{}, Response: users.User{}}),
-		admin(put, "/users/{id}/active", h.setActive, route.Doc{OperationID: "setUserActive", Summary: "Let a user sign in, or stop them.",
-			Request: activeJSON{}, Response: users.User{}}),
-		admin(post, "/users/{id}/password-link", h.sendPasswordLink, route.Doc{OperationID: "sendPasswordLink",
-			Summary: "Email a user a link to set their password.", Status: http.StatusNoContent}),
-		admin(post, "/users/{id}/impersonate", h.impersonate, route.Doc{OperationID: "impersonate", Summary: "Act as a user.",
-			Response: sessionJSON{}}),
-		admin(get, "/impersonations", h.listImpersonations, route.Doc{OperationID: "listImpersonations", Summary: "Each time an admin acted as someone else.",
-			Response: domain.Page[users.Impersonation]{}, Query: listParams[domain.Paging]("admin", "person", "started", "ended")}),
+		admin(get, "/users", h.listUsers, route.Doc{
+			OperationID: "listUsers",
+			Summary:     "Users, by name.",
+			Response:    domain.Page[users.User]{},
+			Query:       listParams[users.Search]("name", "state", "signedIn"),
+		}),
+		admin(post, "/users", h.addUser, route.Doc{
+			OperationID: "addUser",
+			Summary:     "Give someone an account, and email them how to sign in.",
+			Request:     users.Account{},
+			Response:    users.User{},
+		}),
+		admin(get, "/users/{id}", h.getUser, route.Doc{
+			OperationID: "getUser",
+			Summary:     "A user.",
+			Response:    users.User{},
+		}),
+		admin(put, "/users/{id}/roles", h.setRoles, route.Doc{
+			OperationID: "setUserRoles",
+			Summary:     "Replace a user's roles.",
+			Request:     rolesJSON{},
+			Response:    users.User{},
+		}),
+		admin(put, "/users/{id}/active", h.setActive, route.Doc{
+			OperationID: "setUserActive",
+			Summary:     "Let a user sign in, or stop them.",
+			Request:     activeJSON{},
+			Response:    users.User{},
+		}),
+		admin(post, "/users/{id}/password-link", h.sendPasswordLink, route.Doc{
+			OperationID: "sendPasswordLink",
+			Summary:     "Email a user a link to set their password.",
+			Status:      http.StatusNoContent,
+		}),
+		admin(post, "/users/{id}/impersonate", h.impersonate, route.Doc{
+			OperationID: "impersonate",
+			Summary:     "Act as a user.",
+			Response:    sessionJSON{},
+		}),
+		admin(get, "/impersonations", h.listImpersonations, route.Doc{
+			OperationID: "listImpersonations",
+			Summary:     "Each time an admin acted as someone else.",
+			Response:    domain.Page[users.Impersonation]{},
+			Query:       listParams[domain.Paging]("admin", "person", "started", "ended"),
+		}),
 	}
 }
 
@@ -97,6 +134,10 @@ func (h *Handlers) impersonate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) listImpersonations(w http.ResponseWriter, r *http.Request) {
-	page, err := h.App.Users.Impersonations(r.Context(), core.Actor(r), core.Query[domain.Paging](r))
+	page, err := h.App.Users.Impersonations(
+		r.Context(),
+		core.Actor(r),
+		core.Query[domain.Paging](r),
+	)
 	h.answer(w, r, page, err)
 }

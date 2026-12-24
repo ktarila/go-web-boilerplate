@@ -36,7 +36,11 @@ func userAddRoleCmd(a *App) *cobra.Command {
 func parseRole(name string) (domain.Role, error) {
 	r, ok := domain.ParseRole(name)
 	if !ok {
-		return "", fmt.Errorf("there is no role called %q; there are: %s", name, roleNames(domain.Roles))
+		return "", fmt.Errorf(
+			"there is no role called %q; there are: %s",
+			name,
+			roleNames(domain.Roles),
+		)
 	}
 	return r, nil
 }

@@ -103,7 +103,9 @@ func migrations(ctx context.Context, cfg *config.Config) (string, error) {
 
 func storage(ctx context.Context, cfg *config.Config) (string, error) {
 	c, err := minio.New(cfg.S3.Endpoint, &minio.Options{
-		Creds: credentials.NewStaticV4(cfg.S3.AccessKey, cfg.S3.SecretKey, ""), Secure: cfg.S3.UseSSL, Region: cfg.S3.Region,
+		Creds:  credentials.NewStaticV4(cfg.S3.AccessKey, cfg.S3.SecretKey, ""),
+		Secure: cfg.S3.UseSSL,
+		Region: cfg.S3.Region,
 	})
 	if err != nil {
 		return "", err

@@ -30,8 +30,13 @@ func (e *Exports) Ask(ctx context.Context, actor domain.Actor, in Request) (Expo
 		if len(v) > 300 {
 			return Export{}, domain.FieldErrors{name: "It is too long."}
 		}
-		if name != "sort" && !slices.ContainsFunc(source.Filters, func(f domain.Filter) bool { return f.Name == name }) {
-			return Export{}, domain.Rule("The " + source.What + " cannot be narrowed by " + name + ".")
+		if name != "sort" &&
+			!slices.ContainsFunc(source.Filters, func(f domain.Filter) bool {
+				return f.Name == name
+			}) {
+			return Export{}, domain.Rule(
+				"The " + source.What + " cannot be narrowed by " + name + ".",
+			)
 		}
 	}
 	var id string
@@ -43,14 +48,21 @@ func (e *Exports) Ask(ctx context.Context, actor domain.Actor, in Request) (Expo
 		if err != nil {
 			return err
 		}
-		if err := q.InsertExport(ctx, store.InsertExportParams{ID: id, UserID: actor.UserID, Kind: source.Kind, Filters: b}); err != nil {
+		if err := q.InsertExport(ctx, store.InsertExportParams{
+			ID:      id,
+			UserID:  actor.UserID,
+			Kind:    source.Kind,
+			Filters: b,
+		}); err != nil {
 			return err
 		}
 		subject := "exports"
 		if source.Kind == "audit-log" {
 			subject = "audit_log"
 		}
-		return audit.Note(ctx, q, "asked for a spreadsheet of", subject, id, map[string]string{"list": source.What})
+		return audit.Note(ctx, q, "asked for a spreadsheet of", subject, id, map[string]string{
+			"list": source.What,
+		})
 	})
 	if err != nil {
 		return Export{}, err
@@ -77,13 +89,25 @@ func (e *Exports) Mine(ctx context.Context, actor domain.Actor, kind string) ([]
 	}
 	var rows []store.ListExportsOfUserRow
 	err := e.db.Read(ctx, func(q *store.Queries) (err error) {
-		rows, err = q.ListExportsOfUser(ctx, store.ListExportsOfUserParams{UserID: actor.UserID, Kind: kind})
+		rows, err = q.ListExportsOfUser(ctx, store.ListExportsOfUserParams{
+			UserID: actor.UserID,
+			Kind:   kind,
+		})
 		return err
 	})
 	out := make([]Export, 0, len(rows))
 	for _, r := range rows {
-		x := Export{ID: r.ID, Kind: r.Kind, Status: r.Status, Progress: int(r.Progress), Total: int(r.Total), Rows: int(r.RowCount),
-			CreatedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt, Error: r.LastError}
+		x := Export{
+			ID:        r.ID,
+			Kind:      r.Kind,
+			Status:    r.Status,
+			Progress:  int(r.Progress),
+			Total:     int(r.Total),
+			Rows:      int(r.RowCount),
+			CreatedAt: r.CreatedAt,
+			ExpiresAt: r.ExpiresAt,
+			Error:     r.LastError,
+		}
 		if r.FileName != nil {
 			x.FileName = *r.FileName
 		}
@@ -97,7 +121,11 @@ func (e *Exports) Mine(ctx context.Context, actor domain.Actor, kind string) ([]
 }
 
 // Open reads a finished export, for the person who asked, while its link works.
-func (e *Exports) Open(ctx context.Context, actor domain.Actor, id string) (io.ReadCloser, files.File, error) {
+func (e *Exports) Open(
+	ctx context.Context,
+	actor domain.Actor,
+	id string,
+) (io.ReadCloser, files.File, error) {
 	if actor.UserID == "" {
 		return nil, files.File{}, domain.ErrForbidden
 	}
@@ -120,7 +148,9 @@ func (e *Exports) Open(ctx context.Context, actor domain.Actor, id string) (io.R
 	case row.FileID == nil:
 		return nil, files.File{}, domain.Rule("This spreadsheet is not ready yet.")
 	case row.ExpiresAt == nil || !row.ExpiresAt.After(time.Now()):
-		return nil, files.File{}, domain.Rule("This link has expired. Ask for the spreadsheet again.")
+		return nil, files.File{}, domain.Rule(
+			"This link has expired. Ask for the spreadsheet again.",
+		)
 	}
 	r, f, _, err := e.files.Open(ctx, File, *row.FileID)
 	return r, f, err

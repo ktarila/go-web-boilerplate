@@ -58,11 +58,27 @@ type Workflow[T any] struct {
 
 // New makes a workflow. It panics on a mistake in the definition, which is
 // fixed in code and found by any test that loads the package.
-func New[T any](name string, initial Place, places []Place, transitions ...Transition) *Workflow[T] {
-	w := &Workflow[T]{Name: name, Initial: initial, Places: places, Transitions: transitions,
-		guards: map[string][]Guard[T]{}}
+func New[T any](
+	name string,
+	initial Place,
+	places []Place,
+	transitions ...Transition,
+) *Workflow[T] {
+	w := &Workflow[T]{
+		Name:        name,
+		Initial:     initial,
+		Places:      places,
+		Transitions: transitions,
+		guards:      map[string][]Guard[T]{},
+	}
 	if !slices.Contains(places, initial) {
-		panic(fmt.Sprintf("workflow %s: the initial place %q is not one of its places", name, initial))
+		panic(
+			fmt.Sprintf(
+				"workflow %s: the initial place %q is not one of its places",
+				name,
+				initial,
+			),
+		)
 	}
 	seen := map[string]bool{}
 	for _, t := range transitions {
@@ -72,7 +88,14 @@ func New[T any](name string, initial Place, places []Place, transitions ...Trans
 		seen[t.Name] = true
 		for _, p := range append(slices.Clone(t.From), t.To) {
 			if !slices.Contains(places, p) {
-				panic(fmt.Sprintf("workflow %s: transition %s uses %q, which is not one of its places", name, t.Name, p))
+				panic(
+					fmt.Sprintf(
+						"workflow %s: transition %s uses %q, which is not one of its places",
+						name,
+						t.Name,
+						p,
+					),
+				)
 			}
 		}
 		if len(t.From) == 0 {
@@ -117,7 +140,13 @@ func (w *Workflow[T]) Check() error {
 
 // Can says whether actor may make the transition from where the subject is:
 // nil if so, otherwise why not.
-func (w *Workflow[T]) Can(ctx context.Context, actor domain.Actor, at Place, transition string, subject T) error {
+func (w *Workflow[T]) Can(
+	ctx context.Context,
+	actor domain.Actor,
+	at Place,
+	transition string,
+	subject T,
+) error {
 	t, ok := w.transition(transition)
 	if !ok {
 		return fmt.Errorf("workflow %s: no transition %s", w.Name, transition)
@@ -157,7 +186,12 @@ type Option struct {
 // Options is every transition leaving where the subject is that actor may
 // see: those they may make, and those refused with a reason. The page shows a
 // button for each.
-func (w *Workflow[T]) Options(ctx context.Context, actor domain.Actor, at Place, subject T) []Option {
+func (w *Workflow[T]) Options(
+	ctx context.Context,
+	actor domain.Actor,
+	at Place,
+	subject T,
+) []Option {
 	out := []Option{}
 	for _, t := range w.Transitions {
 		if t.Implied || !slices.Contains(t.From, at) {
@@ -178,8 +212,16 @@ func (w *Workflow[T]) Options(ctx context.Context, actor domain.Actor, at Place,
 // Apply makes a transition, within the caller's transaction, on a subject
 // whose row the caller has locked. It checks the guards again, calls save
 // with the new place, and adds a line to the subject's history.
-func (w *Workflow[T]) Apply(ctx context.Context, q *store.Queries, actor domain.Actor, subjectID string, at Place,
-	transition, reason string, subject T, save func(to Place) error) (Place, error) {
+func (w *Workflow[T]) Apply(
+	ctx context.Context,
+	q *store.Queries,
+	actor domain.Actor,
+	subjectID string,
+	at Place,
+	transition, reason string,
+	subject T,
+	save func(to Place) error,
+) (Place, error) {
 	if err := w.Can(ctx, actor, at, transition, subject); err != nil {
 		return at, err
 	}
@@ -188,15 +230,26 @@ func (w *Workflow[T]) Apply(ctx context.Context, q *store.Queries, actor domain.
 		return at, err
 	}
 	return t.To, q.InsertWorkflowHistory(ctx, store.InsertWorkflowHistoryParams{
-		ID: domain.NewID(), Workflow: w.Name, SubjectID: subjectID, Transition: t.Name,
-		FromPlace: string(at), ToPlace: string(t.To), Reason: reason,
+		ID:         domain.NewID(),
+		Workflow:   w.Name,
+		SubjectID:  subjectID,
+		Transition: t.Name,
+		FromPlace:  string(at),
+		ToPlace:    string(t.To),
+		Reason:     reason,
 	})
 }
 
 // Start records an item's first place, in its history.
 func (w *Workflow[T]) Start(ctx context.Context, q *store.Queries, subjectID, reason string) error {
 	return q.InsertWorkflowHistory(ctx, store.InsertWorkflowHistoryParams{
-		ID: domain.NewID(), Workflow: w.Name, SubjectID: subjectID, Transition: "", FromPlace: "", ToPlace: string(w.Initial), Reason: reason,
+		ID:         domain.NewID(),
+		Workflow:   w.Name,
+		SubjectID:  subjectID,
+		Transition: "",
+		FromPlace:  "",
+		ToPlace:    string(w.Initial),
+		Reason:     reason,
 	})
 }
 

@@ -19,13 +19,25 @@ import (
 )
 
 func TestAMessage(t *testing.T) {
-	c := Content{Subject: "Pay ₦5\r\nBcc: x@example.com", Heading: "Hello <b>", Paragraphs: []string{"One & two"}, Action: &Action{Label: "Go", URL: "https://example.com/?a=1&b=2"}}
+	c := Content{
+		Subject:    "Pay ₦5\r\nBcc: x@example.com",
+		Heading:    "Hello <b>",
+		Paragraphs: []string{"One & two"},
+		Action:     &Action{Label: "Go", URL: "https://example.com/?a=1&b=2"},
+	}
 	html, err := c.html("App", "The footer")
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := message{Subject: c.Subject, Text: c.text("The footer"), HTML: html, ReplyTo: "help@example.com"}
-	raw, err := m.bytes(&mail.Address{Name: "App", Address: "no-reply@example.com"}, &mail.Address{Address: "a@example.com"})
+	m := message{
+		Subject: c.Subject,
+		Text:    c.text("The footer"),
+		HTML:    html,
+		ReplyTo: "help@example.com",
+	}
+	raw, err := m.bytes(&mail.Address{Name: "App", Address: "no-reply@example.com"}, &mail.Address{
+		Address: "a@example.com",
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +125,9 @@ func TestTheOutbox(t *testing.T) {
 	if err := o.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if len(server.sent) != 1 || server.sent[0].From != `"Boilerplate" <no-reply@example.com>` || !strings.Contains(server.sent[0].Text, "working") {
+	if len(server.sent) != 1 ||
+		server.sent[0].From != `"Boilerplate" <no-reply@example.com>` ||
+		!strings.Contains(server.sent[0].Text, "working") {
 		t.Errorf("sent %+v", server.sent)
 	}
 	if err := o.Retry(ctx, admin, list.Items[0].ID); err == nil {
@@ -130,7 +144,9 @@ func TestTheOutbox(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sql(`DO $$ BEGIN IF EXISTS (SELECT 1 FROM emails WHERE text_body || html_body <> '') THEN RAISE 'the text was kept'; END IF; END $$`)
+	sql(
+		`DO $$ BEGIN IF EXISTS (SELECT 1 FROM emails WHERE text_body || html_body <> '') THEN RAISE 'the text was kept'; END IF; END $$`,
+	)
 
 	// The copy kept for reading stays, for an administrator only.
 	read, err := o.Read(ctx, admin, list.Items[0].ID)
@@ -143,7 +159,14 @@ func TestTheOutbox(t *testing.T) {
 }
 
 func TestAKeptCopyLeavesOutAPrivateLink(t *testing.T) {
-	c := Content{Heading: "Set your password", Action: &Action{Label: "Set password", URL: "https://example.com/set-password#s3cret", Private: true}}
+	c := Content{
+		Heading: "Set your password",
+		Action: &Action{
+			Label:   "Set password",
+			URL:     "https://example.com/set-password#s3cret",
+			Private: true,
+		},
+	}
 	kept, err := c.forReading().html("App", "")
 	if err != nil {
 		t.Fatal(err)

@@ -5,8 +5,16 @@
 This package is a small state machine. An item is in one place at a time, and named transitions move it to another place.
 
 ```go
-w := workflow.New[store.Ticket]("ticket", Opened, []workflow.Place{Opened, Answered, Closed},
-	workflow.Transition{Name: "close", Label: "Close", From: []workflow.Place{Opened, Answered}, To: Closed},
+w := workflow.New[store.Ticket](
+	"ticket",
+	Opened,
+	[]workflow.Place{Opened, Answered, Closed},
+	workflow.Transition{
+		Name:  "close",
+		Label: "Close",
+		From:  []workflow.Place{Opened, Answered},
+		To:    Closed,
+	},
 )
 w.Guard("close", …) // refuses, with a reason
 ```

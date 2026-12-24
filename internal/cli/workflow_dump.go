@@ -28,7 +28,11 @@ func workflowDumpCmd(a *App) *cobra.Command {
 				}
 			}
 			if len(args) > 0 {
-				return fmt.Errorf("there is no workflow called %s; there are %s", args[0], strings.Join(names, ", "))
+				return fmt.Errorf(
+					"there is no workflow called %s; there are %s",
+					args[0],
+					strings.Join(names, ", "),
+				)
 			}
 			return nil
 		},

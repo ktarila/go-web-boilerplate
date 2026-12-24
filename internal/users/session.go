@@ -28,9 +28,17 @@ type Grant struct {
 	CookieFor time.Duration
 }
 
-func (s *Users) grant(ctx context.Context, q *store.Queries, sessionID string) (g Grant, err error) {
+func (s *Users) grant(
+	ctx context.Context,
+	q *store.Queries,
+	sessionID string,
+) (g Grant, err error) {
 	g.Cookie, g.CookieFor = auth.NewSecret(), idle
-	err = q.InsertRefreshToken(ctx, store.InsertRefreshTokenParams{Hash: auth.HashSecret(g.Cookie), SessionID: sessionID, ExpiresAt: time.Now().Add(idle)})
+	err = q.InsertRefreshToken(ctx, store.InsertRefreshTokenParams{
+		Hash:      auth.HashSecret(g.Cookie),
+		SessionID: sessionID,
+		ExpiresAt: time.Now().Add(idle),
+	})
 	if err != nil {
 		return Grant{}, err
 	}

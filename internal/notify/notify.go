@@ -18,8 +18,15 @@ import (
 	"github.com/ktarila/go-web-boilerplate/internal/store"
 )
 
-var emailToo = settings.Bool(settings.Definition{Key: "notifications.email", Area: "Notifications", Label: "Email each notification",
-	Help: "Everyone is also told in the app. Turn this off to tell people only there."}, true)
+var emailToo = settings.Bool(
+	settings.Definition{
+		Key:   "notifications.email",
+		Area:  "Notifications",
+		Label: "Email each notification",
+		Help:  "Everyone is also told in the app. Turn this off to tell people only there.",
+	},
+	true,
+)
 
 // Settings lists this module's settings.
 var Settings = []settings.Setting{emailToo}
@@ -65,14 +72,24 @@ func (n *Notifier) Send(ctx context.Context, q *store.Queries, users []string, m
 		return err
 	}
 	for _, p := range people {
-		if err := q.InsertNotification(ctx, store.InsertNotificationParams{ID: domain.NewID(), UserID: p.ID, Kind: m.Kind,
-			Title: m.Title, Body: m.Body, Link: m.Link}); err != nil {
+		if err := q.InsertNotification(ctx, store.InsertNotificationParams{
+			ID:     domain.NewID(),
+			UserID: p.ID,
+			Kind:   m.Kind,
+			Title:  m.Title,
+			Body:   m.Body,
+			Link:   m.Link,
+		}); err != nil {
 			return err
 		}
 		if !email || m.NoEmail {
 			continue
 		}
-		c := mail.Content{Subject: m.Title, Heading: m.Title, Paragraphs: []string{"Hello " + p.Name + "."}}
+		c := mail.Content{
+			Subject:    m.Title,
+			Heading:    m.Title,
+			Paragraphs: []string{"Hello " + p.Name + "."},
+		}
 		for _, para := range strings.Split(m.Body, "\n\n") {
 			if para = strings.TrimSpace(para); para != "" {
 				c.Paragraphs = append(c.Paragraphs, para)
@@ -126,12 +143,23 @@ func (n *Notifier) Inbox(ctx context.Context, actor domain.Actor) (out Inbox, er
 	}
 	out.Items = []Notification{}
 	err = n.db.Read(ctx, func(q *store.Queries) error {
-		rows, err := q.ListNotifications(ctx, store.ListNotificationsParams{UserID: actor.UserID, Lim: Latest})
+		rows, err := q.ListNotifications(ctx, store.ListNotificationsParams{
+			UserID: actor.UserID,
+			Lim:    Latest,
+		})
 		if err != nil {
 			return err
 		}
 		for _, r := range rows {
-			out.Items = append(out.Items, Notification{ID: r.ID, Kind: r.Kind, Title: r.Title, Body: r.Body, Link: r.Link, CreatedAt: r.CreatedAt, Read: r.ReadAt != nil})
+			out.Items = append(out.Items, Notification{
+				ID:        r.ID,
+				Kind:      r.Kind,
+				Title:     r.Title,
+				Body:      r.Body,
+				Link:      r.Link,
+				CreatedAt: r.CreatedAt,
+				Read:      r.ReadAt != nil,
+			})
 		}
 		out.Unread, err = q.CountUnreadNotifications(ctx, actor.UserID)
 		return err
@@ -148,7 +176,10 @@ func (n *Notifier) Read(ctx context.Context, actor domain.Actor, id string) erro
 		return domain.ErrNotFound
 	}
 	return n.db.InTx(ctx, actor, func(q *store.Queries) error {
-		_, err := q.ReadNotification(ctx, store.ReadNotificationParams{ID: id, UserID: actor.UserID})
+		_, err := q.ReadNotification(ctx, store.ReadNotificationParams{
+			ID:     id,
+			UserID: actor.UserID,
+		})
 		return err
 	})
 }
@@ -158,21 +189,41 @@ func (n *Notifier) ReadAll(ctx context.Context, actor domain.Actor) error {
 	if actor.UserID == "" {
 		return domain.ErrForbidden
 	}
-	return n.db.InTx(ctx, actor, func(q *store.Queries) error { return q.ReadAllNotifications(ctx, actor.UserID) })
+	return n.db.InTx(ctx, actor, func(q *store.Queries) error {
+		return q.ReadAllNotifications(ctx, actor.UserID)
+	})
 }
 
 // Page lists the person's notifications a page at a time, newest first: all of
 // them, or only those not read.
-func (n *Notifier) Page(ctx context.Context, actor domain.Actor, unreadOnly bool, p domain.Paging) (out domain.Page[Notification], err error) {
+func (n *Notifier) Page(
+	ctx context.Context,
+	actor domain.Actor,
+	unreadOnly bool,
+	p domain.Paging,
+) (out domain.Page[Notification], err error) {
 	if actor.UserID == "" {
 		return out, domain.ErrForbidden
 	}
 	var items []Notification
 	var total int64
 	err = n.db.Read(ctx, func(q *store.Queries) error {
-		rows, err := q.ListNotificationsPage(ctx, store.ListNotificationsPageParams{UserID: actor.UserID, Unread: unreadOnly, Lim: p.Limit(), Off: p.Offset()})
+		rows, err := q.ListNotificationsPage(ctx, store.ListNotificationsPageParams{
+			UserID: actor.UserID,
+			Unread: unreadOnly,
+			Lim:    p.Limit(),
+			Off:    p.Offset(),
+		})
 		for _, r := range rows {
-			items = append(items, Notification{ID: r.ID, Kind: r.Kind, Title: r.Title, Body: r.Body, Link: r.Link, CreatedAt: r.CreatedAt, Read: r.ReadAt != nil})
+			items = append(items, Notification{
+				ID:        r.ID,
+				Kind:      r.Kind,
+				Title:     r.Title,
+				Body:      r.Body,
+				Link:      r.Link,
+				CreatedAt: r.CreatedAt,
+				Read:      r.ReadAt != nil,
+			})
 			total = r.Total
 		}
 		return err
@@ -191,7 +242,10 @@ func (n *Notifier) ReadLink(ctx context.Context, actor domain.Actor, link string
 		return nil
 	}
 	return n.db.InTx(ctx, actor, func(q *store.Queries) error {
-		_, err := q.ReadNotificationsOfLink(ctx, store.ReadNotificationsOfLinkParams{UserID: actor.UserID, Link: link})
+		_, err := q.ReadNotificationsOfLink(ctx, store.ReadNotificationsOfLinkParams{
+			UserID: actor.UserID,
+			Link:   link,
+		})
 		return err
 	})
 }
@@ -205,7 +259,10 @@ func (n *Notifier) Delete(ctx context.Context, actor domain.Actor, id string) er
 		return domain.ErrNotFound
 	}
 	return n.db.InTx(ctx, actor, func(q *store.Queries) error {
-		_, err := q.DeleteNotification(ctx, store.DeleteNotificationParams{ID: id, UserID: actor.UserID})
+		_, err := q.DeleteNotification(ctx, store.DeleteNotificationParams{
+			ID:     id,
+			UserID: actor.UserID,
+		})
 		return err
 	})
 }
@@ -216,7 +273,10 @@ func (n *Notifier) Clear(ctx context.Context, actor domain.Actor, onlyRead bool)
 		return domain.ErrForbidden
 	}
 	return n.db.InTx(ctx, actor, func(q *store.Queries) error {
-		_, err := q.DeleteNotificationsOf(ctx, store.DeleteNotificationsOfParams{UserID: actor.UserID, OnlyRead: onlyRead})
+		_, err := q.DeleteNotificationsOf(ctx, store.DeleteNotificationsOfParams{
+			UserID:   actor.UserID,
+			OnlyRead: onlyRead,
+		})
 		return err
 	})
 }

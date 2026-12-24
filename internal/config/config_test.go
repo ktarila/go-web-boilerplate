@@ -6,11 +6,16 @@ import (
 )
 
 var complete = map[string]string{
-	"APP_ENV": "prod", "APP_BASE_URL": "https://app.example/",
-	"APP_DATABASE_URL": "postgres://u:hunter2@db/app?options=-c%20statement_timeout%3D10s",
-	"APP_S3_ENDPOINT":  "s3.example", "APP_S3_BUCKET": "b", "APP_S3_ACCESS_KEY": "k", "APP_S3_SECRET_KEY": "s",
-	"APP_SMTP_HOST": "smtp.example", "APP_SMTP_FROM": "a@example",
-	"APP_SECRET": "0123456789012345678901234567890123456789",
+	"APP_ENV":           "prod",
+	"APP_BASE_URL":      "https://app.example/",
+	"APP_DATABASE_URL":  "postgres://u:hunter2@db/app?options=-c%20statement_timeout%3D10s",
+	"APP_S3_ENDPOINT":   "s3.example",
+	"APP_S3_BUCKET":     "b",
+	"APP_S3_ACCESS_KEY": "k",
+	"APP_S3_SECRET_KEY": "s",
+	"APP_SMTP_HOST":     "smtp.example",
+	"APP_SMTP_FROM":     "a@example",
+	"APP_SECRET":        "0123456789012345678901234567890123456789",
 }
 
 func load(t *testing.T, change map[string]string) (*Config, error) {

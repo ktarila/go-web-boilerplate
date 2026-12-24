@@ -44,7 +44,11 @@ type Info struct {
 // Build renders the document as indented JSON. problem is a zero value of
 // the error body every non-2xx response carries.
 func Build(table route.Table, info Info, problem any) ([]byte, error) {
-	g := &gen{components: map[string]any{}, names: map[reflect.Type]string{}, owners: map[string]reflect.Type{}}
+	g := &gen{
+		components: map[string]any{},
+		names:      map[reflect.Type]string{},
+		owners:     map[string]reflect.Type{},
+	}
 	problemRef, err := g.schema(reflect.TypeOf(problem))
 	if err != nil {
 		return nil, err
@@ -70,7 +74,11 @@ func Build(table route.Table, info Info, problem any) ([]byte, error) {
 		"components": map[string]any{
 			"schemas": g.components,
 			"securitySchemes": map[string]any{
-				"bearerAuth": map[string]any{"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+				"bearerAuth": map[string]any{
+					"type":         "http",
+					"scheme":       "bearer",
+					"bearerFormat": "JWT",
+				},
 			},
 		},
 	}
@@ -92,8 +100,10 @@ func (g *gen) operation(e route.Endpoint, problemRef map[string]any) (map[string
 	var params []any
 	for _, name := range pathParams(e.Path) {
 		params = append(params, map[string]any{
-			"name": name, "in": "path", "required": true,
-			"schema": map[string]any{"type": "string", "format": "uuid"},
+			"name":     name,
+			"in":       "path",
+			"required": true,
+			"schema":   map[string]any{"type": "string", "format": "uuid"},
 		})
 	}
 	for _, q := range d.Query {
@@ -115,11 +125,17 @@ func (g *gen) operation(e route.Endpoint, problemRef map[string]any) (map[string
 	case d.Upload:
 		op["requestBody"] = map[string]any{
 			"required": true,
-			"content": map[string]any{"multipart/form-data": map[string]any{"schema": map[string]any{
-				"type":       "object",
-				"required":   []string{"file"},
-				"properties": map[string]any{"file": map[string]any{"type": "string", "format": "binary"}},
-			}}},
+			"content": map[string]any{
+				"multipart/form-data": map[string]any{
+					"schema": map[string]any{
+						"type":     "object",
+						"required": []string{"file"},
+						"properties": map[string]any{
+							"file": map[string]any{"type": "string", "format": "binary"},
+						},
+					},
+				},
+			},
 		}
 	case d.Request != nil:
 		s, err := g.schema(reflect.TypeOf(d.Request))
@@ -140,7 +156,9 @@ func (g *gen) operation(e route.Endpoint, problemRef map[string]any) (map[string
 	if len(d.Produces) > 0 {
 		content := map[string]any{}
 		for _, ct := range d.Produces {
-			content[ct] = map[string]any{"schema": map[string]any{"type": "string", "format": "binary"}}
+			content[ct] = map[string]any{
+				"schema": map[string]any{"type": "string", "format": "binary"},
+			}
 		}
 		success["content"] = content
 	}

@@ -167,8 +167,14 @@ func (n *Notices) List(ctx context.Context, actor domain.Actor) ([]Notice, error
 	err := n.db.Read(ctx, func(q *store.Queries) error {
 		rows, err := q.ListNotices(ctx)
 		for _, r := range rows {
-			out = append(out, Notice{ID: r.Notice.ID, Title: r.Notice.Title, Body: r.Notice.Body, Author: r.AuthorName,
-				CreatedAt: r.Notice.CreatedAt, CanDelete: may.Can(actor, Delete, r.Notice)})
+			out = append(out, Notice{
+				ID:        r.Notice.ID,
+				Title:     r.Notice.Title,
+				Body:      r.Notice.Body,
+				Author:    r.AuthorName,
+				CreatedAt: r.Notice.CreatedAt,
+				CanDelete: may.Can(actor, Delete, r.Notice),
+			})
 		}
 		return err
 	})
@@ -187,7 +193,12 @@ func (n *Notices) Post(ctx context.Context, actor domain.Actor, in NewNotice) er
 		return err
 	}
 	return n.db.InTx(ctx, actor, func(q *store.Queries) error {
-		return q.InsertNotice(ctx, store.InsertNoticeParams{ID: domain.NewID(), AuthorID: actor.UserID, Title: in.Title, Body: in.Body})
+		return q.InsertNotice(ctx, store.InsertNoticeParams{
+			ID:       domain.NewID(),
+			AuthorID: actor.UserID,
+			Title:    in.Title,
+			Body:     in.Body,
+		})
 	})
 }
 
@@ -271,12 +282,43 @@ import (
 func (h *Handlers) noticeRoutes() route.Table {
 	editors := []domain.Role{domain.RoleEditor}
 	return route.Table{
-		{Method: http.MethodGet, Path: "/api/v1/notices", Auth: route.AuthRequired, Access: route.AnyUser, Handler: h.listNotices,
-			Doc: route.Doc{OperationID: "listNotices", Summary: "The latest notices.", Response: []notices.Notice{}}},
-		{Method: http.MethodPost, Path: "/api/v1/notices", Auth: route.AuthRequired, Access: editors, Handler: h.postNotice,
-			Doc: route.Doc{OperationID: "postNotice", Summary: "Put up a notice.", Request: notices.NewNotice{}, Status: http.StatusNoContent}},
-		{Method: http.MethodDelete, Path: "/api/v1/notices/{id}", Auth: route.AuthRequired, Access: editors, Handler: h.deleteNotice,
-			Doc: route.Doc{OperationID: "deleteNotice", Summary: "Take a notice down: its author, or an admin.", Status: http.StatusNoContent}},
+		{
+			Method:  http.MethodGet,
+			Path:    "/api/v1/notices",
+			Auth:    route.AuthRequired,
+			Access:  route.AnyUser,
+			Handler: h.listNotices,
+			Doc: route.Doc{
+				OperationID: "listNotices",
+				Summary:     "The latest notices.",
+				Response:    []notices.Notice{},
+			},
+		},
+		{
+			Method:  http.MethodPost,
+			Path:    "/api/v1/notices",
+			Auth:    route.AuthRequired,
+			Access:  editors,
+			Handler: h.postNotice,
+			Doc: route.Doc{
+				OperationID: "postNotice",
+				Summary:     "Put up a notice.",
+				Request:     notices.NewNotice{},
+				Status:      http.StatusNoContent,
+			},
+		},
+		{
+			Method:  http.MethodDelete,
+			Path:    "/api/v1/notices/{id}",
+			Auth:    route.AuthRequired,
+			Access:  editors,
+			Handler: h.deleteNotice,
+			Doc: route.Doc{
+				OperationID: "deleteNotice",
+				Summary:     "Take a notice down: its author, or an admin.",
+				Status:      http.StatusNoContent,
+			},
+		},
 	}
 }
 

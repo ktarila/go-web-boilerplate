@@ -40,9 +40,18 @@ func projectInitCmd(a *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			a.Success("%s is now %s, in %d files. Its local database is %s.", oldName, args[1], done.files, done.database)
+			a.Success(
+				"%s is now %s, in %d files. Its local database is %s.",
+				oldName,
+				args[1],
+				done.files,
+				done.database,
+			)
 			if _, err := os.Stat(".env"); err == nil {
-				fmt.Fprintln(a.Out, "Your .env is from before: delete it, and make setup writes a new one.")
+				fmt.Fprintln(
+					a.Out,
+					"Your .env is from before: delete it, and make setup writes a new one.",
+				)
 			}
 			fmt.Fprintln(a.Out, "Next: make setup, make db-seed, make dev")
 			return nil
@@ -61,26 +70,64 @@ func projectInit(dir, module, name string) (renamed, error) {
 	}
 	slug := strings.Trim(notWord.ReplaceAllString(strings.ToLower(name), "-"), "-")
 	if !goodName.MatchString(name) || len(slug) < 2 {
-		return renamed{}, fmt.Errorf("%q will not do as a name: use letters, numbers and spaces, 40 at most", name)
+		return renamed{}, fmt.Errorf(
+			"%q will not do as a name: use letters, numbers and spaces, 40 at most",
+			name,
+		)
 	}
 	if slug[0] <= '9' {
 		slug = "app-" + slug // Postgres wants a letter first
 	}
 	database := strings.ReplaceAll(slug, "-", "_")
-	if mod, err := os.ReadFile(filepath.Join(dir, "go.mod")); err != nil || !strings.HasPrefix(string(mod), "module "+oldModule+"\n") {
-		return renamed{}, errors.New("go.mod here does not name " + oldModule + ": this clone has been renamed already")
+	if mod, err := os.ReadFile(filepath.Join(dir, "go.mod")); err != nil ||
+		!strings.HasPrefix(string(mod), "module "+oldModule+"\n") {
+		return renamed{}, errors.New(
+			"go.mod here does not name " + oldModule + ": this clone has been renamed already",
+		)
 	}
 
 	everywhere := strings.NewReplacer(oldModule, module, oldProject, slug, oldName, name)
 	login, newLogin := "://app:app@", "://"+database+":"+database+"@"
 	// Where the local database, its user and the bucket are named.
 	local := map[string]*strings.Replacer{
-		"Makefile":               strings.NewReplacer("DB       := app\n", "DB       := "+database+"\n", "BUCKET   := app\n", "BUCKET   := "+slug+"\n"),
-		".env.example":           strings.NewReplacer(login, newLogin, ":5440/app?", ":5440/"+database+"?", "BUCKET=app\n", "BUCKET="+slug+"\n"),
-		"deploy/compose.yml":     strings.NewReplacer("_DB: app\n", "_DB: "+database+"\n", "_USER: app\n", "_USER: "+database+"\n", "_PASSWORD: app\n", "_PASSWORD: "+database+"\n"),
-		"deploy/compose.app.yml": strings.NewReplacer(login, newLogin, ":5432/app?", ":5432/"+database+"?", "BUCKET: app\n", "BUCKET: "+slug+"\n"),
-		"frontend/playwright.config.ts": strings.NewReplacer(login, newLogin, ":5440/app_e2e", ":5440/"+database+"_e2e",
-			"BUCKET: 'app'", "BUCKET: '"+slug+"'"),
+		"Makefile": strings.NewReplacer(
+			"DB       := app\n",
+			"DB       := "+database+"\n",
+			"BUCKET   := app\n",
+			"BUCKET   := "+slug+"\n",
+		),
+		".env.example": strings.NewReplacer(
+			login,
+			newLogin,
+			":5440/app?",
+			":5440/"+database+"?",
+			"BUCKET=app\n",
+			"BUCKET="+slug+"\n",
+		),
+		"deploy/compose.yml": strings.NewReplacer(
+			"_DB: app\n",
+			"_DB: "+database+"\n",
+			"_USER: app\n",
+			"_USER: "+database+"\n",
+			"_PASSWORD: app\n",
+			"_PASSWORD: "+database+"\n",
+		),
+		"deploy/compose.app.yml": strings.NewReplacer(
+			login,
+			newLogin,
+			":5432/app?",
+			":5432/"+database+"?",
+			"BUCKET: app\n",
+			"BUCKET: "+slug+"\n",
+		),
+		"frontend/playwright.config.ts": strings.NewReplacer(
+			login,
+			newLogin,
+			":5440/app_e2e",
+			":5440/"+database+"_e2e",
+			"BUCKET: 'app'",
+			"BUCKET: '"+slug+"'",
+		),
 	}
 
 	done := renamed{database: database}

@@ -26,15 +26,32 @@ func TestTokens(t *testing.T) {
 		}
 		return s
 	}
-	soon, past := jwt.NewNumericDate(time.Now().Add(time.Hour)), jwt.NewNumericDate(time.Now().Add(-time.Hour))
+	soon, past := jwt.NewNumericDate(time.Now().Add(time.Hour)),
+		jwt.NewNumericDate(time.Now().Add(-time.Hour))
 	secret := []byte(strings.Repeat("a", 32))
 	for what, token := range map[string]string{
-		"expired":          sign(jwt.SigningMethodHS256, secret, jwt.RegisteredClaims{ID: "x", ExpiresAt: past}),
-		"never expires":    sign(jwt.SigningMethodHS256, secret, jwt.RegisteredClaims{ID: "x"}),
-		"no session":       sign(jwt.SigningMethodHS256, secret, jwt.RegisteredClaims{ExpiresAt: soon}),
-		"another secret":   sign(jwt.SigningMethodHS256, []byte(strings.Repeat("b", 32)), jwt.RegisteredClaims{ID: "x", ExpiresAt: soon}),
-		"another method":   sign(jwt.SigningMethodHS512, secret, jwt.RegisteredClaims{ID: "x", ExpiresAt: soon}),
-		"unsigned":         sign(jwt.SigningMethodNone, jwt.UnsafeAllowNoneSignatureType, jwt.RegisteredClaims{ID: "x", ExpiresAt: soon}),
+		"expired": sign(jwt.SigningMethodHS256, secret, jwt.RegisteredClaims{
+			ID:        "x",
+			ExpiresAt: past,
+		}),
+		"never expires": sign(jwt.SigningMethodHS256, secret, jwt.RegisteredClaims{ID: "x"}),
+		"no session": sign(jwt.SigningMethodHS256, secret, jwt.RegisteredClaims{
+			ExpiresAt: soon,
+		}),
+		"another secret": sign(
+			jwt.SigningMethodHS256,
+			[]byte(strings.Repeat("b", 32)),
+			jwt.RegisteredClaims{ID: "x", ExpiresAt: soon},
+		),
+		"another method": sign(jwt.SigningMethodHS512, secret, jwt.RegisteredClaims{
+			ID:        "x",
+			ExpiresAt: soon,
+		}),
+		"unsigned": sign(
+			jwt.SigningMethodNone,
+			jwt.UnsafeAllowNoneSignatureType,
+			jwt.RegisteredClaims{ID: "x", ExpiresAt: soon},
+		),
 		"not a token":      "hello",
 		"nothing":          "",
 		"a signature gone": good[:strings.LastIndex(good, ".")+1],
@@ -46,7 +63,13 @@ func TestTokens(t *testing.T) {
 }
 
 func TestPasswords(t *testing.T) {
-	for password, good := range map[string]bool{"123456789": false, "1234567890": true, strings.Repeat("x", 72): true, strings.Repeat("x", 73): false, "₦₦₦₦₦₦₦₦₦₦": true} {
+	for password, good := range map[string]bool{
+		"123456789":             false,
+		"1234567890":            true,
+		strings.Repeat("x", 72): true,
+		strings.Repeat("x", 73): false,
+		"₦₦₦₦₦₦₦₦₦₦":            true,
+	} {
 		if got := auth.CheckPassword(password) == ""; got != good {
 			t.Errorf("%q: allowed = %v", password, got)
 		}
@@ -55,7 +78,10 @@ func TestPasswords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !auth.VerifyPassword(&h, "correct horse") || auth.VerifyPassword(&h, "wrong") || auth.VerifyPassword(nil, "correct horse") || auth.VerifyPassword(nil, "") {
+	if !auth.VerifyPassword(&h, "correct horse") ||
+		auth.VerifyPassword(&h, "wrong") ||
+		auth.VerifyPassword(nil, "correct horse") ||
+		auth.VerifyPassword(nil, "") {
 		t.Error("the wrong passwords are accepted")
 	}
 }

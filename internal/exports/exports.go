@@ -22,7 +22,12 @@ import (
 )
 
 // File is what a finished export is kept as.
-var File = files.Kind{Name: "export", What: "spreadsheet", Accept: files.Sheet, MaxBytes: 200 * files.MB}
+var File = files.Kind{
+	Name:     "export",
+	What:     "spreadsheet",
+	Accept:   files.Sheet,
+	MaxBytes: 200 * files.MB,
+}
 
 // The jobs.
 const (
@@ -66,7 +71,11 @@ type Source struct {
 
 // List is a source whose rows come from a module's own list action, read with
 // the same Search S as its page is.
-func List[S, T any](s Source, list func(context.Context, domain.Actor, S) (domain.Page[T], error), cells func(T) []string) Source {
+func List[S, T any](
+	s Source,
+	list func(context.Context, domain.Actor, S) (domain.Page[T], error),
+	cells func(T) []string,
+) Source {
 	s.Filters = domain.FiltersOf[S]()
 	s.Rows = func(ctx context.Context, actor domain.Actor, asked Filters, write Write) error {
 		f := Filters{}
@@ -107,7 +116,9 @@ type Exports struct {
 }
 
 // Tables are the module's. A spreadsheet is heard of by the person it is for, and nobody else.
-var Tables = []domain.Table{{Name: "exports", Label: "Spreadsheet", Heard: domain.Nobody.AndOwner("exports")}}
+var Tables = []domain.Table{
+	{Name: "exports", Label: "Spreadsheet", Heard: domain.Nobody.AndOwner("exports")},
+}
 
 // New makes exports kept as files, announced by notifier, and offering the audit log.
 func New(db *postgres.DB, f *files.Files, n *notify.Notifier, actors Actors) *Exports {

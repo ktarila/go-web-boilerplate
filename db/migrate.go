@@ -80,7 +80,10 @@ func Status(ctx context.Context, url string) ([]Migration, error) {
 // have refused production and asked first (see cli's db:reset).
 func Reset(ctx context.Context, url string) error {
 	err := with(url, func(conn *sql.DB, _ *goose.Provider) error {
-		_, err := conn.ExecContext(ctx, `DROP SCHEMA IF EXISTS app CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public`)
+		_, err := conn.ExecContext(
+			ctx,
+			`DROP SCHEMA IF EXISTS app CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public`,
+		)
 		return err
 	})
 	if err != nil {

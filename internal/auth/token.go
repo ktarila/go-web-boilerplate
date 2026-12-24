@@ -27,7 +27,9 @@ func (t *Tokens) Issue(sessionID string) (token string, expires time.Time, err e
 	now := time.Now()
 	expires = now.Add(AccessTTL)
 	token, err = jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
-		ID: sessionID, IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(expires),
+		ID:        sessionID,
+		IssuedAt:  jwt.NewNumericDate(now),
+		ExpiresAt: jwt.NewNumericDate(expires),
 	}).SignedString(t.secret)
 	return token, expires, err
 }
@@ -35,8 +37,13 @@ func (t *Tokens) Issue(sessionID string) (token string, expires time.Time, err e
 // Verify returns the session a token is for, and when the token expires.
 func (t *Tokens) Verify(token string) (sessionID string, expires time.Time, err error) {
 	var c jwt.RegisteredClaims
-	_, err = jwt.ParseWithClaims(token, &c, func(*jwt.Token) (any, error) { return t.secret, nil },
-		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Name}), jwt.WithExpirationRequired())
+	_, err = jwt.ParseWithClaims(
+		token,
+		&c,
+		func(*jwt.Token) (any, error) { return t.secret, nil },
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Name}),
+		jwt.WithExpirationRequired(),
+	)
 	if err != nil || c.ID == "" {
 		return "", time.Time{}, ErrInvalidToken
 	}

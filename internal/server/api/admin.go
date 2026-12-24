@@ -18,24 +18,82 @@ import (
 func (h *Handlers) adminRoutes() route.Table {
 	const post, get, put = http.MethodPost, http.MethodGet, http.MethodPut
 	return route.Table{
-		admin(get, "/overview", h.overview, route.Doc{OperationID: "getOverview", Summary: "How the app is doing: counts, and the last fourteen days.", Response: overview.Overview{}}),
-		admin(get, "/settings", h.listSettings, route.Doc{OperationID: "listSettings", Summary: "Every setting.", Response: []settings.Current{}}),
-		admin(put, "/settings", h.saveSettings, route.Doc{OperationID: "saveSettings", Response: []settings.Current{},
-			Summary: "Change settings, named by key: all of them, or none if any is wrong. Null resets one.", Request: map[string]json.RawMessage{}}),
-		admin(get, "/jobs", h.listJobs, route.Doc{OperationID: "listJobs", Summary: "Background jobs, newest first.", Response: domain.Page[jobs.Job]{},
-			Query: listParams[jobs.Search]("kind", "status", "created")}),
-		admin(get, "/jobs/kinds", h.listJobKinds, route.Doc{OperationID: "listJobKinds", Summary: "Every kind of background job.", Response: []jobs.Kind{}}),
-		admin(post, "/jobs", h.startJob, route.Doc{OperationID: "startJob", Summary: "Start a nightly job now.", Request: startJobJSON{}, Status: http.StatusNoContent}),
-		admin(post, "/jobs/{id}/retry", h.retryJob, route.Doc{OperationID: "retryJob", Summary: "Run a failed job again.", Status: http.StatusNoContent}),
-		admin(get, "/emails", h.listEmails, route.Doc{OperationID: "listEmails", Summary: "Emails, newest first.", Response: domain.Page[mail.Email]{},
-			Query: listParams[mail.Search]("to", "subject", "status", "when")}),
-		admin(get, "/emails/{id}", h.getEmail, route.Doc{OperationID: "getEmail", Summary: "An email and what it said, private links left out.", Response: mail.Opened{}}),
-		admin(post, "/emails/{id}/retry", h.retryEmail, route.Doc{OperationID: "retryEmail", Summary: "Send a failed email again.", Status: http.StatusNoContent}),
-		admin(post, "/emails/test", h.testEmail, route.Doc{OperationID: "sendTestEmail", Summary: "Send a test email.", Request: testEmailJSON{}, Status: http.StatusNoContent}),
-		admin(get, "/audit", h.searchAudit, route.Doc{OperationID: "searchAudit", Summary: "The audit log, newest first.", Response: domain.Page[audit.Entry]{},
-			Query: listParams[audit.Search]("when", "who", "action")}),
-		admin(get, "/audit/subjects", h.auditSubjects, route.Doc{OperationID: "listAuditSubjects", Summary: "What the audit log can be about.", Response: []audit.Subject{}}),
-		admin(get, "/connections", h.connections, route.Doc{OperationID: "checkConnections", Summary: "Check every service the app depends on.", Response: []doctor.Result{}}),
+		admin(get, "/overview", h.overview, route.Doc{
+			OperationID: "getOverview",
+			Summary:     "How the app is doing: counts, and the last fourteen days.",
+			Response:    overview.Overview{},
+		}),
+		admin(get, "/settings", h.listSettings, route.Doc{
+			OperationID: "listSettings",
+			Summary:     "Every setting.",
+			Response:    []settings.Current{},
+		}),
+		admin(put, "/settings", h.saveSettings, route.Doc{
+			OperationID: "saveSettings",
+			Response:    []settings.Current{},
+			Summary:     "Change settings, named by key: all of them, or none if any is wrong. Null resets one.",
+			Request:     map[string]json.RawMessage{},
+		}),
+		admin(get, "/jobs", h.listJobs, route.Doc{
+			OperationID: "listJobs",
+			Summary:     "Background jobs, newest first.",
+			Response:    domain.Page[jobs.Job]{},
+			Query:       listParams[jobs.Search]("kind", "status", "created"),
+		}),
+		admin(get, "/jobs/kinds", h.listJobKinds, route.Doc{
+			OperationID: "listJobKinds",
+			Summary:     "Every kind of background job.",
+			Response:    []jobs.Kind{},
+		}),
+		admin(post, "/jobs", h.startJob, route.Doc{
+			OperationID: "startJob",
+			Summary:     "Start a nightly job now.",
+			Request:     startJobJSON{},
+			Status:      http.StatusNoContent,
+		}),
+		admin(post, "/jobs/{id}/retry", h.retryJob, route.Doc{
+			OperationID: "retryJob",
+			Summary:     "Run a failed job again.",
+			Status:      http.StatusNoContent,
+		}),
+		admin(get, "/emails", h.listEmails, route.Doc{
+			OperationID: "listEmails",
+			Summary:     "Emails, newest first.",
+			Response:    domain.Page[mail.Email]{},
+			Query:       listParams[mail.Search]("to", "subject", "status", "when"),
+		}),
+		admin(get, "/emails/{id}", h.getEmail, route.Doc{
+			OperationID: "getEmail",
+			Summary:     "An email and what it said, private links left out.",
+			Response:    mail.Opened{},
+		}),
+		admin(post, "/emails/{id}/retry", h.retryEmail, route.Doc{
+			OperationID: "retryEmail",
+			Summary:     "Send a failed email again.",
+			Status:      http.StatusNoContent,
+		}),
+		admin(post, "/emails/test", h.testEmail, route.Doc{
+			OperationID: "sendTestEmail",
+			Summary:     "Send a test email.",
+			Request:     testEmailJSON{},
+			Status:      http.StatusNoContent,
+		}),
+		admin(get, "/audit", h.searchAudit, route.Doc{
+			OperationID: "searchAudit",
+			Summary:     "The audit log, newest first.",
+			Response:    domain.Page[audit.Entry]{},
+			Query:       listParams[audit.Search]("when", "who", "action"),
+		}),
+		admin(get, "/audit/subjects", h.auditSubjects, route.Doc{
+			OperationID: "listAuditSubjects",
+			Summary:     "What the audit log can be about.",
+			Response:    []audit.Subject{},
+		}),
+		admin(get, "/connections", h.connections, route.Doc{
+			OperationID: "checkConnections",
+			Summary:     "Check every service the app depends on.",
+			Response:    []doctor.Result{},
+		}),
 	}
 }
 

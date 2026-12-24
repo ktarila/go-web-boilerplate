@@ -56,7 +56,13 @@ func violation(pkg, imports string) string {
 }
 
 func TestImports(t *testing.T) {
-	out, err := exec.Command("go", "list", "-f", `{{.ImportPath}}{{range .Imports}} {{.}}{{end}}`, module+"...").Output()
+	out, err := exec.Command(
+		"go",
+		"list",
+		"-f",
+		`{{.ImportPath}}{{range .Imports}} {{.}}{{end}}`,
+		module+"...",
+	).Output()
 	if err != nil {
 		t.Fatal(err)
 	}

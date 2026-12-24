@@ -51,9 +51,14 @@ type Hub struct {
 // New makes a hub that listens on its own connection to url, for changes to
 // the tables.
 func New(url string, logger *slog.Logger, tables []domain.Table) *Hub {
-	h := &Hub{url: url, logger: logger, subs: map[*Subscription]struct{}{}, tables: map[string]domain.Table{
-		"ping": {Name: "ping", Heard: domain.Everyone}, // not a table, but a test; see Ping
-	}}
+	h := &Hub{
+		url:    url,
+		logger: logger,
+		subs:   map[*Subscription]struct{}{},
+		tables: map[string]domain.Table{
+			"ping": {Name: "ping", Heard: domain.Everyone}, // not a table, but a test; see Ping
+		},
+	}
 	for _, t := range tables {
 		h.tables[t.Name] = t
 	}

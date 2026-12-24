@@ -56,8 +56,17 @@ type App struct {
 // Tables is what each module says of its tables: who hears of a change as it
 // happens, and what the audit log calls them. Add a module's here.
 func Tables() []domain.Table {
-	return slices.Concat(users.Tables, tickets.Tables, cms.Tables, settings.Tables, jobs.Tables, mail.Tables,
-		notify.Tables, exports.Tables, audit.Tables)
+	return slices.Concat(
+		users.Tables,
+		tickets.Tables,
+		cms.Tables,
+		settings.Tables,
+		jobs.Tables,
+		mail.Tables,
+		notify.Tables,
+		exports.Tables,
+		audit.Tables,
+	)
 }
 
 // Workflows is every workflow in the app. Add a module's here.
@@ -76,7 +85,12 @@ func Open(ctx context.Context, cfg *config.Config, logger *slog.Logger) (*App, e
 // OpenWith is Open with files kept in bucket, for a test to give its own.
 // To add a feature: make it below, then give its settings, exports and jobs
 // to the lists that follow.
-func OpenWith(ctx context.Context, cfg *config.Config, logger *slog.Logger, bucket storage.Store) (*App, error) {
+func OpenWith(
+	ctx context.Context,
+	cfg *config.Config,
+	logger *slog.Logger,
+	bucket storage.Store,
+) (*App, error) {
 	for _, w := range Workflows() {
 		if err := w.Check(); err != nil {
 			return nil, err
@@ -97,13 +111,22 @@ func OpenWith(ctx context.Context, cfg *config.Config, logger *slog.Logger, buck
 		Notify: notify.New(db, cfg.BaseURL),
 	}
 	a.Users = users.New(users.Deps{
-		DB: db, Logger: logger, Tokens: auth.NewTokens(cfg.Secret), BaseURL: cfg.BaseURL,
+		DB:      db,
+		Logger:  logger,
+		Tokens:  auth.NewTokens(cfg.Secret),
+		BaseURL: cfg.BaseURL,
 	})
 	a.CMS = cms.New(db, a.Files)
 	a.Exports = exports.New(db, a.Files, a.Notify, a.Users.ActorFor)
 	a.Tickets = tickets.New(db, a.Notify)
 
-	a.Settings = settings.New(db, settings.General, mail.Settings, notify.Settings, tickets.Settings)
+	a.Settings = settings.New(
+		db,
+		settings.General,
+		mail.Settings,
+		notify.Settings,
+		tickets.Settings,
+	)
 
 	a.Exports.Add(a.Users.Exports()...)
 	a.Exports.Add(a.Tickets.Exports()...)
@@ -152,7 +175,13 @@ func (a *App) housekeeping(ctx context.Context, job jobs.Running) (string, error
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("Removed %d old sign-ins, %d jobs, %d emails and %d abandoned files.", signIns, old, emails, swept), nil
+	return fmt.Sprintf(
+		"Removed %d old sign-ins, %d jobs, %d emails and %d abandoned files.",
+		signIns,
+		old,
+		emails,
+		swept,
+	), nil
 }
 
 // Public is what anyone may know about the app.

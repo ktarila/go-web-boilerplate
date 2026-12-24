@@ -27,7 +27,12 @@ import (
 // Picture is a picture on the website. Pictures are served to anyone who
 // has their address, drafts' too: an address cannot be guessed, and a
 // picture is made to be shown.
-var Picture = files.Kind{Name: "cms_picture", What: "picture", Accept: files.Images, MaxBytes: 5 * files.MB}
+var Picture = files.Kind{
+	Name:     "cms_picture",
+	What:     "picture",
+	Accept:   files.Images,
+	MaxBytes: 5 * files.MB,
+}
 
 // CMS is the module.
 type CMS struct {
@@ -107,15 +112,26 @@ func summary(r store.CmsPage) (PageSummary, PageContent, error) {
 			state = Changed
 		}
 	}
-	return PageSummary{ID: r.ID, Slug: r.Slug, Title: c.Title, State: state, PublishedAt: r.PublishedAt, UpdatedAt: r.UpdatedAt}, c, nil
+	return PageSummary{
+		ID:          r.ID,
+		Slug:        r.Slug,
+		Title:       c.Title,
+		State:       state,
+		PublishedAt: r.PublishedAt,
+		UpdatedAt:   r.UpdatedAt,
+	}, c, nil
 }
 
 func (m *CMS) present(actor domain.Actor, r store.CmsPage) (Page, error) {
 	s, c, err := summary(r)
-	return Page{PageSummary: s, Draft: c, Can: PageCan{
-		Unpublish: may.Can(actor, Unpublish, &r),
-		Delete:    may.Can(actor, Delete, &r),
-	}}, err
+	return Page{
+		PageSummary: s,
+		Draft:       c,
+		Can: PageCan{
+			Unpublish: may.Can(actor, Unpublish, &r),
+			Delete:    may.Can(actor, Delete, &r),
+		},
+	}, err
 }
 
 // NewPage is what starts a page.
@@ -130,14 +146,24 @@ type PageChanges struct {
 	Draft PageContent `json:"draft"`
 }
 
-func (m *CMS) write(ctx context.Context, actor domain.Actor, id string, fn func(*store.Queries, store.CmsPage) (string, error)) (Page, error) {
+func (m *CMS) write(
+	ctx context.Context,
+	actor domain.Actor,
+	id string,
+	fn func(*store.Queries, store.CmsPage) (string, error),
+) (Page, error) {
 	return m.writeChecked(ctx, actor, id, Edit, fn)
 }
 
 // writeChecked changes a page, if the voters allow it, and returns the page
 // fn names ("" for none).
-func (m *CMS) writeChecked(ctx context.Context, actor domain.Actor, id string, action authz.Action,
-	fn func(*store.Queries, store.CmsPage) (string, error)) (Page, error) {
+func (m *CMS) writeChecked(
+	ctx context.Context,
+	actor domain.Actor,
+	id string,
+	action authz.Action,
+	fn func(*store.Queries, store.CmsPage) (string, error),
+) (Page, error) {
 	if err := may.Check(actor, Edit, nil); err != nil {
 		return Page{}, err
 	}
@@ -185,10 +211,15 @@ func (p *PageContent) check(c checker) {
 }
 
 var (
-	slugWords = validate.Matches(regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`),
-		"Use small letters, numbers and dashes, such as about-us.")
+	slugWords = validate.Matches(
+		regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`),
+		"Use small letters, numbers and dashes, such as about-us.",
+	)
 	// The app's own addresses.
-	reserved = []string{"app", "admin", "api", "login", "forgot-password", "set-password", "preview", "healthz", "assets"}
+	reserved = []string{
+		"app", "admin", "api", "login", "forgot-password", "set-password", "preview", "healthz",
+		"assets",
+	}
 )
 
 func notReserved(slug string) string {
@@ -221,7 +252,9 @@ func slugFree(ctx context.Context, q *store.Queries, c checker, slug, id string)
 	return err
 }
 
-var pictureInText = regexp.MustCompile(`/api/v1/site/pictures/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`)
+var pictureInText = regexp.MustCompile(
+	`/api/v1/site/pictures/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`,
+)
 
 // pictures is every picture a page shows, once each.
 func pictures(content []byte) []string {

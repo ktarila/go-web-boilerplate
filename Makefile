@@ -186,11 +186,11 @@ run: build
 .PHONY: check
 check: lint generated test-db web-check
 
-## lint: go vet and gofmt
+## lint: go vet, and how the Go code is laid out (cmd/layout, after gofmt)
 .PHONY: lint
 lint:
 	@go vet ./...
-	@out=$$(gofmt -l $(GO_DIRS)); test -z "$$out" || { echo "run make fmt:"; echo "$$out"; exit 1; }
+	@out=$$(go run ./cmd/layout $(GO_DIRS)) || { echo "run make fmt:"; echo "$$out"; exit 1; }
 
 ## generated: check that sqlc's code matches db/ (the tests check the API's)
 .PHONY: generated
@@ -205,7 +205,7 @@ vuln:
 ## fmt: format the code
 .PHONY: fmt
 fmt: web-deps
-	@gofmt -w $(GO_DIRS)
+	@go run ./cmd/layout -w $(GO_DIRS)
 	@$(WEB) npm run -s format
 
 ## test: Go tests that need no services

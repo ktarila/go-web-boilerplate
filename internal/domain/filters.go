@@ -36,29 +36,32 @@ type Filter struct {
 // ReadFilters is f as a list's Search. What is blank, unknown or cannot be
 // read narrows nothing.
 func ReadFilters[T any](f Filters) (out T) {
-	eachFilter(reflect.ValueOf(&out).Elem(), func(name string, end bool, v reflect.Value, _ reflect.StructTag) {
-		text := f[name]
-		if text == "" {
-			return
-		}
-		switch v.Interface().(type) {
-		case string:
-			v.SetString(text)
-		case int:
-			n, _ := strconv.Atoi(text)
-			v.SetInt(int64(n))
-		case bool:
-			v.SetBool(text == "true")
-		case *bool:
-			if b, err := strconv.ParseBool(text); err == nil {
-				v.Set(reflect.ValueOf(&b))
+	eachFilter(
+		reflect.ValueOf(&out).Elem(),
+		func(name string, end bool, v reflect.Value, _ reflect.StructTag) {
+			text := f[name]
+			if text == "" {
+				return
 			}
-		case *time.Time:
-			if day, err := ParseDay(text, end); err == nil {
-				v.Set(reflect.ValueOf(&day))
+			switch v.Interface().(type) {
+			case string:
+				v.SetString(text)
+			case int:
+				n, _ := strconv.Atoi(text)
+				v.SetInt(int64(n))
+			case bool:
+				v.SetBool(text == "true")
+			case *bool:
+				if b, err := strconv.ParseBool(text); err == nil {
+					v.Set(reflect.ValueOf(&b))
+				}
+			case *time.Time:
+				if day, err := ParseDay(text, end); err == nil {
+					v.Set(reflect.ValueOf(&day))
+				}
 			}
-		}
-	})
+		},
+	)
 	return out
 }
 
@@ -66,21 +69,24 @@ func ReadFilters[T any](f Filters) (out T) {
 func FiltersOf[T any]() []Filter {
 	var out []Filter
 	var zero T
-	eachFilter(reflect.ValueOf(&zero).Elem(), func(name string, _ bool, v reflect.Value, tag reflect.StructTag) {
-		f := Filter{Name: name, Type: "string", Doc: tag.Get("doc")}
-		switch v.Interface().(type) {
-		case int:
-			f.Type = "integer"
-		case bool, *bool:
-			f.Type = "boolean"
-		}
-		if enum := tag.Get("enum"); enum != "" {
-			f.Enum = strings.Split(enum, ",")
-		}
-		if name != "page" && name != "size" && name != "sort" {
-			out = append(out, f)
-		}
-	})
+	eachFilter(
+		reflect.ValueOf(&zero).Elem(),
+		func(name string, _ bool, v reflect.Value, tag reflect.StructTag) {
+			f := Filter{Name: name, Type: "string", Doc: tag.Get("doc")}
+			switch v.Interface().(type) {
+			case int:
+				f.Type = "integer"
+			case bool, *bool:
+				f.Type = "boolean"
+			}
+			if enum := tag.Get("enum"); enum != "" {
+				f.Enum = strings.Split(enum, ",")
+			}
+			if name != "page" && name != "size" && name != "sort" {
+				out = append(out, f)
+			}
+		},
+	)
 	return out
 }
 
@@ -95,7 +101,10 @@ func ParseDay(text string, end bool) (time.Time, error) {
 
 // eachFilter visits the fields of a Search that have a query tag, and those of
 // the structs within it.
-func eachFilter(s reflect.Value, visit func(name string, end bool, v reflect.Value, tag reflect.StructTag)) {
+func eachFilter(
+	s reflect.Value,
+	visit func(name string, end bool, v reflect.Value, tag reflect.StructTag),
+) {
 	for i := range s.NumField() {
 		field, v := s.Type().Field(i), s.Field(i)
 		if field.Anonymous {

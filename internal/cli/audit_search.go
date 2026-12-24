@@ -24,9 +24,22 @@ func auditSearchCmd(a *App) *cobra.Command {
 				}
 				rows := [][]string{}
 				for _, e := range page.Items {
-					rows = append(rows, []string{when(&e.At), auditActor(e), e.Action, e.Subject, e.SubjectID, string(e.Changes)})
+					rows = append(rows, []string{
+						when(&e.At),
+						auditActor(e),
+						e.Action,
+						e.Subject,
+						e.SubjectID,
+						string(e.Changes),
+					})
 				}
-				return a.page(page, []string{"when", "who", "did", "to", "id", "what"}, rows, page.Total, page.Page)
+				return a.page(
+					page,
+					[]string{"when", "who", "did", "to", "id", "what"},
+					rows,
+					page.Total,
+					page.Page,
+				)
 			})
 		},
 	}

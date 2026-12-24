@@ -32,8 +32,14 @@ func (t *Tickets) Open(ctx context.Context, actor domain.Actor, in NewTicket) (T
 
 	id := domain.NewID()
 	err := t.db.InTx(ctx, actor, func(q *store.Queries) error {
-		if err := q.InsertTicket(ctx, store.InsertTicketParams{ID: id, Title: in.Title, Body: in.Body,
-			Priority: in.Priority, Place: string(t.flow.Initial), AuthorID: actor.UserID}); err != nil {
+		if err := q.InsertTicket(ctx, store.InsertTicketParams{
+			ID:       id,
+			Title:    in.Title,
+			Body:     in.Body,
+			Priority: in.Priority,
+			Place:    string(t.flow.Initial),
+			AuthorID: actor.UserID,
+		}); err != nil {
 			return err
 		}
 		if err := t.flow.Start(ctx, q, id, ""); err != nil {
@@ -49,12 +55,22 @@ func (t *Tickets) Open(ctx context.Context, actor domain.Actor, in NewTicket) (T
 }
 
 // List is a page of tickets: all of them for an agent, and a member's own.
-func (t *Tickets) List(ctx context.Context, actor domain.Actor, in Search) (domain.Page[TicketSummary], error) {
+func (t *Tickets) List(
+	ctx context.Context,
+	actor domain.Actor,
+	in Search,
+) (domain.Page[TicketSummary], error) {
 	if !actor.Is(domain.RoleMember) {
 		return domain.Page[TicketSummary]{}, domain.ErrForbidden
 	}
-	arg := store.ListTicketsParams{Place: in.Place, Priority: in.Priority, Search: strings.TrimSpace(in.Text),
-		Sort: in.Sort, Lim: in.Limit(), Off: in.Offset()}
+	arg := store.ListTicketsParams{
+		Place:    in.Place,
+		Priority: in.Priority,
+		Search:   strings.TrimSpace(in.Text),
+		Sort:     in.Sort,
+		Lim:      in.Limit(),
+		Off:      in.Offset(),
+	}
 	if !actor.Is(domain.RoleAgent) {
 		arg.AuthorID = &actor.UserID
 	}
@@ -84,15 +100,25 @@ func (t *Tickets) Get(ctx context.Context, actor domain.Actor, id string) (out T
 		if err := may.Check(actor, View, r.Ticket); err != nil {
 			return err
 		}
-		out = Ticket{TicketSummary: summary(r.Ticket, r.AuthorName, r.AssigneeName), Body: r.Ticket.Body, Replies: []Reply{},
+		out = Ticket{
+			TicketSummary: summary(r.Ticket, r.AuthorName, r.AssigneeName),
+			Body:          r.Ticket.Body,
+			Replies:       []Reply{},
 			Can: TicketCan{
 				Reply:  may.Can(actor, Respond, r.Ticket),
 				Assign: may.Can(actor, Assign, r.Ticket),
 			},
-			Moves: t.flow.Options(ctx, actor, place(r.Ticket), r.Ticket)}
+			Moves: t.flow.Options(ctx, actor, place(r.Ticket), r.Ticket),
+		}
 		replies, err := q.ListTicketReplies(ctx, id)
 		for _, m := range replies {
-			out.Replies = append(out.Replies, Reply{ID: m.ID, AuthorID: m.AuthorID, Author: m.AuthorName, Body: m.Body, CreatedAt: m.CreatedAt})
+			out.Replies = append(out.Replies, Reply{
+				ID:        m.ID,
+				AuthorID:  m.AuthorID,
+				Author:    m.AuthorName,
+				Body:      m.Body,
+				CreatedAt: m.CreatedAt,
+			})
 		}
 		return err
 	})
@@ -110,7 +136,12 @@ func (t *Tickets) Reply(ctx context.Context, actor domain.Actor, id, body string
 		if err := may.Check(actor, Respond, row); err != nil {
 			return err
 		}
-		if err := q.InsertTicketReply(ctx, store.InsertTicketReplyParams{ID: domain.NewID(), TicketID: id, AuthorID: actor.UserID, Body: body}); err != nil {
+		if err := q.InsertTicketReply(ctx, store.InsertTicketReplyParams{
+			ID:       domain.NewID(),
+			TicketID: id,
+			AuthorID: actor.UserID,
+			Body:     body,
+		}); err != nil {
 			return err
 		}
 		own := row.AuthorID == actor.UserID
@@ -131,13 +162,21 @@ func (t *Tickets) Reply(ctx context.Context, actor domain.Actor, id, body string
 		if tell == "" || tell == actor.UserID {
 			return nil
 		}
-		return t.notify.Send(ctx, q, []string{tell}, notify.Message{Kind: "ticket",
-			Title: fmt.Sprintf("New reply on ticket #%d", row.Number), Body: row.Title, Link: link(id)})
+		return t.notify.Send(ctx, q, []string{tell}, notify.Message{
+			Kind:  "ticket",
+			Title: fmt.Sprintf("New reply on ticket #%d", row.Number),
+			Body:  row.Title,
+			Link:  link(id),
+		})
 	})
 }
 
 // Assign gives the ticket to an agent, or to nobody with "".
-func (t *Tickets) Assign(ctx context.Context, actor domain.Actor, id, agentID string) (Ticket, error) {
+func (t *Tickets) Assign(
+	ctx context.Context,
+	actor domain.Actor,
+	id, agentID string,
+) (Ticket, error) {
 	return t.change(ctx, actor, id, func(q *store.Queries, row store.Ticket) error {
 		if err := may.Check(actor, Assign, row); err != nil {
 			return err
@@ -156,13 +195,21 @@ func (t *Tickets) Assign(ctx context.Context, actor domain.Actor, id, agentID st
 		if agentID == actor.UserID {
 			return nil
 		}
-		return t.notify.Send(ctx, q, []string{agentID}, notify.Message{Kind: "ticket",
-			Title: fmt.Sprintf("Ticket #%d is yours", row.Number), Body: row.Title, Link: link(id)})
+		return t.notify.Send(ctx, q, []string{agentID}, notify.Message{
+			Kind:  "ticket",
+			Title: fmt.Sprintf("Ticket #%d is yours", row.Number),
+			Body:  row.Title,
+			Link:  link(id),
+		})
 	})
 }
 
 // Move makes one of the transitions the workflow offers. Its guards ask the voter.
-func (t *Tickets) Move(ctx context.Context, actor domain.Actor, id, transition, reason string) (Ticket, error) {
+func (t *Tickets) Move(
+	ctx context.Context,
+	actor domain.Actor,
+	id, transition, reason string,
+) (Ticket, error) {
 	v := validate.New()
 	v.Text("reason", &reason, validate.Max(300))
 	if err := v.Err(); err != nil {
@@ -200,13 +247,21 @@ func (t *Tickets) Counts(ctx context.Context, actor domain.Actor) (map[string]in
 }
 
 // FindAgents searches the people a ticket can be given to.
-func (t *Tickets) FindAgents(ctx context.Context, actor domain.Actor, f domain.Find) ([]domain.Choice, error) {
+func (t *Tickets) FindAgents(
+	ctx context.Context,
+	actor domain.Actor,
+	f domain.Find,
+) ([]domain.Choice, error) {
 	if !actor.Is(domain.RoleAgent) {
 		return nil, domain.ErrForbidden
 	}
 	var out []domain.Choice
 	err := t.db.Read(ctx, func(q *store.Queries) error {
-		rows, err := q.OptionAgents(ctx, store.OptionAgentsParams{Search: f.Search, Picked: f.Picked, Lim: f.Limit})
+		rows, err := q.OptionAgents(ctx, store.OptionAgentsParams{
+			Search: f.Search,
+			Picked: f.Picked,
+			Lim:    f.Limit,
+		})
 		for _, r := range rows {
 			out = append(out, domain.Choice(r))
 		}
@@ -216,7 +271,12 @@ func (t *Tickets) FindAgents(ctx context.Context, actor domain.Actor, f domain.F
 }
 
 // change does something to a ticket the person can see, while nobody else can.
-func (t *Tickets) change(ctx context.Context, actor domain.Actor, id string, do func(*store.Queries, store.Ticket) error) (Ticket, error) {
+func (t *Tickets) change(
+	ctx context.Context,
+	actor domain.Actor,
+	id string,
+	do func(*store.Queries, store.Ticket) error,
+) (Ticket, error) {
 	err := t.db.InTx(ctx, actor, func(q *store.Queries) error {
 		row, err := q.LockTicket(ctx, id)
 		if err != nil {

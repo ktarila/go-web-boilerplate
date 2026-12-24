@@ -42,7 +42,11 @@ func handler(dist fs.FS) http.Handler {
 			return
 		}
 		if !built {
-			http.Error(w, "The web app is not built into this binary. Run: make build", http.StatusServiceUnavailable)
+			http.Error(
+				w,
+				"The web app is not built into this binary. Run: make build",
+				http.StatusServiceUnavailable,
+			)
 			return
 		}
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")

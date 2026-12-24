@@ -14,7 +14,12 @@ import (
 
 // Note records an event: what was done, to which row of which table. It is
 // part of the caller's transaction, which says who did it.
-func Note(ctx context.Context, q *store.Queries, action, subject, subjectID string, details map[string]string) error {
+func Note(
+	ctx context.Context,
+	q *store.Queries,
+	action, subject, subjectID string,
+	details map[string]string,
+) error {
 	b, err := json.Marshal(details)
 	if err != nil {
 		return err
@@ -22,7 +27,12 @@ func Note(ctx context.Context, q *store.Queries, action, subject, subjectID stri
 	if details == nil {
 		b = []byte("{}")
 	}
-	return q.InsertAudit(ctx, store.InsertAuditParams{Action: action, Subject: subject, SubjectID: subjectID, Changes: b})
+	return q.InsertAudit(ctx, store.InsertAuditParams{
+		Action:    action,
+		Subject:   subject,
+		SubjectID: subjectID,
+		Changes:   b,
+	})
 }
 
 // Entry is one line of the log.
@@ -52,7 +62,9 @@ type Search struct {
 }
 
 // Tables are the module's: who hears of a change, and their names in the audit log.
-var Tables = []domain.Table{{Name: "audit_log", Label: "Audit log", Heard: domain.HeardBy(domain.RoleAdmin)}}
+var Tables = []domain.Table{
+	{Name: "audit_log", Label: "Audit log", Heard: domain.HeardBy(domain.RoleAdmin)},
+}
 
 // Subject is a kind of thing the log is about.
 type Subject struct {

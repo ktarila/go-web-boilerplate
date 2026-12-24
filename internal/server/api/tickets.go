@@ -14,26 +14,108 @@ import (
 func (h *Handlers) ticketRoutes() route.Table {
 	const post, get, put = http.MethodPost, http.MethodGet, http.MethodPut
 	return route.Table{
-		{Method: get, Path: "/api/v1/tickets", Auth: route.AuthRequired, Access: members, Handler: h.listTickets,
-			Doc: route.Doc{OperationID: "listTickets", Summary: "Tickets, latest first: all of them for an agent, and a member's own.",
-				Response: domain.Page[tickets.TicketSummary]{}, Query: listParams[tickets.Search]("number", "title", "priority", "updated")}},
-		{Method: post, Path: "/api/v1/tickets", Auth: route.AuthRequired, Access: members, Handler: h.openTicket,
-			Doc: route.Doc{OperationID: "openTicket", Summary: "Open a ticket. The agents are told in the background.",
-				Request: tickets.NewTicket{}, Response: tickets.Ticket{}}},
-		{Method: get, Path: "/api/v1/tickets/counts", Auth: route.AuthRequired, Access: members, Handler: h.countTickets,
-			Doc: route.Doc{OperationID: "countTickets", Summary: "How many tickets are open, answered and closed.", Response: map[string]int64{}}},
-		{Method: get, Path: "/api/v1/tickets/{id}", Auth: route.AuthRequired, Access: members, Handler: h.getTicket,
-			Doc: route.Doc{OperationID: "getTicket", Summary: "A ticket and its replies.", Response: tickets.Ticket{}}},
-		{Method: post, Path: "/api/v1/tickets/{id}/replies", Auth: route.AuthRequired, Access: members, Handler: h.replyToTicket,
-			Doc: route.Doc{OperationID: "replyToTicket", Summary: "Reply. An agent's reply answers the ticket; its author's opens it again.",
-				Request: newReplyJSON{}, Response: tickets.Ticket{}}},
-		{Method: put, Path: "/api/v1/tickets/{id}/assignee", Auth: route.AuthRequired, Access: agents, Handler: h.assignTicket,
-			Doc: route.Doc{OperationID: "assignTicket", Summary: "Give a ticket to an agent, or to nobody.", Request: assignJSON{}, Response: tickets.Ticket{}}},
-		{Method: post, Path: "/api/v1/tickets/{id}/moves", Auth: route.AuthRequired, Access: members, Handler: h.moveTicket,
-			Doc: route.Doc{OperationID: "moveTicket", Summary: "Make one of a ticket's moves, such as closing it.", Request: moveJSON{}, Response: tickets.Ticket{}}},
-		{Method: get, Path: "/api/v1/options/agents", Auth: route.AuthRequired, Access: agents, Handler: h.findAgents,
-			Doc: route.Doc{OperationID: "findAgents", Summary: "The people a ticket can be given to who match what is typed, twenty at most.",
-				Response: FoundOptions{}, Query: optionParams}},
+		{
+			Method:  get,
+			Path:    "/api/v1/tickets",
+			Auth:    route.AuthRequired,
+			Access:  members,
+			Handler: h.listTickets,
+			Doc: route.Doc{
+				OperationID: "listTickets",
+				Summary:     "Tickets, latest first: all of them for an agent, and a member's own.",
+				Response:    domain.Page[tickets.TicketSummary]{},
+				Query:       listParams[tickets.Search]("number", "title", "priority", "updated"),
+			},
+		},
+		{
+			Method:  post,
+			Path:    "/api/v1/tickets",
+			Auth:    route.AuthRequired,
+			Access:  members,
+			Handler: h.openTicket,
+			Doc: route.Doc{
+				OperationID: "openTicket",
+				Summary:     "Open a ticket. The agents are told in the background.",
+				Request:     tickets.NewTicket{},
+				Response:    tickets.Ticket{},
+			},
+		},
+		{
+			Method:  get,
+			Path:    "/api/v1/tickets/counts",
+			Auth:    route.AuthRequired,
+			Access:  members,
+			Handler: h.countTickets,
+			Doc: route.Doc{
+				OperationID: "countTickets",
+				Summary:     "How many tickets are open, answered and closed.",
+				Response:    map[string]int64{},
+			},
+		},
+		{
+			Method:  get,
+			Path:    "/api/v1/tickets/{id}",
+			Auth:    route.AuthRequired,
+			Access:  members,
+			Handler: h.getTicket,
+			Doc: route.Doc{
+				OperationID: "getTicket",
+				Summary:     "A ticket and its replies.",
+				Response:    tickets.Ticket{},
+			},
+		},
+		{
+			Method:  post,
+			Path:    "/api/v1/tickets/{id}/replies",
+			Auth:    route.AuthRequired,
+			Access:  members,
+			Handler: h.replyToTicket,
+			Doc: route.Doc{
+				OperationID: "replyToTicket",
+				Summary:     "Reply. An agent's reply answers the ticket; its author's opens it again.",
+				Request:     newReplyJSON{},
+				Response:    tickets.Ticket{},
+			},
+		},
+		{
+			Method:  put,
+			Path:    "/api/v1/tickets/{id}/assignee",
+			Auth:    route.AuthRequired,
+			Access:  agents,
+			Handler: h.assignTicket,
+			Doc: route.Doc{
+				OperationID: "assignTicket",
+				Summary:     "Give a ticket to an agent, or to nobody.",
+				Request:     assignJSON{},
+				Response:    tickets.Ticket{},
+			},
+		},
+		{
+			Method:  post,
+			Path:    "/api/v1/tickets/{id}/moves",
+			Auth:    route.AuthRequired,
+			Access:  members,
+			Handler: h.moveTicket,
+			Doc: route.Doc{
+				OperationID: "moveTicket",
+				Summary:     "Make one of a ticket's moves, such as closing it.",
+				Request:     moveJSON{},
+				Response:    tickets.Ticket{},
+			},
+		},
+		{
+			Method:  get,
+			Path:    "/api/v1/options/agents",
+			Auth:    route.AuthRequired,
+			Access:  agents,
+			Handler: h.findAgents,
+			Doc: route.Doc{
+				OperationID: "findAgents",
+				Summary:     "The people a ticket can be given to who match what is typed, twenty at most.",
+				Response:    FoundOptions{},
+				Query:       optionParams,
+			},
+		},
 	}
 }
 
@@ -93,7 +175,13 @@ func (h *Handlers) assignTicket(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) moveTicket(w http.ResponseWriter, r *http.Request) {
 	if in, ok := core.Read[moveJSON](w, r); ok {
-		t, err := h.App.Tickets.Move(r.Context(), core.Actor(r), r.PathValue("id"), in.Transition, in.Reason)
+		t, err := h.App.Tickets.Move(
+			r.Context(),
+			core.Actor(r),
+			r.PathValue("id"),
+			in.Transition,
+			in.Reason,
+		)
 		h.answer(w, r, t, err)
 	}
 }

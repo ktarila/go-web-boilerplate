@@ -20,9 +20,22 @@ func mailListCmd(a *App) *cobra.Command {
 				}
 				rows := [][]string{}
 				for _, e := range page.Items {
-					rows = append(rows, []string{e.ID, e.To, e.Subject, e.Status, when(&e.CreatedAt), e.LastError})
+					rows = append(rows, []string{
+						e.ID,
+						e.To,
+						e.Subject,
+						e.Status,
+						when(&e.CreatedAt),
+						e.LastError,
+					})
 				}
-				return a.page(page, []string{"id", "to", "subject", "status", "created", ""}, rows, page.Total, page.Page)
+				return a.page(
+					page,
+					[]string{"id", "to", "subject", "status", "created", ""},
+					rows,
+					page.Total,
+					page.Page,
+				)
 			})
 		},
 	}

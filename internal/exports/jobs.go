@@ -19,10 +19,15 @@ import (
 // RegisterJobs says how to do this module's jobs.
 func (e *Exports) RegisterJobs(q *jobs.Queue) {
 	q.Register(BuildJob, "Make a spreadsheet", e.build)
-	q.Nightly(CleanJob, "Remove spreadsheets whose links have expired", 4, func(ctx context.Context, j jobs.Running) (string, error) {
-		n, err := e.Clean(ctx, domain.Job(j.Kind))
-		return fmt.Sprintf("Removed %d.", n), err
-	})
+	q.Nightly(
+		CleanJob,
+		"Remove spreadsheets whose links have expired",
+		4,
+		func(ctx context.Context, j jobs.Running) (string, error) {
+			n, err := e.Clean(ctx, domain.Job(j.Kind))
+			return fmt.Sprintf("Removed %d.", n), err
+		},
+	)
 }
 
 // every is how often, in rows, the job says how far it has got.
@@ -105,11 +110,24 @@ func (e *Exports) build(ctx context.Context, j jobs.Running) (string, error) {
 		if err := files.Attach(ctx, q, job, File, file.ID, row.ID); err != nil {
 			return err
 		}
-		if err := q.FinishExport(ctx, store.FinishExportParams{ID: row.ID, FileID: &file.ID, RowCount: int32(done), ExpiresAt: &expires}); err != nil {
+		if err := q.FinishExport(ctx, store.FinishExportParams{
+			ID:        row.ID,
+			FileID:    &file.ID,
+			RowCount:  int32(done),
+			ExpiresAt: &expires,
+		}); err != nil {
 			return err
 		}
-		return e.notify.Send(ctx, q, []string{row.UserID}, notify.Message{Kind: "export", Title: "Your spreadsheet of the " + source.What + " is ready",
-			Body: fmt.Sprintf("%d rows. Download it from the page you asked on within the hour.", done), Link: source.Page, NoEmail: true})
+		return e.notify.Send(ctx, q, []string{row.UserID}, notify.Message{
+			Kind:  "export",
+			Title: "Your spreadsheet of the " + source.What + " is ready",
+			Body: fmt.Sprintf(
+				"%d rows. Download it from the page you asked on within the hour.",
+				done,
+			),
+			Link:    source.Page,
+			NoEmail: true,
+		})
 	})
 	if err != nil {
 		return "", err

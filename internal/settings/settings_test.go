@@ -24,8 +24,19 @@ func TestSettings(t *testing.T) {
 	}
 	before := name()
 	for key, bad := range map[string][]string{
-		"general.app_name":         {`""`, `"   "`, `5`, `true`, `"a\nb"`, `"0123456789012345678901234567890123456789x"`},
-		"general.contact_email":    {`"nope"`, `"Aisha <a@example.com>"`, `"a@example.com\r\nBcc: x@example.com"`},
+		"general.app_name": {
+			`""`,
+			`"   "`,
+			`5`,
+			`true`,
+			`"a\nb"`,
+			`"0123456789012345678901234567890123456789x"`,
+		},
+		"general.contact_email": {
+			`"nope"`,
+			`"Aisha <a@example.com>"`,
+			`"a@example.com\r\nBcc: x@example.com"`,
+		},
 		"notifications.email":      {`"yes"`, `1`},
 		"tickets.close_after_days": {`0`, `91`, `"7"`},
 		"no.such_setting":          {`"x"`},
@@ -39,7 +50,10 @@ func TestSettings(t *testing.T) {
 	}
 
 	// All or nothing.
-	err := a.Settings.Save(ctx, apptest.Admin, map[string]json.RawMessage{"general.app_name": raw(`"New"`), "general.contact_email": raw(`"nope"`)})
+	err := a.Settings.Save(ctx, apptest.Admin, map[string]json.RawMessage{
+		"general.app_name":      raw(`"New"`),
+		"general.contact_email": raw(`"nope"`),
+	})
 	if err == nil || name() != before {
 		t.Errorf("half of a bad save was kept: %v, %s", err, name())
 	}
@@ -47,7 +61,10 @@ func TestSettings(t *testing.T) {
 	if err := save("general.app_name", `"  Support "`); err != nil || name() != "Support" {
 		t.Errorf("%v %q", err, name())
 	}
-	if c := apptest.One[string](a, `SELECT changes -> 'value' ->> 1 FROM audit_log WHERE subject = 'settings' AND subject_id = 'general.app_name'`); c != "Support" {
+	if c := apptest.One[string](
+		a,
+		`SELECT changes -> 'value' ->> 1 FROM audit_log WHERE subject = 'settings' AND subject_id = 'general.app_name'`,
+	); c != "Support" {
 		t.Errorf("the audit log says %q", c)
 	}
 	if err := save("general.app_name", `null`); err != nil || name() != before {

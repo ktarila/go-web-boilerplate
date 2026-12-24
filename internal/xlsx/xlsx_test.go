@@ -10,7 +10,14 @@ import (
 )
 
 func TestColumnsAreNamedLikeASpreadsheetsAre(t *testing.T) {
-	for i, want := range map[int]string{0: "A", 25: "Z", 26: "AA", 27: "AB", 701: "ZZ", 702: "AAA"} {
+	for i, want := range map[int]string{
+		0:   "A",
+		25:  "Z",
+		26:  "AA",
+		27:  "AB",
+		701: "ZZ",
+		702: "AAA",
+	} {
 		if got := column(i); got != want {
 			t.Errorf("column %d is %q, not %q", i, got, want)
 		}
@@ -37,7 +44,8 @@ func TestTextIsEscapedAndTheFileIsAZipOfXML(t *testing.T) {
 	for _, f := range z.File {
 		r, _ := f.Open()
 		b, _ := io.ReadAll(r)
-		if err := xml.NewDecoder(bytes.NewReader(b)).Decode(new(any)); err != nil && !strings.Contains(err.Error(), "EOF") {
+		if err := xml.NewDecoder(bytes.NewReader(b)).Decode(new(any)); err != nil &&
+			!strings.Contains(err.Error(), "EOF") {
 			t.Errorf("%s is not XML: %v", f.Name, err)
 		}
 		if f.Name == "xl/worksheets/sheet1.xml" && !strings.Contains(string(b), "a &lt; b &amp; &quot;c&quot;  ünï") {

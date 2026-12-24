@@ -20,7 +20,12 @@ func TestANotificationIsSavedForTheBellAndEmailed(t *testing.T) {
 	send := func(users ...string) {
 		t.Helper()
 		err := a.DB.InTx(ctx, domain.Job("test"), func(q *store.Queries) error {
-			return a.Notify.Send(ctx, q, users, notify.Message{Kind: "test", Title: "Look at this", Body: "First.\n\nSecond.", Link: "/app/tickets/1"})
+			return a.Notify.Send(ctx, q, users, notify.Message{
+				Kind:  "test",
+				Title: "Look at this",
+				Body:  "First.\n\nSecond.",
+				Link:  "/app/tickets/1",
+			})
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -29,10 +34,18 @@ func TestANotificationIsSavedForTheBellAndEmailed(t *testing.T) {
 	before := apptest.One[int](a, `SELECT count(*) FROM emails WHERE subject = 'Look at this'`)
 	send(ada, ada) // twice: told once
 	in, err := a.Notify.Inbox(ctx, adaActor)
-	if err != nil || in.Unread != 1 || len(in.Items) != 1 || in.Items[0].Title != "Look at this" || in.Items[0].Link != "/app/tickets/1" || in.Items[0].Read {
+	if err != nil ||
+		in.Unread != 1 ||
+		len(in.Items) != 1 ||
+		in.Items[0].Title != "Look at this" ||
+		in.Items[0].Link != "/app/tickets/1" ||
+		in.Items[0].Read {
 		t.Fatalf("inbox: %+v, %v", in, err)
 	}
-	if n := apptest.One[int](a, `SELECT count(*) FROM emails WHERE subject = 'Look at this' AND to_address = 'ada@example.com' AND text_body LIKE '%Second.%'`); n != before+1 {
+	if n := apptest.One[int](
+		a,
+		`SELECT count(*) FROM emails WHERE subject = 'Look at this' AND to_address = 'ada@example.com' AND text_body LIKE '%Second.%'`,
+	); n != before+1 {
 		t.Errorf("emails: %d", n)
 	}
 	if in, _ := a.Notify.Inbox(ctx, bolaActor); in.Unread != 0 || len(in.Items) != 0 {

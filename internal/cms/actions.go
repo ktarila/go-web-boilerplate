@@ -71,12 +71,22 @@ func (m *CMS) Create(ctx context.Context, actor domain.Actor, in NewPage) (Page,
 		if err != nil {
 			return "", err
 		}
-		return id, q.InsertCMSPage(ctx, store.InsertCMSPageParams{ID: id, Slug: in.Slug, Draft: draft, UpdatedBy: by(actor)})
+		return id, q.InsertCMSPage(ctx, store.InsertCMSPageParams{
+			ID:        id,
+			Slug:      in.Slug,
+			Draft:     draft,
+			UpdatedBy: by(actor),
+		})
 	})
 }
 
 // Save replaces a page's draft. The live page stays as it is until Publish.
-func (m *CMS) Save(ctx context.Context, actor domain.Actor, id string, in PageChanges) (Page, error) {
+func (m *CMS) Save(
+	ctx context.Context,
+	actor domain.Actor,
+	id string,
+	in PageChanges,
+) (Page, error) {
 	c := newChecker()
 	in.Draft.check(c)
 	return m.write(ctx, actor, id, func(q *store.Queries, row store.CmsPage) (string, error) {
@@ -101,39 +111,70 @@ func (m *CMS) Save(ctx context.Context, actor domain.Actor, id string, in PageCh
 				return "", err
 			}
 		}
-		return id, q.SaveCMSDraft(ctx, store.SaveCMSDraftParams{ID: id, Slug: in.Slug, Draft: draft, UpdatedBy: by(actor)})
+		return id, q.SaveCMSDraft(ctx, store.SaveCMSDraftParams{
+			ID:        id,
+			Slug:      in.Slug,
+			Draft:     draft,
+			UpdatedBy: by(actor),
+		})
 	})
 }
 
 // Publish puts the draft live.
 func (m *CMS) Publish(ctx context.Context, actor domain.Actor, id string) (Page, error) {
 	return m.write(ctx, actor, id, func(q *store.Queries, row store.CmsPage) (string, error) {
-		return id, q.PublishCMSPage(ctx, store.PublishCMSPageParams{ID: id, Files: pictures(row.Draft), UpdatedBy: by(actor)})
+		return id, q.PublishCMSPage(ctx, store.PublishCMSPageParams{
+			ID:        id,
+			Files:     pictures(row.Draft),
+			UpdatedBy: by(actor),
+		})
 	})
 }
 
 // Unpublish takes a page off the website. Its draft stays.
 func (m *CMS) Unpublish(ctx context.Context, actor domain.Actor, id string) (Page, error) {
-	return m.writeChecked(ctx, actor, id, Unpublish, func(q *store.Queries, _ store.CmsPage) (string, error) {
-		return id, q.UnpublishCMSPage(ctx, store.UnpublishCMSPageParams{ID: id, UpdatedBy: by(actor)})
-	})
+	return m.writeChecked(
+		ctx,
+		actor,
+		id,
+		Unpublish,
+		func(q *store.Queries, _ store.CmsPage) (string, error) {
+			return id, q.UnpublishCMSPage(ctx, store.UnpublishCMSPageParams{
+				ID:        id,
+				UpdatedBy: by(actor),
+			})
+		},
+	)
 }
 
 // Discard throws the draft's changes away, back to what is published.
 func (m *CMS) Discard(ctx context.Context, actor domain.Actor, id string) (Page, error) {
 	return m.write(ctx, actor, id, func(q *store.Queries, row store.CmsPage) (string, error) {
 		if row.Published == nil {
-			return "", domain.Rule("It has never been published, so there is nothing to go back to.")
+			return "", domain.Rule(
+				"It has never been published, so there is nothing to go back to.",
+			)
 		}
-		return id, q.SaveCMSDraft(ctx, store.SaveCMSDraftParams{ID: id, Slug: row.Slug, Draft: row.Published, UpdatedBy: by(actor)})
+		return id, q.SaveCMSDraft(ctx, store.SaveCMSDraftParams{
+			ID:        id,
+			Slug:      row.Slug,
+			Draft:     row.Published,
+			UpdatedBy: by(actor),
+		})
 	})
 }
 
 // Delete removes a page, and takes it off the website.
 func (m *CMS) Delete(ctx context.Context, actor domain.Actor, id string) error {
-	_, err := m.writeChecked(ctx, actor, id, Delete, func(q *store.Queries, _ store.CmsPage) (string, error) {
-		return "", q.DeleteCMSPage(ctx, id)
-	})
+	_, err := m.writeChecked(
+		ctx,
+		actor,
+		id,
+		Delete,
+		func(q *store.Queries, _ store.CmsPage) (string, error) {
+			return "", q.DeleteCMSPage(ctx, id)
+		},
+	)
 	return err
 }
 
@@ -156,7 +197,12 @@ func (m *CMS) Published(ctx context.Context, slug string) (LivePage, error) {
 
 // Upload keeps a picture for a page. It belongs to the page once the page
 // that shows it is saved; until then it is kept for a day.
-func (m *CMS) Upload(ctx context.Context, actor domain.Actor, name string, r io.Reader) (UploadedPicture, error) {
+func (m *CMS) Upload(
+	ctx context.Context,
+	actor domain.Actor,
+	name string,
+	r io.Reader,
+) (UploadedPicture, error) {
 	if err := may.Check(actor, Edit, nil); err != nil {
 		return UploadedPicture{}, err
 	}
@@ -212,12 +258,21 @@ func (m *CMS) Seed(ctx context.Context, actor domain.Actor) (bool, error) {
 			}
 			id := domain.NewID()
 			draft, _ := json.Marshal(page)
-			if err := q.InsertCMSPage(ctx, store.InsertCMSPageParams{ID: id, Slug: s.slug, Draft: draft, UpdatedBy: by(actor)}); err != nil {
+			if err := q.InsertCMSPage(ctx, store.InsertCMSPageParams{
+				ID:        id,
+				Slug:      s.slug,
+				Draft:     draft,
+				UpdatedBy: by(actor),
+			}); err != nil {
 				return err
 			}
 			added = true
 			if s.publish {
-				if err := q.PublishCMSPage(ctx, store.PublishCMSPageParams{ID: id, Files: []string{}, UpdatedBy: by(actor)}); err != nil {
+				if err := q.PublishCMSPage(ctx, store.PublishCMSPageParams{
+					ID:        id,
+					Files:     []string{},
+					UpdatedBy: by(actor),
+				}); err != nil {
 					return err
 				}
 			}
@@ -258,13 +313,27 @@ func (m *CMS) ResetHome(ctx context.Context, actor domain.Actor) error {
 		}
 		if id == "" {
 			id = domain.NewID()
-			if err := q.InsertCMSPage(ctx, store.InsertCMSPageParams{ID: id, Slug: "", Draft: draft, UpdatedBy: by(actor)}); err != nil {
+			if err := q.InsertCMSPage(ctx, store.InsertCMSPageParams{
+				ID:        id,
+				Slug:      "",
+				Draft:     draft,
+				UpdatedBy: by(actor),
+			}); err != nil {
 				return err
 			}
-		} else if err := q.SaveCMSDraft(ctx, store.SaveCMSDraftParams{ID: id, Slug: "", Draft: draft, UpdatedBy: by(actor)}); err != nil {
+		} else if err := q.SaveCMSDraft(ctx, store.SaveCMSDraftParams{
+			ID:        id,
+			Slug:      "",
+			Draft:     draft,
+			UpdatedBy: by(actor),
+		}); err != nil {
 			return err
 		}
-		return q.PublishCMSPage(ctx, store.PublishCMSPageParams{ID: id, Files: []string{}, UpdatedBy: by(actor)})
+		return q.PublishCMSPage(ctx, store.PublishCMSPageParams{
+			ID:        id,
+			Files:     []string{},
+			UpdatedBy: by(actor),
+		})
 	})
 }
 

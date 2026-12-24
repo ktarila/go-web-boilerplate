@@ -15,7 +15,9 @@ func settingResetCmd(a *App) *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return a.with(cmd.Context(), func(p *app.App) error {
-				err := p.Settings.Save(cmd.Context(), a.Actor(), map[string]json.RawMessage{args[0]: json.RawMessage("null")})
+				err := p.Settings.Save(cmd.Context(), a.Actor(), map[string]json.RawMessage{
+					args[0]: json.RawMessage("null"),
+				})
 				if err == nil {
 					a.Success("%s is back to its default", args[0])
 				}

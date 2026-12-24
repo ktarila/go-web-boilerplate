@@ -19,12 +19,36 @@ import (
 )
 
 var (
-	senderName = settings.Text(settings.Definition{Key: "email.sender_name", Area: "Email", Label: "Sender name",
-		Help: "Who emails appear to come from. The address is set on the server.", Min: 1, Max: 60}, "Boilerplate")
-	replyTo = settings.Text(settings.Definition{Key: "email.reply_to", Area: "Email", Label: "Reply-to address",
-		Help: "Where replies go. Empty means the sending address.", Kind: settings.KindEmail}, "")
-	footer = settings.Text(settings.Definition{Key: "email.footer", Area: "Email", Label: "Footer",
-		Help: "The last line of every email."}, "")
+	senderName = settings.Text(
+		settings.Definition{
+			Key:   "email.sender_name",
+			Area:  "Email",
+			Label: "Sender name",
+			Help:  "Who emails appear to come from. The address is set on the server.",
+			Min:   1,
+			Max:   60,
+		},
+		"Boilerplate",
+	)
+	replyTo = settings.Text(
+		settings.Definition{
+			Key:   "email.reply_to",
+			Area:  "Email",
+			Label: "Reply-to address",
+			Help:  "Where replies go. Empty means the sending address.",
+			Kind:  settings.KindEmail,
+		},
+		"",
+	)
+	footer = settings.Text(
+		settings.Definition{
+			Key:   "email.footer",
+			Area:  "Email",
+			Label: "Footer",
+			Help:  "The last line of every email.",
+		},
+		"",
+	)
 )
 
 // Settings lists this module's settings.
@@ -48,7 +72,14 @@ func Enqueue(ctx context.Context, q *store.Queries, to string, c Content) error 
 	if err != nil {
 		return err
 	}
-	return q.InsertEmail(ctx, store.InsertEmailParams{ID: domain.NewID(), ToAddress: to, Subject: c.Subject, TextBody: c.text(foot), HtmlBody: html, ViewBody: view})
+	return q.InsertEmail(ctx, store.InsertEmailParams{
+		ID:        domain.NewID(),
+		ToAddress: to,
+		Subject:   c.Subject,
+		TextBody:  c.text(foot),
+		HtmlBody:  html,
+		ViewBody:  view,
+	})
 }
 
 // Outbox is the emails waiting, sent and failed.
@@ -60,7 +91,9 @@ type Outbox struct {
 }
 
 // Tables are the module's: who hears of a change, and their names in the audit log.
-var Tables = []domain.Table{{Name: "emails", Label: "Email", Heard: domain.HeardBy(domain.RoleAdmin)}}
+var Tables = []domain.Table{
+	{Name: "emails", Label: "Email", Heard: domain.HeardBy(domain.RoleAdmin)},
+}
 
 // New sends through the configured mail server.
 func New(db *postgres.DB, logger *slog.Logger, cfg config.SMTP) *Outbox {
@@ -107,7 +140,14 @@ func (o *Outbox) deliver(ctx context.Context) (bool, error) {
 	if a, err := mail.ParseAddress(from); err == nil {
 		from = (&mail.Address{Name: name, Address: a.Address}).String()
 	}
-	sendErr := o.sender.send(ctx, message{From: from, ReplyTo: reply, To: e.ToAddress, Subject: e.Subject, Text: e.TextBody, HTML: e.HtmlBody})
+	sendErr := o.sender.send(ctx, message{
+		From:    from,
+		ReplyTo: reply,
+		To:      e.ToAddress,
+		Subject: e.Subject,
+		Text:    e.TextBody,
+		HTML:    e.HtmlBody,
+	})
 	err = o.db.InTx(ctx, domain.Job("email"), func(q *store.Queries) error {
 		if sendErr != nil {
 			return q.FailEmail(ctx, store.FailEmailParams{ID: e.ID, LastError: sendErr.Error()})

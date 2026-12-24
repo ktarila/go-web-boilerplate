@@ -10,8 +10,14 @@ import (
 )
 
 func good() route.Endpoint {
-	return route.Endpoint{Method: "GET", Path: "/x", Auth: route.AuthRequired, Access: route.AnyUser,
-		Handler: func(http.ResponseWriter, *http.Request) {}, Doc: route.Doc{OperationID: "x", Summary: "X."}}
+	return route.Endpoint{
+		Method:  "GET",
+		Path:    "/x",
+		Auth:    route.AuthRequired,
+		Access:  route.AnyUser,
+		Handler: func(http.ResponseWriter, *http.Request) {},
+		Doc:     route.Doc{OperationID: "x", Summary: "X."},
+	}
 }
 
 func TestATableThatLeavesSomethingUndecidedIsRefused(t *testing.T) {
@@ -37,7 +43,9 @@ func TestATableThatLeavesSomethingUndecidedIsRefused(t *testing.T) {
 		}
 	}
 	err := (route.Table{good(), good()}).Validate()
-	if err == nil || !strings.Contains(err.Error(), "declared more than once") || !strings.Contains(err.Error(), "already used by") {
+	if err == nil ||
+		!strings.Contains(err.Error(), "declared more than once") ||
+		!strings.Contains(err.Error(), "already used by") {
 		t.Errorf("a repeated route: %v", err)
 	}
 }

@@ -8,7 +8,8 @@ import (
 )
 
 func TestWhoHearsWhat(t *testing.T) {
-	admin, staff := domain.Web("a", []domain.Role{domain.RoleAdmin}), domain.Web("s", []domain.Role{domain.RoleAgent})
+	admin, staff := domain.Web("a", []domain.Role{domain.RoleAdmin}),
+		domain.Web("s", []domain.Role{domain.RoleAgent})
 	h := New("", slog.New(slog.DiscardHandler), []domain.Table{
 		{Name: "users", Heard: domain.HeardBy(domain.RoleAdmin).AndOwner("me")},
 		{Name: "exports", Heard: domain.Nobody.AndOwner("exports")},

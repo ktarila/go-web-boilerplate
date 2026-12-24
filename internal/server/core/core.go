@@ -100,7 +100,11 @@ func (b *Base) Fail(w http.ResponseWriter, r *http.Request, err error) {
 	var fields domain.FieldErrors
 	switch {
 	case errors.As(err, &fields):
-		WriteJSON(w, http.StatusUnprocessableEntity, Problem{Title: "Please check the form.", Status: http.StatusUnprocessableEntity, Fields: fields})
+		WriteJSON(w, http.StatusUnprocessableEntity, Problem{
+			Title:  "Please check the form.",
+			Status: http.StatusUnprocessableEntity,
+			Fields: fields,
+		})
 	case errors.As(err, &rule):
 		WriteProblem(w, http.StatusConflict, rule.Message)
 	case errors.Is(err, domain.ErrNotFound):
@@ -112,7 +116,11 @@ func (b *Base) Fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, domain.ErrForbidden):
 		WriteProblem(w, http.StatusForbidden, "You are not allowed to do that.")
 	case errors.Is(err, domain.ErrTooMany):
-		WriteProblem(w, http.StatusTooManyRequests, "Too many tries. Wait a few minutes, then try again.")
+		WriteProblem(
+			w,
+			http.StatusTooManyRequests,
+			"Too many tries. Wait a few minutes, then try again.",
+		)
 	case errors.Is(err, domain.ErrUnauthenticated):
 		WriteProblem(w, http.StatusUnauthorized, "Please sign in.")
 	case errors.Is(err, context.Canceled) && r.Context().Err() != nil:
@@ -120,14 +128,28 @@ func (b *Base) Fail(w http.ResponseWriter, r *http.Request, err error) {
 		// nobody is there to read it, and nothing is wrong on our side.
 		w.WriteHeader(statusClientGone)
 	default:
-		b.Logger.Error("unhandled error", "request_id", reqctx.RequestID(r.Context()), "method", r.Method, "path", r.URL.Path, "error", err)
+		b.Logger.Error(
+			"unhandled error",
+			"request_id",
+			reqctx.RequestID(r.Context()),
+			"method",
+			r.Method,
+			"path",
+			r.URL.Path,
+			"error",
+			err,
+		)
 		WriteProblem(w, http.StatusInternalServerError, "Something went wrong on our side.")
 	}
 }
 
 // ReadFile is the file in a multipart request's "file" field, of at most
 // limit bytes. If there is none, it answers for itself and returns false.
-func ReadFile(w http.ResponseWriter, r *http.Request, limit int64) (name string, body io.Reader, ok bool) {
+func ReadFile(
+	w http.ResponseWriter,
+	r *http.Request,
+	limit int64,
+) (name string, body io.Reader, ok bool) {
 	// Room for the form around the file; the module checks the file's own size.
 	r.Body = http.MaxBytesReader(w, r.Body, limit+64<<10)
 	parts, err := r.MultipartReader()

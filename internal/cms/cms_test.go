@@ -13,7 +13,9 @@ import (
 
 var png = append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 64)...)
 
-func text(html string) cms.Block { return cms.Block{Type: "text", Text: &cms.TextBlock{HTML: html}} }
+func text(html string) cms.Block {
+	return cms.Block{Type: "text", Text: &cms.TextBlock{HTML: html}}
+}
 
 func TestADraftIsNotPublicUntilItIsPublished(t *testing.T) {
 	a := apptest.New(t)
@@ -32,7 +34,13 @@ func TestADraftIsNotPublicUntilItIsPublished(t *testing.T) {
 		t.Fatalf("a new page is public: %v", err)
 	}
 
-	first := cms.PageChanges{Slug: "how-to-order", Draft: cms.PageContent{Title: "How to order", Blocks: []cms.Block{text(`<p>Register first.</p><script>alert(1)</script>`)}}}
+	first := cms.PageChanges{
+		Slug: "how-to-order",
+		Draft: cms.PageContent{
+			Title:  "How to order",
+			Blocks: []cms.Block{text(`<p>Register first.</p><script>alert(1)</script>`)},
+		},
+	}
 	if p, err = a.CMS.Save(ctx, editor, p.ID, first); err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +60,9 @@ func TestADraftIsNotPublicUntilItIsPublished(t *testing.T) {
 	if err != nil || live.Blocks[0].Text.HTML != "<p>Register first.</p>" {
 		t.Errorf("live: %+v, %v", live, err)
 	}
-	if p, err = a.CMS.Discard(ctx, editor, p.ID); err != nil || p.State != cms.Published || p.Draft.Blocks[0].Text.HTML != "<p>Register first.</p>" {
+	if p, err = a.CMS.Discard(ctx, editor, p.ID); err != nil ||
+		p.State != cms.Published ||
+		p.Draft.Blocks[0].Text.HTML != "<p>Register first.</p>" {
 		t.Errorf("discarded: %+v, %v", p, err)
 	}
 
@@ -72,7 +82,10 @@ func TestOnlyEditorsAndAdminsMayEdit(t *testing.T) {
 	_, member := a.SignIn("musa@example.com")
 	_, admin := a.SignIn("amina@example.com")
 
-	if _, err := a.CMS.Create(ctx, member, cms.NewPage{Title: "Mine", Slug: "mine"}); !errors.Is(err, domain.ErrForbidden) {
+	if _, err := a.CMS.Create(ctx, member, cms.NewPage{
+		Title: "Mine",
+		Slug:  "mine",
+	}); !errors.Is(err, domain.ErrForbidden) {
 		t.Errorf("a member made a page: %v", err)
 	}
 	if _, err := a.CMS.Pages(ctx, member); !errors.Is(err, domain.ErrForbidden) {
@@ -121,7 +134,10 @@ func TestTheHomePageStays(t *testing.T) {
 		t.Error("unpublished")
 	}
 	// Its address cannot change either.
-	if p, err = a.CMS.Save(ctx, apptest.Admin, id, cms.PageChanges{Slug: "elsewhere", Draft: p.Draft}); err != nil || p.Slug != "" {
+	if p, err = a.CMS.Save(ctx, apptest.Admin, id, cms.PageChanges{
+		Slug:  "elsewhere",
+		Draft: p.Draft,
+	}); err != nil || p.Slug != "" {
 		t.Errorf("moved: %q, %v", p.Slug, err)
 	}
 }
@@ -146,16 +162,36 @@ func TestWhatIsWrongIsSaidFieldByField(t *testing.T) {
 		t.Errorf("same address: %v", err)
 	}
 
-	_, err = a.CMS.Save(ctx, apptest.Admin, p.ID, cms.PageChanges{Slug: "about", Draft: cms.PageContent{Title: "About", Blocks: []cms.Block{
-		{Type: "hero", Hero: &cms.HeroBlock{Heading: "", Visual: "picture", Primary: &cms.SiteLink{Label: "Go", Href: "javascript:alert(1)"}}},
-		{Type: "faq", FAQ: &cms.FAQBlock{Heading: "Questions"}},
-		{Type: "stats", Hero: &cms.HeroBlock{}},
-	}}})
+	_, err = a.CMS.Save(ctx, apptest.Admin, p.ID, cms.PageChanges{
+		Slug: "about",
+		Draft: cms.PageContent{
+			Title: "About",
+			Blocks: []cms.Block{
+				{
+					Type: "hero",
+					Hero: &cms.HeroBlock{
+						Heading: "",
+						Visual:  "picture",
+						Primary: &cms.SiteLink{Label: "Go", Href: "javascript:alert(1)"},
+					},
+				},
+				{Type: "faq", FAQ: &cms.FAQBlock{Heading: "Questions"}},
+				{Type: "stats", Hero: &cms.HeroBlock{}},
+			},
+		},
+	})
 	fields = nil
 	if !errors.As(err, &fields) {
 		t.Fatalf("saved: %v", err)
 	}
-	for _, k := range []string{"blocks.0.hero.heading", "blocks.0.hero.primary.href", "blocks.0.hero.picture", "blocks.0.hero.alt", "blocks.1.faq.items", "blocks.2.type"} {
+	for _, k := range []string{
+		"blocks.0.hero.heading",
+		"blocks.0.hero.primary.href",
+		"blocks.0.hero.picture",
+		"blocks.0.hero.alt",
+		"blocks.1.faq.items",
+		"blocks.2.type",
+	} {
 		if fields[k] == "" {
 			t.Errorf("nothing said of %s: %v", k, fields)
 		}
@@ -173,8 +209,19 @@ func TestAPictureBelongsToThePageThatShowsIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hero := cms.Block{Type: "hero", Hero: &cms.HeroBlock{Heading: "About us", Visual: "picture", Picture: up.Address, Alt: "Our building"}}
-	if _, err := a.CMS.Save(ctx, apptest.Admin, p.ID, cms.PageChanges{Slug: "about", Draft: cms.PageContent{Title: "About", Blocks: []cms.Block{hero}}}); err != nil {
+	hero := cms.Block{
+		Type: "hero",
+		Hero: &cms.HeroBlock{
+			Heading: "About us",
+			Visual:  "picture",
+			Picture: up.Address,
+			Alt:     "Our building",
+		},
+	}
+	if _, err := a.CMS.Save(ctx, apptest.Admin, p.ID, cms.PageChanges{
+		Slug:  "about",
+		Draft: cms.PageContent{Title: "About", Blocks: []cms.Block{hero}},
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if owner := apptest.One[string](a, `SELECT owner_id::text FROM files WHERE id = $1`, up.ID); owner != p.ID {
@@ -183,7 +230,11 @@ func TestAPictureBelongsToThePageThatShowsIt(t *testing.T) {
 	if _, err := a.CMS.Publish(ctx, apptest.Admin, p.ID); err != nil {
 		t.Fatal(err)
 	}
-	if shown := apptest.One[[]string](a, `SELECT published_files::text[] FROM cms_pages WHERE id = $1`, p.ID); len(shown) != 1 || shown[0] != up.ID {
+	if shown := apptest.One[[]string](
+		a,
+		`SELECT published_files::text[] FROM cms_pages WHERE id = $1`,
+		p.ID,
+	); len(shown) != 1 || shown[0] != up.ID {
 		t.Errorf("published pictures: %v", shown)
 	}
 	r, f, err := a.CMS.OpenPicture(ctx, up.ID)
@@ -200,12 +251,18 @@ func TestTheFooterIsChecked(t *testing.T) {
 	if err != nil || site.Header == nil || len(site.Footer) != 0 {
 		t.Fatalf("before any: %+v, %v", site, err)
 	}
-	_, err = a.CMS.SaveSite(ctx, apptest.Admin, cms.Site{Footer: []cms.SiteLink{{Label: "Help", Href: "ftp://help"}}})
+	_, err = a.CMS.SaveSite(ctx, apptest.Admin, cms.Site{
+		Footer: []cms.SiteLink{{Label: "Help", Href: "ftp://help"}},
+	})
 	var fields domain.FieldErrors
 	if !errors.As(err, &fields) || fields["footer.0.href"] == "" {
 		t.Errorf("a bad link: %v", err)
 	}
-	want := cms.Site{Header: []cms.SiteLink{{Label: "How to order", Href: "/how-to-order"}}, Footer: []cms.SiteLink{{Label: "Help", Href: "https://help.example"}}, Note: "Hello"}
+	want := cms.Site{
+		Header: []cms.SiteLink{{Label: "How to order", Href: "/how-to-order"}},
+		Footer: []cms.SiteLink{{Label: "Help", Href: "https://help.example"}},
+		Note:   "Hello",
+	}
 	if _, err := a.CMS.SaveSite(ctx, apptest.Admin, want); err != nil {
 		t.Fatal(err)
 	}
@@ -239,10 +296,16 @@ func TestTheLandingBlocksAreCheckedAndTheHomeCanBeReset(t *testing.T) {
 	hero.Card = &cms.HeroCard{Points: []cms.HeroPoint{{Title: "One"}}}
 	bad.Blocks[0].Hero = &hero
 	bad.Blocks[2].Anchor = "Not An Anchor"
-	bad.Blocks[3].Features = &cms.FeaturesBlock{Heading: "Included", Items: []cms.Feature{{Icon: "gear", Title: "One", Text: "Two"}}}
+	bad.Blocks[3].Features = &cms.FeaturesBlock{
+		Heading: "Included",
+		Items:   []cms.Feature{{Icon: "gear", Title: "One", Text: "Two"}},
+	}
 	var fields domain.FieldErrors
 	_, err = a.CMS.Save(ctx, apptest.Admin, home.ID, cms.PageChanges{Draft: bad})
-	if !errors.As(err, &fields) || fields["blocks.0.hero.card.title"] == "" || fields["blocks.2.anchor"] == "" || fields["blocks.3.features.items.0.icon"] == "" {
+	if !errors.As(err, &fields) ||
+		fields["blocks.0.hero.card.title"] == "" ||
+		fields["blocks.2.anchor"] == "" ||
+		fields["blocks.3.features.items.0.icon"] == "" {
 		t.Errorf("what was wrong: %v", err)
 	}
 

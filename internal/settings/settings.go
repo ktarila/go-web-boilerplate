@@ -84,7 +84,9 @@ func decode[T any](raw json.RawMessage, wrong string) (T, error) {
 // Bool is an on or off setting.
 func Bool(d Definition, fallback bool) Value[bool] {
 	d.Kind, d.fallback = KindBool, fallback
-	d.parse = func(raw json.RawMessage) (any, error) { return decode[bool](raw, "Choose on or off.") }
+	d.parse = func(raw json.RawMessage) (any, error) {
+		return decode[bool](raw, "Choose on or off.")
+	}
 	return Value[bool]{d}
 }
 
@@ -234,11 +236,31 @@ func (s *Settings) find(key string) (Definition, bool) {
 
 // General is the settings that belong to no module.
 var (
-	AppName = Text(Definition{Key: "general.app_name", Area: "General", Label: "App name",
-		Help: "Shown in the header and in emails.", Min: 1, Max: 40}, "Boilerplate")
-	ContactEmail = Text(Definition{Key: "general.contact_email", Area: "General", Label: "Contact email",
-		Help: "Where people are told to write for help.", Kind: KindEmail}, "")
-	ContactPhone = Text(Definition{Key: "general.contact_phone", Area: "General", Label: "Contact phone", Max: 40}, "")
+	AppName = Text(
+		Definition{
+			Key:   "general.app_name",
+			Area:  "General",
+			Label: "App name",
+			Help:  "Shown in the header and in emails.",
+			Min:   1,
+			Max:   40,
+		},
+		"Boilerplate",
+	)
+	ContactEmail = Text(
+		Definition{
+			Key:   "general.contact_email",
+			Area:  "General",
+			Label: "Contact email",
+			Help:  "Where people are told to write for help.",
+			Kind:  KindEmail,
+		},
+		"",
+	)
+	ContactPhone = Text(
+		Definition{Key: "general.contact_phone", Area: "General", Label: "Contact phone", Max: 40},
+		"",
+	)
 )
 
 // General lists them.

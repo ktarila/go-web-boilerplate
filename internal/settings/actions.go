@@ -26,7 +26,18 @@ func (s *Settings) List(ctx context.Context, actor domain.Actor) ([]Current, err
 			if !changed {
 				v = d.fallback
 			}
-			out = append(out, Current{d.Key, d.Area, d.Label, d.Help, d.Kind, d.Min, d.Max, v, d.fallback, changed})
+			out = append(out, Current{
+				d.Key,
+				d.Area,
+				d.Label,
+				d.Help,
+				d.Kind,
+				d.Min,
+				d.Max,
+				v,
+				d.fallback,
+				changed,
+			})
 		}
 		return err
 	})
@@ -35,7 +46,11 @@ func (s *Settings) List(ctx context.Context, actor domain.Actor) ([]Current, err
 
 // Save changes settings: all of them, or none if any is wrong. A null value
 // puts a setting back to its default. Admins only.
-func (s *Settings) Save(ctx context.Context, actor domain.Actor, changes map[string]json.RawMessage) error {
+func (s *Settings) Save(
+	ctx context.Context,
+	actor domain.Actor,
+	changes map[string]json.RawMessage,
+) error {
 	if !actor.Is(domain.RoleAdmin) {
 		return domain.ErrForbidden
 	}

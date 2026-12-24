@@ -93,7 +93,17 @@ func (a *App) serve(ctx context.Context, migrate, worker bool) error {
 	}()
 	failed := make(chan error, 1)
 	go func() { failed <- srv.ListenAndServe() }()
-	logger.Info("listening", "addr", cfg.Addr, "env", cfg.Env, "worker", worker, "version", a.Version)
+	logger.Info(
+		"listening",
+		"addr",
+		cfg.Addr,
+		"env",
+		cfg.Env,
+		"worker",
+		worker,
+		"version",
+		a.Version,
+	)
 
 	select {
 	case err := <-failed:

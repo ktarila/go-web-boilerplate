@@ -47,15 +47,34 @@ func (q *Queue) List(ctx context.Context, actor domain.Actor, s Search) (domain.
 	}
 	var rows []store.ListJobsRow
 	err := q.db.Read(ctx, func(tx *store.Queries) (err error) {
-		rows, err = tx.ListJobs(ctx, store.ListJobsParams{Status: s.Status, Kind: s.Kind, Search: s.Text, Sort: s.Sort, Lim: s.Limit(), Off: s.Offset()})
+		rows, err = tx.ListJobs(ctx, store.ListJobsParams{
+			Status: s.Status,
+			Kind:   s.Kind,
+			Search: s.Text,
+			Sort:   s.Sort,
+			Lim:    s.Limit(),
+			Off:    s.Offset(),
+		})
 		return err
 	})
 	var total int64
 	var out []Job
 	for _, r := range rows {
 		total = r.Rows
-		out = append(out, Job{ID: r.ID, Kind: r.Kind, Label: q.label(r.Kind), Status: r.Status, Progress: int(r.Progress), Total: int(r.Total),
-			Attempts: int(r.Attempts), MaxAttempts: int(r.MaxAttempts), Note: r.Note, LastError: r.LastError, CreatedAt: r.CreatedAt, FinishedAt: r.FinishedAt})
+		out = append(out, Job{
+			ID:          r.ID,
+			Kind:        r.Kind,
+			Label:       q.label(r.Kind),
+			Status:      r.Status,
+			Progress:    int(r.Progress),
+			Total:       int(r.Total),
+			Attempts:    int(r.Attempts),
+			MaxAttempts: int(r.MaxAttempts),
+			Note:        r.Note,
+			LastError:   r.LastError,
+			CreatedAt:   r.CreatedAt,
+			FinishedAt:  r.FinishedAt,
+		})
 	}
 	return domain.NewPage(out, total, s.Paging), err
 }
@@ -81,7 +100,11 @@ func (q *Queue) Retry(ctx context.Context, actor domain.Actor, id string) error 
 }
 
 // Housekeep removes jobs that finished before then.
-func (q *Queue) Housekeep(ctx context.Context, actor domain.Actor, before time.Time) (removed int64, err error) {
+func (q *Queue) Housekeep(
+	ctx context.Context,
+	actor domain.Actor,
+	before time.Time,
+) (removed int64, err error) {
 	err = q.db.InTx(ctx, actor, func(tx *store.Queries) error {
 		removed, err = tx.DeleteOldJobs(ctx, &before)
 		return err

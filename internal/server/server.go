@@ -73,7 +73,8 @@ func build(base core.Base, table route.Table) (http.Handler, error) {
 	// Everything else is the React app.
 	mux.Handle("/", web.Handler())
 
-	return middleware.Chain(mux,
+	return middleware.Chain(
+		mux,
 		middleware.RequestID(),
 		// The audit log keeps the address each change came from.
 		placed,
@@ -89,9 +90,11 @@ func build(base core.Base, table route.Table) (http.Handler, error) {
 // somebody else's account. Callers that are not browsers are let through.
 func sameOrigin(next http.Handler) http.Handler {
 	p := http.NewCrossOriginProtection()
-	p.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		core.WriteProblem(w, http.StatusForbidden, "That request came from another site.")
-	}))
+	p.SetDenyHandler(
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			core.WriteProblem(w, http.StatusForbidden, "That request came from another site.")
+		}),
+	)
 	return p.Handler(next)
 }
 

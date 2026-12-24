@@ -87,7 +87,14 @@ public function open(#[MapRequestPayload] NewTicket $in): JsonResponse
 ```
 
 ```go
-{Method: post, Path: "/api/v1/tickets", Auth: route.AuthRequired, Access: members, Handler: h.openTicket, Doc: …},
+{
+	Method:  post,
+	Path:    "/api/v1/tickets",
+	Auth:    route.AuthRequired,
+	Access:  members,
+	Handler: h.openTicket,
+	Doc:     …,
+},
 
 func (h *Handlers) openTicket(w http.ResponseWriter, r *http.Request) {
 	if in, ok := core.Read[tickets.NewTicket](w, r); ok {

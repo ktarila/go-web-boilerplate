@@ -48,7 +48,11 @@ func (r relay) send(ctx context.Context, m message) error {
 
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(r.Host, strconv.Itoa(r.Port)))
+	conn, err := (&net.Dialer{}).DialContext(
+		ctx,
+		"tcp",
+		net.JoinHostPort(r.Host, strconv.Itoa(r.Port)),
+	)
 	if err != nil {
 		return err
 	}
@@ -123,7 +127,10 @@ func (m message) bytes(from, to *mail.Address) ([]byte, error) {
 }
 
 func text(w *multipart.Writer, kind, body string) error {
-	p, err := w.CreatePart(textproto.MIMEHeader{"Content-Type": {kind + "; charset=utf-8"}, "Content-Transfer-Encoding": {"quoted-printable"}})
+	p, err := w.CreatePart(textproto.MIMEHeader{
+		"Content-Type":              {kind + "; charset=utf-8"},
+		"Content-Transfer-Encoding": {"quoted-printable"},
+	})
 	if err != nil {
 		return err
 	}

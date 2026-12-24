@@ -53,9 +53,12 @@ func (t *Tickets) announce(ctx context.Context, job jobs.Running) (string, error
 			return err
 		}
 		told = len(agents)
-		return t.notify.Send(ctx, q, agents, notify.Message{Kind: "ticket",
+		return t.notify.Send(ctx, q, agents, notify.Message{
+			Kind:  "ticket",
 			Title: fmt.Sprintf("New ticket #%d: %s", r.Ticket.Number, r.Ticket.Title),
-			Body:  r.AuthorName + " wrote:\n\n" + r.Ticket.Body, Link: link(r.Ticket.ID)})
+			Body:  r.AuthorName + " wrote:\n\n" + r.Ticket.Body,
+			Link:  link(r.Ticket.ID),
+		})
 	})
 	if err == nil && told == 0 {
 		return "Nobody to tell, or told already.", nil

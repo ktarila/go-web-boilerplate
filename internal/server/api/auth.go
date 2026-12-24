@@ -18,25 +18,114 @@ func (h *Handlers) authRoutes() route.Table {
 	const post, get, put, del = http.MethodPost, http.MethodGet, http.MethodPut, http.MethodDelete
 	public, required := route.AuthPublic, route.AuthRequired
 	return route.Table{
-		{Method: post, Path: "/api/v1/auth/session", Auth: public, Handler: h.signIn,
-			Doc: route.Doc{OperationID: "signIn", Summary: "Sign in with a password.", Request: signInJSON{}, Response: sessionJSON{}}},
-		{Method: del, Path: "/api/v1/auth/session", Auth: public, Handler: h.signOut,
-			Doc: route.Doc{OperationID: "signOut", Summary: "Sign out.", Status: http.StatusNoContent}},
-		{Method: post, Path: "/api/v1/auth/refresh", Auth: public, Handler: h.refresh,
-			Doc: route.Doc{OperationID: "refresh", Summary: "Exchange the cookie for an access token. The session is null if there is nobody signed in.", Response: refreshJSON{}}},
-		{Method: post, Path: "/api/v1/auth/password/forgot", Auth: public, Handler: h.forgotPassword,
-			Doc: route.Doc{OperationID: "forgotPassword", Summary: "Email a link to set a password, if there is such an account.", Request: forgotJSON{}, Status: http.StatusNoContent}},
-		{Method: post, Path: "/api/v1/auth/password", Auth: public, Handler: h.setPassword,
-			Doc: route.Doc{OperationID: "setPassword", Summary: "Set a password with an emailed link.", Request: setPasswordJSON{}, Status: http.StatusNoContent}},
-		{Method: post, Path: "/api/v1/auth/impersonation/stop", Auth: required, Access: route.AnyUser, Handler: h.stopImpersonating,
-			Doc: route.Doc{OperationID: "stopImpersonating", Summary: "Go back to being yourself.", Response: sessionJSON{}}},
+		{
+			Method:  post,
+			Path:    "/api/v1/auth/session",
+			Auth:    public,
+			Handler: h.signIn,
+			Doc: route.Doc{
+				OperationID: "signIn",
+				Summary:     "Sign in with a password.",
+				Request:     signInJSON{},
+				Response:    sessionJSON{},
+			},
+		},
+		{
+			Method:  del,
+			Path:    "/api/v1/auth/session",
+			Auth:    public,
+			Handler: h.signOut,
+			Doc: route.Doc{
+				OperationID: "signOut",
+				Summary:     "Sign out.",
+				Status:      http.StatusNoContent,
+			},
+		},
+		{
+			Method:  post,
+			Path:    "/api/v1/auth/refresh",
+			Auth:    public,
+			Handler: h.refresh,
+			Doc: route.Doc{
+				OperationID: "refresh",
+				Summary:     "Exchange the cookie for an access token. The session is null if there is nobody signed in.",
+				Response:    refreshJSON{},
+			},
+		},
+		{
+			Method:  post,
+			Path:    "/api/v1/auth/password/forgot",
+			Auth:    public,
+			Handler: h.forgotPassword,
+			Doc: route.Doc{
+				OperationID: "forgotPassword",
+				Summary:     "Email a link to set a password, if there is such an account.",
+				Request:     forgotJSON{},
+				Status:      http.StatusNoContent,
+			},
+		},
+		{
+			Method:  post,
+			Path:    "/api/v1/auth/password",
+			Auth:    public,
+			Handler: h.setPassword,
+			Doc: route.Doc{
+				OperationID: "setPassword",
+				Summary:     "Set a password with an emailed link.",
+				Request:     setPasswordJSON{},
+				Status:      http.StatusNoContent,
+			},
+		},
+		{
+			Method:  post,
+			Path:    "/api/v1/auth/impersonation/stop",
+			Auth:    required,
+			Access:  route.AnyUser,
+			Handler: h.stopImpersonating,
+			Doc: route.Doc{
+				OperationID: "stopImpersonating",
+				Summary:     "Go back to being yourself.",
+				Response:    sessionJSON{},
+			},
+		},
 
-		{Method: get, Path: "/api/v1/me", Auth: required, Access: route.AnyUser, Handler: h.me,
-			Doc: route.Doc{OperationID: "getMe", Summary: "Who is signed in.", Response: users.Me{}}},
-		{Method: put, Path: "/api/v1/me/password", Auth: required, Access: route.AnyUser, Handler: h.changePassword,
-			Doc: route.Doc{OperationID: "changePassword", Summary: "Change your own password.", Request: changePasswordJSON{}, Status: http.StatusNoContent}},
-		{Method: get, Path: "/api/v1/events", Auth: required, Access: route.AnyUser, Handler: h.events,
-			Doc: route.Doc{OperationID: "events", Summary: "Live updates, as server-sent events.", Produces: []string{"text/event-stream"}}},
+		{
+			Method:  get,
+			Path:    "/api/v1/me",
+			Auth:    required,
+			Access:  route.AnyUser,
+			Handler: h.me,
+			Doc: route.Doc{
+				OperationID: "getMe",
+				Summary:     "Who is signed in.",
+				Response:    users.Me{},
+			},
+		},
+		{
+			Method:  put,
+			Path:    "/api/v1/me/password",
+			Auth:    required,
+			Access:  route.AnyUser,
+			Handler: h.changePassword,
+			Doc: route.Doc{
+				OperationID: "changePassword",
+				Summary:     "Change your own password.",
+				Request:     changePasswordJSON{},
+				Status:      http.StatusNoContent,
+			},
+		},
+		{
+			Method:  get,
+			Path:    "/api/v1/events",
+			Auth:    required,
+			Access:  route.AnyUser,
+			Handler: h.events,
+			Doc: route.Doc{
+				OperationID: "events",
+				Summary:     "Live updates, as server-sent events.",
+				Produces:    []string{"text/event-stream"},
+			},
+		},
 	}
 }
 
@@ -76,7 +165,15 @@ func (h *Handlers) sessionCookie(value string, lasts time.Duration) *http.Cookie
 	if secure {
 		name = "__Host-" + name // the browser refuses one set from anywhere else
 	}
-	c := &http.Cookie{Name: name, Value: value, Path: "/", MaxAge: int(lasts.Seconds()), HttpOnly: true, Secure: secure, SameSite: http.SameSiteStrictMode}
+	c := &http.Cookie{
+		Name:     name,
+		Value:    value,
+		Path:     "/",
+		MaxAge:   int(lasts.Seconds()),
+		HttpOnly: true,
+		Secure:   secure,
+		SameSite: http.SameSiteStrictMode,
+	}
 	if value == "" {
 		c.MaxAge = -1
 	}
@@ -165,7 +262,11 @@ func (h *Handlers) me(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) changePassword(w http.ResponseWriter, r *http.Request) {
 	in, ok := core.Read[changePasswordJSON](w, r)
 	if ok {
-		h.done(w, r, h.App.Users.ChangePassword(r.Context(), core.Actor(r), in.Current, in.Password))
+		h.done(
+			w,
+			r,
+			h.App.Users.ChangePassword(r.Context(), core.Actor(r), in.Current, in.Password),
+		)
 	}
 }
 

@@ -75,7 +75,14 @@ func (s *Sheet) row(style int, cells []string) error {
 		if utf8.RuneCountInString(c) > 32_000 {
 			c = string([]rune(c)[:32_000]) + "…"
 		}
-		fmt.Fprintf(&b, `<c r="%s%d" t="inlineStr" s="%d"><is><t xml:space="preserve">%s</t></is></c>`, column(i), s.rows+1, style, escape(c))
+		fmt.Fprintf(
+			&b,
+			`<c r="%s%d" t="inlineStr" s="%d"><is><t xml:space="preserve">%s</t></is></c>`,
+			column(i),
+			s.rows+1,
+			style,
+			escape(c),
+		)
 	}
 	b.WriteString(`</row>`)
 	_, err := io.WriteString(s.body, b.String())
@@ -112,7 +119,10 @@ func escape(s string) string {
 			b.WriteString("&gt;")
 		case r == '"':
 			b.WriteString("&quot;")
-		case r == '\t' || r == '\n' || r == '\r' || (r >= 0x20 && r != 0xFFFE && r != 0xFFFF && !(r >= 0xD800 && r <= 0xDFFF)):
+		case r == '\t' ||
+			r == '\n' ||
+			r == '\r' ||
+			(r >= 0x20 && r != 0xFFFE && r != 0xFFFF && !(r >= 0xD800 && r <= 0xDFFF)):
 			b.WriteRune(r)
 		}
 	}

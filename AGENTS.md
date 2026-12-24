@@ -64,7 +64,8 @@ In this order; each step compiles before the next:
 
 1. `make migration NAME=…`: the table, with the `app.audit` trigger. `make migrate`.
 2. `db/queries/<feature>.sql`. `make sqlc`.
-3. `internal/<feature>/`: `voter.go`, types and `New`, `actions.go`, `README.md`.
+3. `internal/<feature>/`: `voter.go` (a voter for each kind of record), types, `Tables` and
+   `New`, `actions.go`, `README.md`.
 4. Wire it:
    - `internal/app/app.go`: the field, `New`, its `Tables` (who hears of a change, and its
      name in the audit log), and any workflow, `RegisterJobs`, settings and exports
@@ -99,12 +100,55 @@ These fail without a compile error:
   to add to it. Keep it true, and this file too.
 - Copy the closest existing module or screen before inventing a pattern.
 
+## How code is laid out
+
+Code is read far more often than it is written, so lay it out for the reader. `make fmt`
+does all of this, and `make lint` fails without it: Prettier for the React app, and for Go
+`gofmt` followed by `cmd/layout`, which breaks the long lines `gofmt` leaves alone.
+
+- **100 columns** at most, 120 for the line of an `if`. Only a long string or a comment
+  may pass them.
+- **All on one line, or one to a line:** arguments, parameters, fields, and the rows of a
+  table. Never some on one line and the rest on the next.
+- **A closing bracket** goes under the start of the line that opened it.
+- **One exception:** a call whose last argument is a function or a literal may end in it,
+  as `db.InTx(ctx, actor, func(q *store.Queries) error {` does.
+- **By hand:** if a call in an `if` has to be broken, make the call first and test its result
+  on the next line. Give a long argument a name. Put a blank line between the steps of a
+  function.
+
+```go
+// No: where does the first argument end?
+return exports.List(exports.Source{Kind: "tickets", What: "tickets",
+	Columns: columns,
+}, t.List, func(s TicketSummary) []string {
+	return []string{s.Title, s.Place}
+})
+
+// Yes: each argument starts a line, and each bracket closes under the line that opened it.
+return exports.List(
+	exports.Source{
+		Kind:    "tickets",
+		What:    "tickets",
+		Columns: columns,
+	},
+	t.List,
+	func(s TicketSummary) []string {
+		return []string{s.Title, s.Place}
+	},
+)
+```
+
 ## Always
 
 - **Lists:** search, filter, sort and page in SQL (`count(*) OVER ()`, `LIMIT`,
-  `OFFSET`). Filters live in the address (`useFilters`).
+  `OFFSET`). Filters live in the address (`useFilters`). What narrows a list is said once,
+  in its `Search` struct: the route, the page and the spreadsheet all read it.
 - **Permissions:** enforce in the route and the voter. Hide any link or button the
-  person cannot use, or disable it with the reason shown.
+  person cannot use, or disable it with the reason shown. A page asks `useCan('listTickets')`,
+  never the name of a role.
+- **Refusals:** show each field's with `fieldError`, beside it. One no form shows, and any
+  other, appears in the corner by itself.
 - **Jobs:** enqueue in the transaction that causes them, and make the handler safe to
   run twice.
 - **One rule, one place:** a status, label or colour is worked out once and reused.
@@ -127,5 +171,5 @@ These fail without a compile error:
 
 ## Commands
 
-`make dev` · `make check` · `make test-db` (not `go test`, which skips the database
+`make dev` · `make fmt` · `make check` · `make test-db` (not `go test`, which skips the database
 tests) · `make e2e` · `make sqlc` · `make openapi` · `make migration NAME=…`

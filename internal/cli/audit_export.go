@@ -35,7 +35,9 @@ func auditExportCmd(a *App) *cobra.Command {
 			}
 			return a.with(cmd.Context(), func(p *app.App) error {
 				out := csv.NewWriter(a.Out)
-				_ = out.Write([]string{"when", "who", "impersonated by", "how", "did", "to", "id", "what"})
+				_ = out.Write([]string{
+					"when", "who", "impersonated by", "how", "did", "to", "id", "what",
+				})
 				if in.To == nil { // so that what happens meanwhile does not move the pages along
 					now := time.Now()
 					in.To = &now
@@ -46,7 +48,16 @@ func auditExportCmd(a *App) *cobra.Command {
 						return err
 					}
 					for _, e := range page.Items {
-						_ = out.Write([]string{e.At.In(domain.Zone).Format(time.RFC3339), e.Actor, e.Impersonator, e.Source, e.Action, e.Subject, e.SubjectID, string(e.Changes)})
+						_ = out.Write([]string{
+							e.At.In(domain.Zone).Format(time.RFC3339),
+							e.Actor,
+							e.Impersonator,
+							e.Source,
+							e.Action,
+							e.Subject,
+							e.SubjectID,
+							string(e.Changes),
+						})
 					}
 					if len(page.Items) < page.Size {
 						out.Flush()

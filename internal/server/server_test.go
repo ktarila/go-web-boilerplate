@@ -30,8 +30,14 @@ func get(h http.Handler, method, path string) *httptest.ResponseRecorder {
 }
 
 func endpoint(access []domain.Role, run http.HandlerFunc) route.Endpoint {
-	return route.Endpoint{Method: "GET", Path: "/api/v1/secret", Auth: route.AuthRequired, Access: access, Handler: run,
-		Doc: route.Doc{OperationID: "secret", Summary: "A secret."}}
+	return route.Endpoint{
+		Method:  "GET",
+		Path:    "/api/v1/secret",
+		Auth:    route.AuthRequired,
+		Access:  access,
+		Handler: run,
+		Doc:     route.Doc{OperationID: "secret", Summary: "A secret."},
+	}
 }
 
 func TestTheCommittedAPIDescriptionIsCurrent(t *testing.T) {
@@ -56,7 +62,9 @@ func TestAnInvalidRouteTableStopsTheApp(t *testing.T) {
 }
 
 func TestTheGate(t *testing.T) {
-	e := endpoint([]domain.Role{domain.RoleAgent}, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	e := endpoint([]domain.Role{domain.RoleAgent}, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
 	if got := get(handler(t, e), "GET", "/api/v1/secret").Code; got != http.StatusUnauthorized {
 		t.Errorf("anonymous: %d", got)
 	}
@@ -67,7 +75,13 @@ func TestTheGate(t *testing.T) {
 		domain.RoleAdmin: http.StatusForbidden,
 	} {
 		r := httptest.NewRequest("GET", "/api/v1/secret", nil)
-		r = r.WithContext(reqctx.WithActor(r.Context(), domain.Actor{Source: domain.SourceWeb, UserID: "x", Roles: []domain.Role{role}}))
+		r = r.WithContext(
+			reqctx.WithActor(r.Context(), domain.Actor{
+				Source: domain.SourceWeb,
+				UserID: "x",
+				Roles:  []domain.Role{role},
+			}),
+		)
 		rec := httptest.NewRecorder()
 		gate(e).ServeHTTP(rec, r)
 		if rec.Code != want {
@@ -101,7 +115,14 @@ func TestUnknownAddresses(t *testing.T) {
 
 func TestOnlyPublicPagesMayBeIndexed(t *testing.T) {
 	h := handler(t)
-	for path, private := range map[string]bool{"/": false, "/apple": false, "/app": true, "/app/design": true, "/admin": true, "/api/openapi.json": true} {
+	for path, private := range map[string]bool{
+		"/":                 false,
+		"/apple":            false,
+		"/app":              true,
+		"/app/design":       true,
+		"/admin":            true,
+		"/api/openapi.json": true,
+	} {
 		rec := get(h, "GET", path)
 		if got := rec.Header().Get("X-Robots-Tag") != ""; got != private {
 			t.Errorf("%s: kept out of search engines = %v, want %v", path, got, private)

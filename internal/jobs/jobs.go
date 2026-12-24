@@ -37,7 +37,11 @@ type Running struct {
 // ten minutes must call it now and then, or it is taken to have died.
 func (r Running) Progress(ctx context.Context, done, total int) error {
 	return r.queue.db.InTx(ctx, domain.Job(r.Kind), func(q *store.Queries) error {
-		return q.SetJobProgress(ctx, store.SetJobProgressParams{ID: r.ID, Progress: int32(done), Total: int32(total)})
+		return q.SetJobProgress(ctx, store.SetJobProgressParams{
+			ID:       r.ID,
+			Progress: int32(done),
+			Total:    int32(total),
+		})
 	})
 }
 
@@ -143,7 +147,17 @@ func (q *Queue) RunOnce(ctx context.Context) (bool, error) {
 	note, runErr := q.run(ctx, Running{ID: row.ID, Kind: row.Kind, Payload: row.Payload, queue: q})
 	return true, q.db.InTx(ctx, domain.Job("jobs"), func(tx *store.Queries) error {
 		if runErr != nil {
-			q.logger.Warn("job failed", "job", row.ID, "kind", row.Kind, "attempt", row.Attempts, "error", runErr)
+			q.logger.Warn(
+				"job failed",
+				"job",
+				row.ID,
+				"kind",
+				row.Kind,
+				"attempt",
+				row.Attempts,
+				"error",
+				runErr,
+			)
 			return tx.FailJob(ctx, store.FailJobParams{ID: row.ID, LastError: runErr.Error()})
 		}
 		return tx.FinishJob(ctx, store.FinishJobParams{ID: row.ID, Note: note})
@@ -153,7 +167,17 @@ func (q *Queue) RunOnce(ctx context.Context) (bool, error) {
 func (q *Queue) run(ctx context.Context, r Running) (note string, err error) {
 	defer func() {
 		if v := recover(); v != nil {
-			q.logger.Error("job panicked", "job", r.ID, "kind", r.Kind, "panic", v, "stack", string(debug.Stack()))
+			q.logger.Error(
+				"job panicked",
+				"job",
+				r.ID,
+				"kind",
+				r.Kind,
+				"panic",
+				v,
+				"stack",
+				string(debug.Stack()),
+			)
 			err = fmt.Errorf("it crashed: %v", v)
 		}
 	}()
@@ -168,7 +192,9 @@ func (q *Queue) run(ctx context.Context, r Running) (note string, err error) {
 func (q *Queue) Run(ctx context.Context) {
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		Poll(ctx, q.logger, time.Minute, func(ctx context.Context) (bool, error) { return false, q.Schedule(ctx) })
+		Poll(ctx, q.logger, time.Minute, func(ctx context.Context) (bool, error) {
+			return false, q.Schedule(ctx)
+		})
 	})
 	for range 2 {
 		wg.Go(func() { Poll(ctx, q.logger, 2*time.Second, q.RunOnce) })
@@ -178,7 +204,12 @@ func (q *Queue) Run(ctx context.Context) {
 
 // Poll calls do until ctx ends: at once while there is more to do, and
 // otherwise every so often. Work in hand is finished rather than cut off.
-func Poll(ctx context.Context, logger *slog.Logger, every time.Duration, do func(context.Context) (more bool, err error)) {
+func Poll(
+	ctx context.Context,
+	logger *slog.Logger,
+	every time.Duration,
+	do func(context.Context) (more bool, err error),
+) {
 	for ctx.Err() == nil {
 		more, err := do(context.WithoutCancel(ctx))
 		if err != nil {
@@ -206,7 +237,11 @@ func (q *Queue) Schedule(ctx context.Context) error {
 			if k.hour < 0 || now.Before(due) {
 				continue
 			}
-			if _, err := tx.ScheduleJob(ctx, store.ScheduleJobParams{ID: domain.NewID(), Kind: name, Since: due}); err != nil {
+			if _, err := tx.ScheduleJob(ctx, store.ScheduleJobParams{
+				ID:    domain.NewID(),
+				Kind:  name,
+				Since: due,
+			}); err != nil {
 				return err
 			}
 		}

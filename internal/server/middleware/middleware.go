@@ -39,8 +39,19 @@ func Recover(logger *slog.Logger) func(http.Handler) http.Handler {
 				if v == http.ErrAbortHandler {
 					panic(v)
 				}
-				logger.Error("panic", "request_id", reqctx.RequestID(r.Context()), "method", r.Method, "path", r.URL.Path,
-					"panic", v, "stack", string(debug.Stack()))
+				logger.Error(
+					"panic",
+					"request_id",
+					reqctx.RequestID(r.Context()),
+					"method",
+					r.Method,
+					"path",
+					r.URL.Path,
+					"panic",
+					v,
+					"stack",
+					string(debug.Stack()),
+				)
 				if sw.status != 0 {
 					panic(http.ErrAbortHandler)
 				}
@@ -64,8 +75,19 @@ func RequestLog(logger *slog.Logger) func(http.Handler) http.Handler {
 				if status == 0 {
 					status = http.StatusOK
 				}
-				logger.Info("request", "request_id", reqctx.RequestID(r.Context()), "method", r.Method, "path", r.URL.Path,
-					"status", status, "ms", time.Since(start).Milliseconds())
+				logger.Info(
+					"request",
+					"request_id",
+					reqctx.RequestID(r.Context()),
+					"method",
+					r.Method,
+					"path",
+					r.URL.Path,
+					"status",
+					status,
+					"ms",
+					time.Since(start).Milliseconds(),
+				)
 			}()
 			next.ServeHTTP(sw, r)
 		})

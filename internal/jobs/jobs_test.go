@@ -42,15 +42,22 @@ func TestJobs(t *testing.T) {
 		return "did " + string(j.Payload), j.Progress(ctx, 1, 2)
 	})
 	tries := 0
-	a.Jobs.Register("bad", "Bad", func(context.Context, jobs.Running) (string, error) { tries++; return "", errors.New("no luck") })
-	a.Jobs.Register("crash", "Crash", func(context.Context, jobs.Running) (string, error) { panic("oh no") })
+	a.Jobs.Register("bad", "Bad", func(context.Context, jobs.Running) (string, error) {
+		tries++
+		return "", errors.New("no luck")
+	})
+	a.Jobs.Register("crash", "Crash", func(context.Context, jobs.Running) (string, error) {
+		panic("oh no")
+	})
 
 	add("good", errors.New("the change was not saved"))
 	if run() {
 		t.Error("a job ran for a change that was never saved")
 	}
 	add("good", nil)
-	if !run() || status("good") != "succeeded" || apptest.One[string](a, `SELECT note FROM jobs WHERE kind = 'good'`) != `did {"n": 5}` {
+	if !run() ||
+		status("good") != "succeeded" ||
+		apptest.One[string](a, `SELECT note FROM jobs WHERE kind = 'good'`) != `did {"n": 5}` {
 		t.Error("the good job did not work")
 	}
 
@@ -84,7 +91,9 @@ func TestJobs(t *testing.T) {
 	}
 
 	// A worker that died in the middle.
-	a.SQL(`UPDATE jobs SET status = 'running', locked_at = now() - interval '9 minutes', attempts = 1 WHERE kind = 'bad'`)
+	a.SQL(
+		`UPDATE jobs SET status = 'running', locked_at = now() - interval '9 minutes', attempts = 1 WHERE kind = 'bad'`,
+	)
 	if run() {
 		t.Error("took a job that may still be running")
 	}
@@ -100,14 +109,21 @@ func TestJobs(t *testing.T) {
 		t.Error(err)
 	}
 	if !run() || status("housekeeping") != "succeeded" {
-		t.Errorf("housekeeping is %s: %s", status("housekeeping"), apptest.One[string](a, `SELECT last_error FROM jobs WHERE kind = 'housekeeping'`))
+		t.Errorf(
+			"housekeeping is %s: %s",
+			status("housekeeping"),
+			apptest.One[string](a, `SELECT last_error FROM jobs WHERE kind = 'housekeeping'`),
+		)
 	}
 }
 
 func TestNightlyJobsAreQueuedOnceADay(t *testing.T) {
 	a, ctx := apptest.New(t), t.Context()
 	ran := 0
-	a.Jobs.Nightly("midnight", "Midnight", 0, func(context.Context, jobs.Running) (string, error) { ran++; return "", nil })
+	a.Jobs.Nightly("midnight", "Midnight", 0, func(context.Context, jobs.Running) (string, error) {
+		ran++
+		return "", nil
+	})
 	for range 3 {
 		if err := a.Jobs.Schedule(ctx); err != nil {
 			t.Fatal(err)

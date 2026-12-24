@@ -121,10 +121,17 @@ func Load() (*Config, error) {
 	}
 	check(CheckDatabaseURL("APP_DATABASE_URL", c.DatabaseURL))
 	if len(c.Secret) < 32 || (c.IsProd() && c.Secret == DevSecret) {
-		check(errors.New("APP_SECRET must be at least 32 random characters of your own; make one with: openssl rand -base64 48"))
+		check(
+			errors.New(
+				"APP_SECRET must be at least 32 random characters of your own; make one with: openssl rand -base64 48",
+			),
+		)
 	}
 	if len(problems) > 0 {
-		return nil, fmt.Errorf("the configuration is not usable (see .env.example):\n%w", errors.Join(problems...))
+		return nil, fmt.Errorf(
+			"the configuration is not usable (see .env.example):\n%w",
+			errors.Join(problems...),
+		)
 	}
 	domain.Zone = c.Zone
 	return c, nil
@@ -146,7 +153,10 @@ func CheckDatabaseURL(name, raw string) error {
 	}
 	q := u.Query()
 	if !strings.Contains(q.Get("options"), "statement_timeout=") && q.Get("statement_timeout") == "" {
-		return fmt.Errorf("%s must set a statement_timeout, e.g. ?options=-c%%20statement_timeout%%3D10s", name)
+		return fmt.Errorf(
+			"%s must set a statement_timeout, e.g. ?options=-c%%20statement_timeout%%3D10s",
+			name,
+		)
 	}
 	return nil
 }

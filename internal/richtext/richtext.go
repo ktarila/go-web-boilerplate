@@ -15,8 +15,28 @@ import (
 
 var policy = sync.OnceValue(func() *bluemonday.Policy {
 	p := bluemonday.NewPolicy()
-	p.AllowElements("p", "br", "hr", "h2", "h3", "h4", "strong", "em", "u", "s",
-		"ul", "ol", "li", "blockquote", "table", "thead", "tbody", "tr", "th", "td")
+	p.AllowElements(
+		"p",
+		"br",
+		"hr",
+		"h2",
+		"h3",
+		"h4",
+		"strong",
+		"em",
+		"u",
+		"s",
+		"ul",
+		"ol",
+		"li",
+		"blockquote",
+		"table",
+		"thead",
+		"tbody",
+		"tr",
+		"th",
+		"td",
+	)
 
 	p.AllowAttrs("href").OnElements("a")
 	p.AllowURLSchemes("http", "https", "mailto")
@@ -30,7 +50,12 @@ var policy = sync.OnceValue(func() *bluemonday.Policy {
 	p.AllowAttrs("type").Matching(regexp.MustCompile(`^[1aAiI]$`)).OnElements("ol")
 	p.AllowAttrs("colspan", "rowspan").Matching(bluemonday.Integer).OnElements("th", "td")
 	p.AllowAttrs("colwidth").Matching(regexp.MustCompile(`^\d+(,\d+)*$`)).OnElements("th", "td")
-	p.AllowStyles("text-align").MatchingEnum("left", "center", "right", "justify").OnElements("p", "h2", "h3", "h4")
+	p.AllowStyles("text-align").MatchingEnum(
+		"left",
+		"center",
+		"right",
+		"justify",
+	).OnElements("p", "h2", "h3", "h4")
 
 	// Pictures only from this app or the web, never data: or a local file.
 	p.AllowAttrs("src").Matching(regexp.MustCompile(`^(https://|/)[^\s"'<>]*$`)).OnElements("img")

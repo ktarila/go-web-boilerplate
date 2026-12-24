@@ -26,7 +26,13 @@ func jobListCmd(a *App) *cobra.Command {
 					}
 					rows = append(rows, []string{j.ID, j.Kind, j.Status, when(&j.CreatedAt), said})
 				}
-				return a.page(page, []string{"id", "kind", "status", "created", ""}, rows, page.Total, page.Page)
+				return a.page(
+					page,
+					[]string{"id", "kind", "status", "created", ""},
+					rows,
+					page.Total,
+					page.Page,
+				)
 			})
 		},
 	}

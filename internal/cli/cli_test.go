@@ -20,7 +20,14 @@ func run(t *testing.T, env, typed string, args ...string) (code int, out, errs s
 
 func TestTheListOfCommands(t *testing.T) {
 	code, out, _ := run(t, "dev", "")
-	for _, want := range []string{"General", "Database", "serve", "doctor", "db:migrate", "openapi:dump"} {
+	for _, want := range []string{
+		"General",
+		"Database",
+		"serve",
+		"doctor",
+		"db:migrate",
+		"openapi:dump",
+	} {
 		if code != 0 || !strings.Contains(out, want) {
 			t.Errorf("exit %d, no %q in:\n%s", code, want, out)
 		}

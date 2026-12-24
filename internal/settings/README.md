@@ -8,8 +8,17 @@ and the number of days after which a ticket is closed.
 A module declares its settings in the same place as the code that uses them:
 
 ```go
-var closeAfter = settings.Int(settings.Definition{Key: "tickets.close_after_days", Area: "Tickets",
-	Label: "Close answered tickets after", Help: "Days without a reply.", Min: 1, Max: 90}, 7)
+var closeAfter = settings.Int(
+	settings.Definition{
+		Key:   "tickets.close_after_days",
+		Area:  "Tickets",
+		Label: "Close answered tickets after",
+		Help:  "Days without a reply.",
+		Min:   1,
+		Max:   90,
+	},
+	7,
+)
 
 days, err := closeAfter.Get(ctx, q) // an int
 ```

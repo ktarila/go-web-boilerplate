@@ -70,7 +70,13 @@ type File struct {
 }
 
 func present(r store.File) File {
-	return File{ID: r.ID, Name: r.Name, ContentType: r.ContentType, Size: r.Size, CreatedAt: r.CreatedAt}
+	return File{
+		ID:          r.ID,
+		Name:        r.Name,
+		ContentType: r.ContentType,
+		Size:        r.Size,
+		CreatedAt:   r.CreatedAt,
+	}
 }
 
 // Files is the module.
@@ -89,12 +95,23 @@ func key(kind, id string) string { return kind + "/" + id }
 var ErrNotYours = domain.Rule("That upload cannot be used here. Upload the file again.")
 
 // Attach gives an upload to the record it is for, in the caller's transaction.
-func Attach(ctx context.Context, q *store.Queries, actor domain.Actor, kind Kind, id, ownerID string) error {
+func Attach(
+	ctx context.Context,
+	q *store.Queries,
+	actor domain.Actor,
+	kind Kind,
+	id, ownerID string,
+) error {
 	var by *string
 	if actor.UserID != "" {
 		by = &actor.UserID
 	}
-	n, err := q.AttachFile(ctx, store.AttachFileParams{ID: id, Kind: kind.Name, OwnerID: &ownerID, UploadedBy: by})
+	n, err := q.AttachFile(ctx, store.AttachFileParams{
+		ID:         id,
+		Kind:       kind.Name,
+		OwnerID:    &ownerID,
+		UploadedBy: by,
+	})
 	if errors.Is(postgres.Translate(err), domain.ErrNotFound) || (err == nil && n == 0) {
 		return ErrNotYours
 	}
@@ -110,7 +127,12 @@ func Remove(ctx context.Context, q *store.Queries, id string) error { return q.D
 // catches an upload between its bytes and its row.
 const Abandoned = 24 * time.Hour
 
-var pictures = map[string]bool{"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true}
+var pictures = map[string]bool{
+	"image/png":  true,
+	"image/jpeg": true,
+	"image/gif":  true,
+	"image/webp": true,
+}
 
 func sniff(data []byte, accept Accept) (string, bool) {
 	if accept&PDF != 0 && bytes.HasPrefix(data, []byte("%PDF-")) {
@@ -131,12 +153,15 @@ func cleanName(name, fallback string) string {
 	if i := strings.LastIndexAny(name, `/\`); i >= 0 {
 		name = name[i+1:]
 	}
-	name = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || r == '"' {
-			return -1
-		}
-		return r
-	}, strings.TrimSpace(name))
+	name = strings.Map(
+		func(r rune) rune {
+			if unicode.IsControl(r) || r == '"' {
+				return -1
+			}
+			return r
+		},
+		strings.TrimSpace(name),
+	)
 	if r := []rune(name); len(r) > 120 {
 		name = string(r[len(r)-120:])
 	}

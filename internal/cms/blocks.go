@@ -146,7 +146,9 @@ type CalloutBlock struct {
 	Text  string `json:"text"`
 }
 
-var icons = []string{"eye", "shield", "file", "contrast", "clock", "users", "scale", "megaphone", "award", "mail"}
+var icons = []string{
+	"eye", "shield", "file", "contrast", "clock", "users", "scale", "megaphone", "award", "mail",
+}
 
 // checker is a validate.Validator that also knows a link.
 type checker struct{ *validate.Validator }
@@ -173,11 +175,15 @@ func (c checker) optional(field string, l **SiteLink) {
 }
 
 var (
-	anchor = validate.Matches(regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`),
-		"Use lowercase words joined by dashes, such as how-it-works.")
+	anchor = validate.Matches(
+		regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`),
+		"Use lowercase words joined by dashes, such as how-it-works.",
+	)
 	internalPath = regexp.MustCompile(`^/[a-z0-9\-/]*(#[a-z0-9\-]+)?$`)
 	// pictureAddress is where the site serves an uploaded picture.
-	pictureAddress = regexp.MustCompile(`^/api/v1/site/pictures/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`)
+	pictureAddress = regexp.MustCompile(
+		`^/api/v1/site/pictures/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`,
+	)
 )
 
 // goodHref is a rule of this module's own: any function of this shape is one.

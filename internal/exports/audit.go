@@ -19,8 +19,24 @@ const batch = 2000
 // from the last row read, so a very large one takes time but not much memory.
 func (e *Exports) audit() Source {
 	admin := func(a domain.Actor) bool { return a.Is(domain.RoleAdmin) }
-	return Source{Kind: "audit-log", What: "audit log", Page: "/admin/audit", May: admin, Filters: domain.FiltersOf[audit.Search](),
-		Columns: []Column{{"When", 20}, {"Who", 26}, {"Acting as", 22}, {"From", 10}, {"IP address", 18}, {"What", 16}, {"About", 18}, {"Record", 38}, {"Name", 26}, {"Changes", 80}},
+	return Source{
+		Kind:    "audit-log",
+		What:    "audit log",
+		Page:    "/admin/audit",
+		May:     admin,
+		Filters: domain.FiltersOf[audit.Search](),
+		Columns: []Column{
+			{"When", 20},
+			{"Who", 26},
+			{"Acting as", 22},
+			{"From", 10},
+			{"IP address", 18},
+			{"What", 16},
+			{"About", 18},
+			{"Record", 38},
+			{"Name", 26},
+			{"Changes", 80},
+		},
 		Rows: func(ctx context.Context, actor domain.Actor, f Filters, write Write) error {
 			if !admin(actor) {
 				return domain.ErrForbidden
@@ -29,7 +45,13 @@ func (e *Exports) audit() Source {
 			search := strings.TrimSpace(in.Text)
 			var total int64
 			if err := e.db.Read(ctx, func(q *store.Queries) (err error) {
-				total, err = q.CountAuditFor(ctx, store.CountAuditForParams{Subject: in.Subject, SubjectID: in.SubjectID, FromTime: in.From, ToTime: in.To, Search: search})
+				total, err = q.CountAuditFor(ctx, store.CountAuditForParams{
+					Subject:   in.Subject,
+					SubjectID: in.SubjectID,
+					FromTime:  in.From,
+					ToTime:    in.To,
+					Search:    search,
+				})
 				return err
 			}); err != nil {
 				return err
@@ -38,8 +60,15 @@ func (e *Exports) audit() Source {
 			for {
 				var rows []store.ExportAuditRow
 				if err := e.db.Read(ctx, func(q *store.Queries) (err error) {
-					rows, err = q.ExportAudit(ctx, store.ExportAuditParams{Before: before, Subject: in.Subject, SubjectID: in.SubjectID,
-						FromTime: in.From, ToTime: in.To, Search: search, Lim: batch})
+					rows, err = q.ExportAudit(ctx, store.ExportAuditParams{
+						Before:    before,
+						Subject:   in.Subject,
+						SubjectID: in.SubjectID,
+						FromTime:  in.From,
+						ToTime:    in.To,
+						Search:    search,
+						Lim:       batch,
+					})
 					return err
 				}); err != nil {
 					return err
@@ -52,13 +81,26 @@ func (e *Exports) audit() Source {
 					if r.Impersonator != "" { // the admin, acting as someone
 						who, as = r.Impersonator, r.Actor
 					}
-					if err := write(int(total), r.At.In(domain.Zone).Format("2006-01-02 15:04:05"), who, as, r.Source, r.Ip, r.Action, r.Subject, r.SubjectID, r.SubjectName, say(r.Changes)); err != nil {
+					if err := write(
+						int(total),
+						r.At.In(domain.Zone).Format("2006-01-02 15:04:05"),
+						who,
+						as,
+						r.Source,
+						r.Ip,
+						r.Action,
+						r.Subject,
+						r.SubjectID,
+						r.SubjectName,
+						say(r.Changes),
+					); err != nil {
 						return err
 					}
 					before = r.ID
 				}
 			}
-		}}
+		},
+	}
 }
 
 // say puts what changed in words: "email: a@x → b@x", one to a line.

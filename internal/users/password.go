@@ -17,9 +17,18 @@ const (
 
 // link makes an address that sets someone's password. The secret comes after
 // a #, which browsers do not send, so it stays out of every server's log.
-func (s *Users) link(ctx context.Context, q *store.Queries, userID string, lasts time.Duration) (string, error) {
+func (s *Users) link(
+	ctx context.Context,
+	q *store.Queries,
+	userID string,
+	lasts time.Duration,
+) (string, error) {
 	secret := auth.NewSecret()
-	err := q.InsertPasswordLink(ctx, store.InsertPasswordLinkParams{Hash: auth.HashSecret(secret), UserID: userID, ExpiresAt: time.Now().Add(lasts)})
+	err := q.InsertPasswordLink(ctx, store.InsertPasswordLinkParams{
+		Hash:      auth.HashSecret(secret),
+		UserID:    userID,
+		ExpiresAt: time.Now().Add(lasts),
+	})
 	return s.BaseURL + "/set-password#" + secret, err
 }
 
@@ -33,7 +42,8 @@ func (s *Users) sendReset(ctx context.Context, q *store.Queries, u store.User, b
 		why = "An administrator has sent you this link to set your password."
 	}
 	return mail.Enqueue(ctx, q, u.Email, mail.Content{
-		Subject: "Set your password", Heading: "Set your password",
+		Subject:    "Set your password",
+		Heading:    "Set your password",
 		Paragraphs: []string{"Hello " + u.Name + ".", why},
 		Action:     &mail.Action{Label: "Set password", URL: url, Private: true},
 		Closing:    []string{"The link works once, within the next hour."},
@@ -50,10 +60,17 @@ func (s *Users) sendWelcome(ctx context.Context, q *store.Queries, id, email, na
 		return err
 	}
 	return mail.Enqueue(ctx, q, email, mail.Content{
-		Subject: "Your " + app + " account", Heading: "You have an account",
-		Paragraphs: []string{"Hello " + name + ".", "You can now use " + app + ". Set a password to sign in."},
-		Action:     &mail.Action{Label: "Set password", URL: url, Private: true},
-		Closing:    []string{"The link works once, within the next three days. After that, use Forgot password at " + s.BaseURL + "/login."},
+		Subject: "Your " + app + " account",
+		Heading: "You have an account",
+		Paragraphs: []string{
+			"Hello " + name + ".",
+			"You can now use " + app + ". Set a password to sign in.",
+		},
+		Action: &mail.Action{Label: "Set password", URL: url, Private: true},
+		Closing: []string{
+			"The link works once, within the next three days. After that, use Forgot password at " +
+				s.BaseURL + "/login.",
+		},
 	})
 }
 

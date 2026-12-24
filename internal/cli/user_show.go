@@ -24,9 +24,12 @@ func userShowCmd(a *App) *cobra.Command {
 					return "no"
 				}
 				a.Table([]string{"", ""}, [][]string{
-					{"Name", u.Name}, {"Email", u.Email},
-					{"Roles", roleNames(u.Roles)}, {"State", activeWord(u.Active)},
-					{"Has a password", yes(u.HasPassword)}, {"Last signed in", when(u.LastSignInAt)},
+					{"Name", u.Name},
+					{"Email", u.Email},
+					{"Roles", roleNames(u.Roles)},
+					{"State", activeWord(u.Active)},
+					{"Has a password", yes(u.HasPassword)},
+					{"Last signed in", when(u.LastSignInAt)},
 				})
 				return nil
 			})
@@ -35,7 +38,11 @@ func userShowCmd(a *App) *cobra.Command {
 }
 
 // withUser runs a command about the user with that email address.
-func (a *App) withUser(cmd *cobra.Command, email string, do func(*app.App, users.User) error) error {
+func (a *App) withUser(
+	cmd *cobra.Command,
+	email string,
+	do func(*app.App, users.User) error,
+) error {
 	return a.with(cmd.Context(), func(p *app.App) error {
 		u, err := p.Users.FindByEmail(cmd.Context(), a.Actor(), email)
 		if err != nil {

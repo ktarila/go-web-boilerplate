@@ -41,7 +41,8 @@ var Tables = []domain.Table{
 // New makes the module.
 func New(d Deps) *Users {
 	const window = 15 * time.Minute
-	return &Users{Deps: d,
+	return &Users{
+		Deps:              d,
 		perPersonAndPlace: limit.New(10, window),
 		perPerson:         limit.New(50, window),
 		// A whole office can share one address on the internet.
@@ -72,8 +73,16 @@ type Can struct {
 }
 
 func (s *Users) present(actor domain.Actor, u store.User) User {
-	out := User{ID: u.ID, Email: u.Email, Name: u.Name, Roles: roles(u.Roles), Active: u.Active,
-		HasPassword: u.PasswordHash != nil, LastSignInAt: u.LastSignInAt, CreatedAt: u.CreatedAt}
+	out := User{
+		ID:           u.ID,
+		Email:        u.Email,
+		Name:         u.Name,
+		Roles:        roles(u.Roles),
+		Active:       u.Active,
+		HasPassword:  u.PasswordHash != nil,
+		LastSignInAt: u.LastSignInAt,
+		CreatedAt:    u.CreatedAt,
+	}
 	out.Can = Can{
 		ChangeRoles:  may.Can(actor, ChangeRoles, u),
 		Deactivate:   may.Can(actor, Deactivate, u),
@@ -137,7 +146,13 @@ func anotherAdmin(ctx context.Context, q *store.Queries, but string) error {
 }
 
 // change does something to a user, if the actor may.
-func (s *Users) change(ctx context.Context, actor domain.Actor, id string, action authz.Action, do func(*store.Queries, store.User) error) (User, error) {
+func (s *Users) change(
+	ctx context.Context,
+	actor domain.Actor,
+	id string,
+	action authz.Action,
+	do func(*store.Queries, store.User) error,
+) (User, error) {
 	err := s.DB.InTx(ctx, actor, func(q *store.Queries) error {
 		u, err := q.GetUser(ctx, id)
 		if err != nil {

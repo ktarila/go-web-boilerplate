@@ -45,7 +45,9 @@ type s3 struct {
 // checks that it can.
 func New(cfg config.S3) (Store, error) {
 	c, err := minio.New(cfg.Endpoint, &minio.Options{
-		Creds: credentials.NewStaticV4(cfg.AccessKey, cfg.SecretKey, ""), Secure: cfg.UseSSL, Region: cfg.Region,
+		Creds:  credentials.NewStaticV4(cfg.AccessKey, cfg.SecretKey, ""),
+		Secure: cfg.UseSSL,
+		Region: cfg.Region,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("file storage: %w", err)
@@ -54,7 +56,9 @@ func New(cfg config.S3) (Store, error) {
 }
 
 func (s *s3) Put(ctx context.Context, key, contentType string, r io.Reader, size int64) error {
-	if _, err := s.client.PutObject(ctx, s.bucket, key, r, size, minio.PutObjectOptions{ContentType: contentType}); err != nil {
+	if _, err := s.client.PutObject(ctx, s.bucket, key, r, size, minio.PutObjectOptions{
+		ContentType: contentType,
+	}); err != nil {
 		return fmt.Errorf("store %s: %w", key, err)
 	}
 	return nil
@@ -87,7 +91,10 @@ func (s *s3) Delete(ctx context.Context, key string) error {
 func (s *s3) List(ctx context.Context, prefix string, fn func(Object) error) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel() // stops the listing if fn fails
-	for o := range s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: true}) {
+	for o := range s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{
+		Prefix:    prefix,
+		Recursive: true,
+	}) {
 		if o.Err != nil {
 			return fmt.Errorf("list %s: %w", prefix, o.Err)
 		}

@@ -47,8 +47,14 @@ func New(t *testing.T) *App {
 	t.Parallel()
 	quick.Do(func() { auth.Cost = bcrypt.MinCost })
 	url := dbtest.New(t)
-	cfg := &config.Config{Env: "dev", BaseURL: "http://localhost", DatabaseURL: url, Secret: config.DevSecret, Zone: domain.Zone,
-		SMTP: config.SMTP{Host: "127.0.0.1", Port: 1, From: "App <no-reply@example.com>"}}
+	cfg := &config.Config{
+		Env:         "dev",
+		BaseURL:     "http://localhost",
+		DatabaseURL: url,
+		Secret:      config.DevSecret,
+		Zone:        domain.Zone,
+		SMTP:        config.SMTP{Host: "127.0.0.1", Port: 1, From: "App <no-reply@example.com>"},
+	}
 	bucket := storage.NewMemory()
 	a, err := app.OpenWith(t.Context(), cfg, slog.New(slog.DiscardHandler), bucket)
 	if err != nil {
@@ -97,7 +103,12 @@ func One[T any](a *App, sql string, args ...any) (v T) {
 // User makes a user, and returns their id.
 func (a *App) User(email string, roles ...domain.Role) string {
 	a.t.Helper()
-	id, err := a.Users.Add(a.t.Context(), Admin, users.Account{Email: email, Name: strings.Split(email, "@")[0], Password: Password, Roles: roles})
+	id, err := a.Users.Add(a.t.Context(), Admin, users.Account{
+		Email:    email,
+		Name:     strings.Split(email, "@")[0],
+		Password: Password,
+		Roles:    roles,
+	})
 	if err != nil {
 		a.t.Fatal(err)
 	}
@@ -129,7 +140,11 @@ var linkInEmail = regexp.MustCompile(`/set-password#(\S+)`)
 // PasswordLink is the secret in the last email to someone.
 func (a *App) PasswordLink(to string) string {
 	a.t.Helper()
-	text := One[string](a, `SELECT text_body FROM emails WHERE to_address = $1 ORDER BY created_at DESC LIMIT 1`, to)
+	text := One[string](
+		a,
+		`SELECT text_body FROM emails WHERE to_address = $1 ORDER BY created_at DESC LIMIT 1`,
+		to,
+	)
 	m := linkInEmail.FindStringSubmatch(text)
 	if m == nil {
 		a.t.Fatalf("no link in:\n%s", text)

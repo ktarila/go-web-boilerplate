@@ -80,10 +80,17 @@ func prepare(ctx context.Context, base, prefix string) (string, error) {
 			return err
 		}
 		defer func() {
-			_, _ = c.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock(hashtext('dbtest template'))`)
+			_, _ = c.Exec(
+				context.WithoutCancel(ctx),
+				`SELECT pg_advisory_unlock(hashtext('dbtest template'))`,
+			)
 		}()
 
-		rows, err := c.Query(ctx, `SELECT datname FROM pg_database WHERE datname LIKE $1 || '\_%'`, prefix)
+		rows, err := c.Query(
+			ctx,
+			`SELECT datname FROM pg_database WHERE datname LIKE $1 || '\_%'`,
+			prefix,
+		)
 		if err != nil {
 			return err
 		}

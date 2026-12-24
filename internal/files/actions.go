@@ -19,22 +19,38 @@ import (
 
 // Upload keeps a file of that kind, unattached. Its type is read from its
 // contents, never its name. Whoever may upload is the caller's question.
-func (f *Files) Upload(ctx context.Context, actor domain.Actor, kind Kind, name string, r io.Reader) (File, error) {
+func (f *Files) Upload(
+	ctx context.Context,
+	actor domain.Actor,
+	kind Kind,
+	name string,
+	r io.Reader,
+) (File, error) {
 	data, err := io.ReadAll(io.LimitReader(r, kind.MaxBytes+1))
 	if err != nil {
 		return File{}, fmt.Errorf("read the upload: %w", err)
 	}
 	switch {
 	case int64(len(data)) > kind.MaxBytes:
-		return File{}, domain.FieldErrors{"file": fmt.Sprintf("The %s must be at most %d MB.", kind.What, kind.MaxBytes/MB)}
+		return File{}, domain.FieldErrors{
+			"file": fmt.Sprintf("The %s must be at most %d MB.", kind.What, kind.MaxBytes/MB),
+		}
 	case len(data) == 0:
 		return File{}, domain.FieldErrors{"file": fmt.Sprintf("The %s is empty.", kind.What)}
 	}
 	contentType, ok := sniff(data, kind.Accept)
 	if !ok {
-		return File{}, domain.FieldErrors{"file": fmt.Sprintf("The %s must be %s.", kind.What, kind.Accept.words())}
+		return File{}, domain.FieldErrors{
+			"file": fmt.Sprintf("The %s must be %s.", kind.What, kind.Accept.words()),
+		}
 	}
-	row := store.File{ID: domain.NewID(), Kind: kind.Name, Name: cleanName(name, kind.What), ContentType: contentType, Size: int64(len(data))}
+	row := store.File{
+		ID:          domain.NewID(),
+		Kind:        kind.Name,
+		Name:        cleanName(name, kind.What),
+		ContentType: contentType,
+		Size:        int64(len(data)),
+	}
 	// The bytes first: a row whose bytes are missing would be a broken file,
 	// while bytes without a row are only swept away.
 	if err := f.store.Put(ctx, key(kind.Name, row.ID), contentType, bytes.NewReader(data), row.Size); err != nil {
@@ -45,7 +61,14 @@ func (f *Files) Upload(ctx context.Context, actor domain.Actor, kind Kind, name 
 		by = &actor.UserID
 	}
 	err = f.db.InTx(ctx, actor, func(q *store.Queries) error {
-		return q.InsertFile(ctx, store.InsertFileParams{ID: row.ID, Kind: row.Kind, Name: row.Name, ContentType: row.ContentType, Size: row.Size, UploadedBy: by})
+		return q.InsertFile(ctx, store.InsertFileParams{
+			ID:          row.ID,
+			Kind:        row.Kind,
+			Name:        row.Name,
+			ContentType: row.ContentType,
+			Size:        row.Size,
+			UploadedBy:  by,
+		})
 	})
 	if err != nil {
 		return File{}, err
@@ -56,7 +79,11 @@ func (f *Files) Upload(ctx context.Context, actor domain.Actor, kind Kind, name 
 
 // Open reads a file of that kind, and says to whom it is attached ("" for
 // nobody yet). The caller has already decided that the person may see it.
-func (f *Files) Open(ctx context.Context, kind Kind, id string) (io.ReadCloser, File, string, error) {
+func (f *Files) Open(
+	ctx context.Context,
+	kind Kind,
+	id string,
+) (io.ReadCloser, File, string, error) {
 	var row store.File
 	err := f.db.Read(ctx, func(q *store.Queries) (err error) {
 		row, err = q.GetFile(ctx, id)
