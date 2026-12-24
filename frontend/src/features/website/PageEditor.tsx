@@ -17,7 +17,7 @@ import { useCan } from '@/auth/can'
 import { NotAllowed } from '@/routes/ErrorPage'
 import { BlockForm } from './BlockForm'
 import { usePageActions } from './pageActions'
-import { blank, KINDS, kindOf } from './kinds'
+import { blank, kindOf, KINDS, OFFERED } from './kinds'
 import { StatePill } from './WebsitePage'
 
 type Page = Schema['Page']
@@ -243,24 +243,27 @@ function Editor({ page: start }: { page: Page }) {
         description={error('blocks') ?? 'It goes at the end; move it from there.'}
       >
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          {KINDS.map(({ kind, label, about, icon: Icon }) => (
-            <button
-              key={kind}
-              type="button"
-              onClick={() => {
-                setBlocks([...draft.blocks, blank(kind)])
-              }}
-              className="flex items-center gap-3 rounded-card bg-raised p-3 text-left transition-colors hover:bg-sunken"
-            >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-field bg-surface ">
-                <Icon className="size-4.5" aria-hidden />
-              </span>
-              <span className="min-w-0">
-                <span className="block font-semibold">{label}</span>
-                <span className="block text-[13px] text-fg-3">{about}</span>
-              </span>
-            </button>
-          ))}
+          {OFFERED.map((kind) => {
+            const { label, about, icon: Icon } = KINDS[kind]
+            return (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => {
+                  setBlocks([...draft.blocks, blank(kind)])
+                }}
+                className="flex items-center gap-3 rounded-card bg-raised p-3 text-left transition-colors hover:bg-sunken"
+              >
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-field bg-surface ">
+                  <Icon className="size-4.5" aria-hidden />
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-semibold">{label}</span>
+                  <span className="block text-[13px] text-fg-3">{about}</span>
+                </span>
+              </button>
+            )
+          })}
         </div>
       </Card>
 

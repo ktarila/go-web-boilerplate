@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, type ComponentType, type ReactNode } from 'react'
 import {
   ArrowRight,
   Award,
@@ -21,9 +21,9 @@ import type { Schema } from '@/api/client'
 import { Shapes } from '@/components/ui/Shapes'
 import { cn } from '@/lib/cn'
 import { CONTAINER, Container } from '@/components/layout/Container'
+import { contentOf, type Block, type Contents, type Kind } from './block'
 import { useSiteLink } from './site'
 
-export type Block = Schema['Block']
 export type SiteLink = Schema['SiteLink']
 export type PageContent = Schema['PageContent']
 
@@ -72,137 +72,173 @@ export function PageView({ content }: { content: PageContent }) {
   )
 }
 
-function BlockView({ block: b, first }: { block: Block; first: boolean }) {
-  if (b.hero) return <Hero {...b.hero} title={first} />
-  if (b.proof)
-    return (
-      <ul className="grid gap-px overflow-hidden rounded-card sm:auto-cols-fr sm:grid-flow-col">
-        {b.proof.items.map((p) => {
-          const Icon = ICONS[p.icon]
+interface View<K extends Kind> {
+  content: Contents[K]
+  /** It opens the page, so its heading is the page's title. */
+  first: boolean
+}
+
+/** How each kind of block looks. */
+const VIEWS: { [K in Kind]: ComponentType<View<K>> } = {
+  hero: ({ content, first }) => <Hero {...content} title={first} />,
+  proof: Proof,
+  steps: Steps,
+  features: Features,
+  stats: Stats,
+  text: Text,
+  faq: Faq,
+  action: Action,
+  callout: Callout,
+}
+
+function BlockView({ block, first }: { block: Block; first: boolean }) {
+  // The page may be newer than this version of the app, with a kind it does not know.
+  const Shown = VIEWS[block.type] as ComponentType<View<Kind>> | undefined
+  const content = contentOf(block)
+  return Shown && content ? <Shown content={content} first={first} /> : null
+}
+
+function Proof({ content: c }: View<'proof'>) {
+  return (
+    <ul className="grid gap-px overflow-hidden rounded-card sm:auto-cols-fr sm:grid-flow-col">
+      {c.items.map((p) => {
+        const Icon = ICONS[p.icon]
+        return (
+          <li key={p.title} className="flex items-start gap-3.5 bg-surface p-5">
+            <Icon className="mt-0.5 size-5 shrink-0 text-accent-text" aria-hidden />
+            <div className="min-w-0">
+              <strong className="block font-semibold">{p.title}</strong>
+              <span className="block text-[13px] text-fg-2">{p.text}</span>
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function Steps({ content: c }: View<'steps'>) {
+  return (
+    <Section heading={c.heading} text={c.text}>
+      <ol className="grid gap-2 md:grid-cols-3">
+        {c.items.map((st, i) => (
+          <li
+            key={st.title}
+            className={cn('flex flex-col rounded-card p-6 text-on-bright', bright(i))}
+          >
+            <span className="flex items-baseline gap-2">
+              <span className="text-4xl font-semibold">{i + 1}</span>
+              {st.label && <span className="text-[13px] font-semibold">{st.label}</span>}
+            </span>
+            <h3 className="mt-6 text-lg leading-snug font-semibold">{st.title}</h3>
+            <p className="mt-2 text-[15px]">{st.text}</p>
+          </li>
+        ))}
+      </ol>
+    </Section>
+  )
+}
+
+function Features({ content: c }: View<'features'>) {
+  return (
+    <Section heading={c.heading} text={c.text}>
+      <ul className="grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+        {c.items.map((f) => {
+          const Icon = ICONS[f.icon]
           return (
-            <li key={p.title} className="flex items-start gap-3.5 bg-surface p-5">
-              <Icon className="mt-0.5 size-5 shrink-0 text-accent-text" aria-hidden />
-              <div className="min-w-0">
-                <strong className="block font-semibold">{p.title}</strong>
-                <span className="block text-[13px] text-fg-2">{p.text}</span>
-              </div>
+            <li key={f.title} className="border-t-2 border-ink pt-4">
+              <Icon className="size-5 text-accent-text" aria-hidden />
+              <h3 className="mt-3 text-[17px] font-semibold">{f.title}</h3>
+              <p className="mt-1 text-[15px] text-fg-2">{f.text}</p>
             </li>
           )
         })}
       </ul>
-    )
-  if (b.steps)
-    return (
-      <Section heading={b.steps.heading} text={b.steps.text}>
-        <ol className="grid gap-2 md:grid-cols-3">
-          {b.steps.items.map((st, i) => (
-            <li
-              key={st.title}
-              className={cn('flex flex-col rounded-card p-6 text-on-bright', bright(i))}
-            >
-              <span className="flex items-baseline gap-2">
-                <span className="text-4xl font-semibold">{i + 1}</span>
-                {st.label && <span className="text-[13px] font-semibold">{st.label}</span>}
-              </span>
-              <h3 className="mt-6 text-lg leading-snug font-semibold">{st.title}</h3>
-              <p className="mt-2 text-[15px]">{st.text}</p>
-            </li>
-          ))}
-        </ol>
-      </Section>
-    )
-  if (b.features)
-    return (
-      <Section heading={b.features.heading} text={b.features.text}>
-        <ul className="grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-          {b.features.items.map((f) => {
-            const Icon = ICONS[f.icon]
-            return (
-              <li key={f.title} className="border-t-2 border-ink pt-4">
-                <Icon className="size-5 text-accent-text" aria-hidden />
-                <h3 className="mt-3 text-[17px] font-semibold">{f.title}</h3>
-                <p className="mt-1 text-[15px] text-fg-2">{f.text}</p>
-              </li>
-            )
-          })}
-        </ul>
-      </Section>
-    )
-  if (b.stats)
-    return (
-      <Section heading={b.stats.heading}>
-        <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-          {b.stats.items.map((s, i) => (
-            <div
-              key={s.label}
-              className={cn('flex flex-col-reverse rounded-card p-5 text-on-bright', bright(i))}
-            >
-              <dt className="mt-1 text-[15px]">{s.label}</dt>
-              <dd className="text-4xl leading-tight font-semibold">{s.value}</dd>
-            </div>
-          ))}
-        </dl>
-      </Section>
-    )
-  if (b.text)
-    return (
-      // Cleaned by the server before it was saved.
-      <div
-        className="rich mx-auto w-full max-w-3xl rounded-card bg-surface p-6 sm:p-10"
-        dangerouslySetInnerHTML={{ __html: b.text.html }}
-      />
-    )
-  if (b.faq)
-    return (
-      <Section heading={b.faq.heading}>
-        <div className="flex max-w-3xl flex-col gap-1">
-          {b.faq.items.map((q) => (
-            <details key={q.question} className="group rounded-field bg-surface">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-field px-5 py-4 text-base font-semibold hover:text-accent-text [&::-webkit-details-marker]:hidden">
-                {q.question}
-                <Plus
-                  className="size-5 shrink-0 text-accent-text transition-transform group-open:rotate-45"
-                  aria-hidden
-                />
-              </summary>
-              <p className="px-5 pb-5 text-[15px] whitespace-pre-line text-fg-2">{q.answer}</p>
-            </details>
-          ))}
-        </div>
-      </Section>
-    )
-  if (b.action)
-    return (
-      <section className="flex flex-wrap items-center justify-between gap-6 rounded-card bg-cobalt px-6 py-10 text-on-cobalt sm:px-10">
-        <div className="max-w-2xl">
-          <h2 className="text-2xl font-semibold sm:text-[28px]">{b.action.heading}</h2>
-          {b.action.text && <p className="mt-2 text-[15px]">{b.action.text}</p>}
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <SiteButton link={b.action.button} on="cobalt" />
-          {b.action.secondary && <SiteButton link={b.action.secondary} on="cobalt" quiet />}
-        </div>
-      </section>
-    )
-  if (b.callout) {
-    const warning = b.callout.tone === 'warning'
-    const Icon = warning ? TriangleAlert : Info
-    return (
-      <aside
-        className={cn(
-          'mx-auto flex w-full max-w-3xl gap-4 rounded-card border-l-4 border-current p-5 sm:p-6',
-          warning ? 'bg-warn-soft text-warn-text' : 'bg-info-soft text-info-text',
-        )}
-      >
-        <Icon className="mt-0.5 size-5 shrink-0" aria-hidden />
-        <div className="min-w-0">
-          {b.callout.title && <h2 className="font-semibold">{b.callout.title}</h2>}
-          <p className="text-[15px] whitespace-pre-line">{b.callout.text}</p>
-        </div>
-      </aside>
-    )
-  }
-  return null // a kind this version does not know
+    </Section>
+  )
+}
+
+function Stats({ content: c }: View<'stats'>) {
+  return (
+    <Section heading={c.heading}>
+      <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {c.items.map((s, i) => (
+          <div
+            key={s.label}
+            className={cn('flex flex-col-reverse rounded-card p-5 text-on-bright', bright(i))}
+          >
+            <dt className="mt-1 text-[15px]">{s.label}</dt>
+            <dd className="text-4xl leading-tight font-semibold">{s.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </Section>
+  )
+}
+
+function Text({ content: c }: View<'text'>) {
+  return (
+    // Cleaned by the server before it was saved.
+    <div
+      className="rich mx-auto w-full max-w-3xl rounded-card bg-surface p-6 sm:p-10"
+      dangerouslySetInnerHTML={{ __html: c.html }}
+    />
+  )
+}
+
+function Faq({ content: c }: View<'faq'>) {
+  return (
+    <Section heading={c.heading}>
+      <div className="flex max-w-3xl flex-col gap-1">
+        {c.items.map((q) => (
+          <details key={q.question} className="group rounded-field bg-surface">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-field px-5 py-4 text-base font-semibold hover:text-accent-text [&::-webkit-details-marker]:hidden">
+              {q.question}
+              <Plus
+                className="size-5 shrink-0 text-accent-text transition-transform group-open:rotate-45"
+                aria-hidden
+              />
+            </summary>
+            <p className="px-5 pb-5 text-[15px] whitespace-pre-line text-fg-2">{q.answer}</p>
+          </details>
+        ))}
+      </div>
+    </Section>
+  )
+}
+
+function Action({ content: c }: View<'action'>) {
+  return (
+    <section className="flex flex-wrap items-center justify-between gap-6 rounded-card bg-cobalt px-6 py-10 text-on-cobalt sm:px-10">
+      <div className="max-w-2xl">
+        <h2 className="text-2xl font-semibold sm:text-[28px]">{c.heading}</h2>
+        {c.text && <p className="mt-2 text-[15px]">{c.text}</p>}
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <SiteButton link={c.button} on="cobalt" />
+        {c.secondary && <SiteButton link={c.secondary} on="cobalt" quiet />}
+      </div>
+    </section>
+  )
+}
+
+function Callout({ content: c }: View<'callout'>) {
+  const warning = c.tone === 'warning'
+  const Icon = warning ? TriangleAlert : Info
+  return (
+    <aside
+      className={cn(
+        'mx-auto flex w-full max-w-3xl gap-4 rounded-card border-l-4 border-current p-5 sm:p-6',
+        warning ? 'bg-warn-soft text-warn-text' : 'bg-info-soft text-info-text',
+      )}
+    >
+      <Icon className="mt-0.5 size-5 shrink-0" aria-hidden />
+      <div className="min-w-0">
+        {c.title && <h2 className="font-semibold">{c.title}</h2>}
+        <p className="text-[15px] whitespace-pre-line">{c.text}</p>
+      </div>
+    </aside>
+  )
 }
 
 /** The bright blocks, in turn. */

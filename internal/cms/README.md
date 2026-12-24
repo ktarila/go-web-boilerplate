@@ -22,8 +22,9 @@ saved, and the React types are generated from these structs.
 
 **To add a type of block:**
 
-1. In `blocks.go`, add a struct with a `check` method, a field on `Block`, its name in the `enum` tag,
-   and a line in `contents`.
-2. Run `make openapi`, which generates the React types.
-3. In React, add its appearance (`features/site/Blocks.tsx`), its form
-   (`features/website/BlockForm.tsx`), and an empty block to start from (`kinds.ts`).
+1. In `blocks.go`, add a struct with a `check` method, a field on `Block`, and its name in the `enum` tag.
+   The number of items that a list may have is written in its `count` tag.
+2. Run `make openapi`, which generates the React types and limits.
+3. In React, `make web-check` now reports the three places that need the new type: its appearance
+   (`VIEWS` in `features/site/Blocks.tsx`), its form (`FORMS` in `features/website/BlockForm.tsx`), and its name
+   and an empty block to start from (`KINDS` in `features/website/kinds.ts`).

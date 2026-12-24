@@ -12,6 +12,7 @@
 //   - a field is required unless its json tag says omitempty;
 //   - a pointer is nullable (T | null), so optional values are explicit;
 //   - `enum:"a,b,c"` on a string field becomes an enum;
+//   - `count:"1,4"` on a list becomes minItems and maxItems;
 //   - decimal.Decimal is a string in format "decimal" — money never travels
 //     as a float.
 package apidoc
@@ -31,6 +32,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/ktarila/go-web-boilerplate/internal/server/route"
+	"github.com/ktarila/go-web-boilerplate/internal/validate"
 )
 
 // Info is the document's title and version.
@@ -294,6 +296,13 @@ func (g *gen) fields(t reflect.Type, props map[string]any, required *[]string) e
 		}
 		if enum := f.Tag.Get("enum"); enum != "" {
 			s = withEnum(s, strings.Split(enum, ","))
+		}
+		if tag, ok := f.Tag.Lookup("count"); ok {
+			least, most, err := validate.Limits(tag)
+			if err != nil {
+				return fmt.Errorf("%s.%s: %w", t.Name(), f.Name, err)
+			}
+			s["minItems"], s["maxItems"] = least, most
 		}
 		props[name] = s
 		if !strings.Contains(opts, "omitempty") {

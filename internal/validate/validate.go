@@ -13,6 +13,7 @@ package validate
 import (
 	"fmt"
 	"net/mail"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -128,6 +129,34 @@ func (v *Validator) Count(field string, n, least, most int) {
 	case n > most:
 		v.Add(field, fmt.Sprintf("Keep this to %d.", most))
 	}
+}
+
+// Counts checks each list in the struct s points to against its count tag,
+// such as `count:"1,4"`. The tag is also in the API's description, and from
+// there in the React app, so a limit is written once.
+func (v *Validator) Counts(s any) {
+	at := reflect.ValueOf(s).Elem()
+	for i := range at.NumField() {
+		field := at.Type().Field(i)
+		tag, ok := field.Tag.Lookup("count")
+		if !ok {
+			continue
+		}
+		least, most, err := Limits(tag)
+		if err != nil {
+			panic(fmt.Sprintf("%s.%s: %v", at.Type(), field.Name, err))
+		}
+		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		v.Count(name, at.Field(i).Len(), least, most)
+	}
+}
+
+// Limits reads a count tag.
+func Limits(tag string) (least, most int, err error) {
+	if _, err := fmt.Sscanf(tag, "%d,%d", &least, &most); err != nil || least > most {
+		return 0, 0, fmt.Errorf("the count %q is not a least and a most, such as 1,4", tag)
+	}
+	return least, most, nil
 }
 
 // Has reports whether something is wrong with a field already.

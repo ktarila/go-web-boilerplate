@@ -117,7 +117,7 @@ These fail without a compile error:
 - **Add AI attribution** to commits or pull requests.
 - **Widen who may do something** without a yes. Recommend it instead.
 - **Edit generated code:** `internal/store/*.go`, `api/openapi.json`,
-  `frontend/src/api/schema.d.ts`.
+  `frontend/src/api/schema.d.ts` and `limits.ts`.
 
 ## Done means
 

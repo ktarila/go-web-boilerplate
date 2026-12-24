@@ -1,6 +1,7 @@
 # api
 
-This folder contains the API client. `schema.d.ts` is generated from the Go routes by `make openapi` and should not be edited.
+This folder contains the API client. `schema.d.ts` and `limits.ts` are generated from the Go routes by `make openapi` and
+should not be edited. `MOST` in `limits.ts` holds the number of items that a list may have, from its `count` tag in Go.
 
 ```ts
 const tickets = useQuery({

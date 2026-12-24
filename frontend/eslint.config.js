@@ -6,7 +6,7 @@ import jsxA11y from 'eslint-plugin-jsx-a11y'
 import prettier from 'eslint-config-prettier'
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'public', 'src/api/schema.d.ts'] },
+  { ignores: ['dist', 'coverage', 'public', 'src/api/schema.d.ts', 'limits.mjs'] },
 
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,

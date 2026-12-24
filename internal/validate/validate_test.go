@@ -61,3 +61,23 @@ func TestAValidatorGathersEveryFieldAndTidies(t *testing.T) {
 		t.Errorf("nothing wrong, but: %v", err)
 	}
 }
+
+func TestAListSaysHowManyItMayHoldInItsTag(t *testing.T) {
+	type form struct {
+		Name  string   `json:"name"`
+		Lines []string `json:"lines,omitempty" count:"1,2"`
+	}
+	for n, wrong := range map[int]string{0: "Add at least 1.", 1: "", 2: "", 3: "Keep this to 2."} {
+		v := validate.New()
+		v.At("order").Counts(&form{Lines: make([]string, n)})
+		var fields domain.FieldErrors
+		if errors.As(v.Err(), &fields); fields["order.lines"] != wrong {
+			t.Errorf("%d lines: %v", n, fields)
+		}
+	}
+	for _, tag := range []string{"", "4", "4,1", "a,b"} {
+		if _, _, err := validate.Limits(tag); err == nil {
+			t.Errorf("the tag %q is taken", tag)
+		}
+	}
+}

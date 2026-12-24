@@ -3,6 +3,7 @@ package cms
 import (
 	"fmt"
 	"net/url"
+	"reflect"
 	"regexp"
 	"strings"
 
@@ -58,7 +59,7 @@ type HeroCard struct {
 	Title  string `json:"title"`
 	// Badge is a small status, such as "Now open". Optional.
 	Badge  string      `json:"badge"`
-	Points []HeroPoint `json:"points"`
+	Points []HeroPoint `json:"points" count:"1,4"`
 }
 
 // HeroPoint is one numbered point in HeroCard.
@@ -69,14 +70,14 @@ type HeroPoint struct {
 
 // ProofBlock is a strip of short reassurances under a hero, each with an icon.
 type ProofBlock struct {
-	Items []Feature `json:"items"`
+	Items []Feature `json:"items" count:"1,4"`
 }
 
 // StepsBlock is numbered steps, each a card: "01 / SIGN UP".
 type StepsBlock struct {
 	Heading string    `json:"heading"`
 	Text    string    `json:"text"`
-	Items   []HowStep `json:"items"`
+	Items   []HowStep `json:"items" count:"1,6"`
 }
 
 // HowStep is one step in StepsBlock.
@@ -91,7 +92,7 @@ type HowStep struct {
 type FeaturesBlock struct {
 	Heading string    `json:"heading"`
 	Text    string    `json:"text"`
-	Items   []Feature `json:"items"`
+	Items   []Feature `json:"items" count:"1,12"`
 }
 
 // Feature is one point in FeaturesBlock.
@@ -104,7 +105,7 @@ type Feature struct {
 // StatsBlock is a row of figures.
 type StatsBlock struct {
 	Heading string `json:"heading"`
-	Items   []Stat `json:"items"`
+	Items   []Stat `json:"items" count:"1,6"`
 }
 
 // Stat is one figure in StatsBlock.
@@ -121,7 +122,7 @@ type TextBlock struct {
 // FAQBlock is questions and their answers.
 type FAQBlock struct {
 	Heading string     `json:"heading"`
-	Items   []Question `json:"items"`
+	Items   []Question `json:"items" count:"1,30"`
 }
 
 // Question is one question in FAQBlock, and its answer in plain words.
@@ -199,39 +200,19 @@ func goodHref(href string) string {
 }
 
 // content is what every kind of block can do: tidy itself, and say what is
-// wrong. To add a kind, write its struct and its check, and give it a line
-// in contents.
+// wrong. To add a kind, write its struct and its check, and give Block a field
+// for it, named in the enum of Type.
 type content interface{ check(checker) }
 
 // contents is what the block holds, by type. A sound block holds one.
 func (b *Block) contents() map[string]content {
 	out := map[string]content{}
-	if b.Hero != nil {
-		out["hero"] = b.Hero
-	}
-	if b.Proof != nil {
-		out["proof"] = b.Proof
-	}
-	if b.Steps != nil {
-		out["steps"] = b.Steps
-	}
-	if b.Features != nil {
-		out["features"] = b.Features
-	}
-	if b.Stats != nil {
-		out["stats"] = b.Stats
-	}
-	if b.Text != nil {
-		out["text"] = b.Text
-	}
-	if b.FAQ != nil {
-		out["faq"] = b.FAQ
-	}
-	if b.Action != nil {
-		out["action"] = b.Action
-	}
-	if b.Callout != nil {
-		out["callout"] = b.Callout
+	at := reflect.ValueOf(b).Elem()
+	for i := range at.NumField() {
+		if c, ok := at.Field(i).Interface().(content); ok && !at.Field(i).IsNil() {
+			name, _, _ := strings.Cut(at.Type().Field(i).Tag.Get("json"), ",")
+			out[name] = c
+		}
 	}
 	return out
 }
@@ -282,7 +263,7 @@ func (k *HeroCard) check(c checker) {
 	c.Text("kicker", &k.Kicker, validate.Max(60))
 	c.Text("title", &k.Title, validate.Required, validate.Max(80))
 	c.Text("badge", &k.Badge, validate.Max(40))
-	c.Count("points", len(k.Points), 1, 4)
+	c.Counts(k)
 	for i := range k.Points {
 		at := fmt.Sprintf("points.%d.", i)
 		c.Text(at+"title", &k.Points[i].Title, validate.Required, validate.Max(60))
@@ -297,7 +278,7 @@ func (f *Feature) check(c checker, title, text int) {
 }
 
 func (p *ProofBlock) check(c checker) {
-	c.Count("items", len(p.Items), 1, 4)
+	c.Counts(p)
 	for i := range p.Items {
 		p.Items[i].check(c.at(fmt.Sprintf("items.%d", i)), 60, 120)
 	}
@@ -306,7 +287,7 @@ func (p *ProofBlock) check(c checker) {
 func (s *StepsBlock) check(c checker) {
 	c.Text("heading", &s.Heading, validate.Required, validate.Max(120))
 	c.Text("text", &s.Text, validate.Max(300))
-	c.Count("items", len(s.Items), 1, 6)
+	c.Counts(s)
 	for i := range s.Items {
 		at := fmt.Sprintf("items.%d.", i)
 		c.Text(at+"label", &s.Items[i].Label, validate.Max(20))
@@ -318,7 +299,7 @@ func (s *StepsBlock) check(c checker) {
 func (f *FeaturesBlock) check(c checker) {
 	c.Text("heading", &f.Heading, validate.Required, validate.Max(120))
 	c.Text("text", &f.Text, validate.Max(300))
-	c.Count("items", len(f.Items), 1, 12)
+	c.Counts(f)
 	for i := range f.Items {
 		f.Items[i].check(c.at(fmt.Sprintf("items.%d", i)), 80, 300)
 	}
@@ -326,7 +307,7 @@ func (f *FeaturesBlock) check(c checker) {
 
 func (s *StatsBlock) check(c checker) {
 	c.Text("heading", &s.Heading, validate.Max(120))
-	c.Count("items", len(s.Items), 1, 6)
+	c.Counts(s)
 	for i := range s.Items {
 		at := fmt.Sprintf("items.%d.", i)
 		c.Text(at+"value", &s.Items[i].Value, validate.Required, validate.Max(20))
@@ -345,7 +326,7 @@ func (t *TextBlock) check(c checker) {
 
 func (f *FAQBlock) check(c checker) {
 	c.Text("heading", &f.Heading, validate.Required, validate.Max(120))
-	c.Count("items", len(f.Items), 1, 30)
+	c.Counts(f)
 	for i := range f.Items {
 		at := fmt.Sprintf("items.%d.", i)
 		c.Text(at+"question", &f.Items[i].Question, validate.Required, validate.Max(200))

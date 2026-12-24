@@ -18,7 +18,7 @@ if err := v.Err(); err != nil {
 | `NotBlank` | `Required` |
 | `Length` | `Min`, `Max` |
 | `Email`, `Choice`, `Regex` | `Email`, `OneOf`, `Matches` |
-| `Count` | `v.Count` |
+| `Count` | `v.Count`, or `v.Counts` for a list with a `count:"1,4"` tag, which the React app also reads |
 | `Valid`, on a collection | `v.At("items.2")` |
 | `Callback` | an `if` statement and `v.Add(field, message)` |
 

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, FilePlus2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { api, body, type Schema } from '@/api/client'
+import { MOST } from '@/api/limits'
 import { ApiProblem } from '@/api/problem'
 import { fieldError, message } from '@/api/query-client'
 import { useCan } from '@/auth/can'
@@ -234,10 +235,10 @@ function SiteForm({ site }: { site: Schema['Site'] }) {
       <div className="grid gap-5 lg:grid-cols-2">
         <Links
           name="Header links"
-          hint="Beside the name. At most 6."
+          hint={`Beside the name. At most ${String(MOST.Site.header)}.`}
           where="header"
           links={edit.header}
-          most={6}
+          most={MOST.Site.header}
           error={error}
           onChange={(header) => {
             setEdit({ ...edit, header })
@@ -245,10 +246,10 @@ function SiteForm({ site }: { site: Schema['Site'] }) {
         />
         <Links
           name="Footer links"
-          hint="At the foot of every page. At most 12."
+          hint={`At the foot of every page. At most ${String(MOST.Site.footer)}.`}
           where="footer"
           links={edit.footer}
-          most={12}
+          most={MOST.Site.footer}
           error={error}
           onChange={(footer) => {
             setEdit({ ...edit, footer })

@@ -626,6 +626,8 @@
             "items": {
               "$ref": "#/components/schemas/Question"
             },
+            "maxItems": 30,
+            "minItems": 1,
             "type": "array"
           }
         },
@@ -677,6 +679,8 @@
             "items": {
               "$ref": "#/components/schemas/Feature"
             },
+            "maxItems": 12,
+            "minItems": 1,
             "type": "array"
           },
           "text": {
@@ -808,6 +812,8 @@
             "items": {
               "$ref": "#/components/schemas/HeroPoint"
             },
+            "maxItems": 4,
+            "minItems": 1,
             "type": "array"
           },
           "title": {
@@ -1574,6 +1580,8 @@
             "items": {
               "$ref": "#/components/schemas/Feature"
             },
+            "maxItems": 4,
+            "minItems": 1,
             "type": "array"
           }
         },
@@ -1761,12 +1769,16 @@
             "items": {
               "$ref": "#/components/schemas/SiteLink"
             },
+            "maxItems": 12,
+            "minItems": 0,
             "type": "array"
           },
           "header": {
             "items": {
               "$ref": "#/components/schemas/SiteLink"
             },
+            "maxItems": 6,
+            "minItems": 0,
             "type": "array"
           },
           "note": {
@@ -1834,6 +1846,8 @@
             "items": {
               "$ref": "#/components/schemas/Stat"
             },
+            "maxItems": 6,
+            "minItems": 1,
             "type": "array"
           }
         },
@@ -1853,6 +1867,8 @@
             "items": {
               "$ref": "#/components/schemas/HowStep"
             },
+            "maxItems": 6,
+            "minItems": 1,
             "type": "array"
           },
           "text": {
