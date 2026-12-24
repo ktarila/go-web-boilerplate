@@ -13,6 +13,7 @@ func TestWhoHearsWhat(t *testing.T) {
 		{Name: "users", Heard: domain.HeardBy(domain.RoleAdmin).AndOwner("me")},
 		{Name: "exports", Heard: domain.Nobody.AndOwner("exports")},
 		{Name: "settings", Heard: domain.Everyone},
+		{Name: "drafts", Heard: domain.HeardBy(domain.RoleEditor)},
 		{Name: "secrets"},
 	})
 	for _, c := range []struct {
@@ -27,6 +28,8 @@ func TestWhoHearsWhat(t *testing.T) {
 		{admin, Event{"exports", "s"}, Event{}, false},
 		{staff, Event{"exports", "s"}, Event{Topic: "exports"}, true},
 		{domain.Command("x"), Event{"exports", ""}, Event{}, false}, // nobody's
+		{admin, Event{"drafts", "1"}, Event{"drafts", "1"}, true},   // an admin is an editor too
+		{staff, Event{"drafts", "1"}, Event{}, false},
 		{admin, Event{"secrets", "1"}, Event{}, false},
 		{staff, Event{"settings", "k"}, Event{"settings", "k"}, true},
 		{domain.Web("n", nil), Event{"ping", ""}, Event{"ping", ""}, true}, // signed in, with no roles
