@@ -9,6 +9,9 @@ name are requested again. A page is therefore updated automatically if its query
 queryKey: ['tickets', id]
 ```
 
+A page that also shows rows of a second table needs a line in `collect`, in `live.ts`. For example, a change to `ticket_replies` requests
+`tickets` again, because a ticket's page shows its replies.
+
 `sse.ts` reads the stream. The browser's `EventSource` is not used because it cannot send an `Authorization` header.
 
 The server side is in [`internal/live`](../../../internal/live).

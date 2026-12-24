@@ -72,6 +72,9 @@ const collect = (queryClient: QueryClient): ((topic: string) => void) => {
       void queryClient.invalidateQueries({ queryKey: ['overview'] }) // counts everything
       // A spreadsheet's progress is in its job; the page showing it asks again as the job moves.
       if (topics.has('jobs')) void queryClient.invalidateQueries({ queryKey: ['exports'] })
+      // A ticket's page shows its replies, which are a table of their own.
+      if (topics.has('ticket_replies'))
+        void queryClient.invalidateQueries({ queryKey: ['tickets'] })
       // Settings also show on every page, such as the app's name.
       if (topics.has('settings')) void queryClient.invalidateQueries({ queryKey: ['app'] })
       topics.clear()

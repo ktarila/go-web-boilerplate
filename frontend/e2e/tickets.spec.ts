@@ -31,6 +31,15 @@ test('a ticket is opened, answered and closed', async ({ page, browser }, info) 
   await expect(page.getByText('Have you tried water?')).toBeVisible()
   await expect(page.getByText('Answered', { exact: true })).toBeVisible()
 
+  // The member's first reply reopens the ticket. The second changes nothing about it, and as
+  // nobody has the ticket nobody is notified, but the agent's open page brings that one too.
+  for (const text of ['It is out now.', 'No, it is back.']) {
+    await page.getByLabel('Your reply').fill(text)
+    await page.getByRole('button', { name: 'Send reply' }).click()
+    await expect(agent.getByText(text)).toBeVisible()
+    await expect(page.getByLabel('Your reply')).toHaveValue('')
+  }
+
   await agent.getByRole('button', { name: 'Close ticket' }).click()
   await expect(agent.getByText('The ticket is now closed.')).toBeVisible()
   await expect(page.getByText('Closed', { exact: true })).toBeVisible()
