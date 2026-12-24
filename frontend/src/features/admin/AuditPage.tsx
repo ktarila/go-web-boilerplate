@@ -60,7 +60,7 @@ export function AuditPage() {
                   { value: '', label: 'About anything' },
                   ...Object.entries(subjects).map(([name, label]) => ({
                     value: name,
-                    label: `${label}s`,
+                    label,
                   })),
                 ]}
               />

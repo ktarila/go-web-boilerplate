@@ -5,6 +5,8 @@ package audit
 
 import (
 	"context"
+	"slices"
+	"strings"
 
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
 	"github.com/ktarila/go-web-boilerplate/internal/store"
@@ -31,7 +33,7 @@ func (l *Log) Search(ctx context.Context, actor domain.Actor, s Search) (domain.
 	return domain.NewPage(out, total, s.Paging), err
 }
 
-// Subjects is what the log can be about, as the page's filter offers them.
+// Subjects is what the log can be about, by name, as the page's filter offers them.
 // Admins only.
 func (l *Log) Subjects(actor domain.Actor) ([]Subject, error) {
 	if !actor.Is(domain.RoleAdmin) {
@@ -43,5 +45,6 @@ func (l *Log) Subjects(actor domain.Actor) ([]Subject, error) {
 			out = append(out, Subject{t.Name, t.Label})
 		}
 	}
+	slices.SortFunc(out, func(a, b Subject) int { return strings.Compare(a.Label, b.Label) })
 	return out, nil
 }
