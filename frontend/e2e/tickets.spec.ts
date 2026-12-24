@@ -32,6 +32,7 @@ test('a ticket is opened, answered and closed', async ({ page, browser }, info) 
   await expect(page.getByText('Answered', { exact: true })).toBeVisible()
 
   await agent.getByRole('button', { name: 'Close ticket' }).click()
+  await expect(agent.getByText('The ticket is now closed.')).toBeVisible()
   await expect(page.getByText('Closed', { exact: true })).toBeVisible()
   await other.close()
 })
@@ -42,4 +43,23 @@ test('the list becomes a spreadsheet', async ({ page }) => {
   const waiting = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download' }).first().click({ timeout: 20_000 })
   expect((await waiting).suggestedFilename()).toMatch(/\.xlsx$/)
+})
+
+test('the dashboard shows the latest five', async ({ page }) => {
+  await signIn(page, 'member@example.com', '/app/tickets')
+  // With the three samples, that is one more than it shows.
+  for (const n of ['first', 'second', 'third']) {
+    await page.getByRole('button', { name: 'Open a ticket' }).click()
+    const form = page.getByRole('dialog')
+    await form.getByLabel('Title').fill(`The ${n} of several`)
+    await form.getByLabel('Details').fill('To fill the list.')
+    await form.getByRole('button', { name: 'Open the ticket' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: `The ${n} of several` })).toBeVisible()
+    await page.goto('/app/tickets')
+  }
+  await page.goto('/app')
+  const latest = page.locator('section', {
+    has: page.getByRole('heading', { name: 'Latest tickets' }),
+  })
+  await expect(latest.getByRole('listitem')).toHaveCount(5)
 })
