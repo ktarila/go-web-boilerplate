@@ -1,0 +1,4 @@
+# Commits that only lay the code out, for git blame to look past.
+# GitHub does by itself; for your own git:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+3c7a0b36aaf5edf0052127c169bce09a12313daa
