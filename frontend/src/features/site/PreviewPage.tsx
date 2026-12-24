@@ -4,15 +4,14 @@ import { Link, useParams } from 'react-router'
 import { api, body } from '@/api/client'
 import { Container } from '@/components/layout/Container'
 import { Loaded } from '@/components/ui/Loaded'
-import { useMe } from '@/auth/me'
+import { useCan } from '@/auth/can'
 import { NotAllowed } from '@/routes/ErrorPage'
-import { canEditWebsite } from '@/components/layout/menu'
 import { Titled } from './SitePage'
 
 /** A page's draft, as it will look once published. Only its editors see it. */
 export function PreviewPage() {
   const { id = '' } = useParams()
-  const allowed = canEditWebsite(useMe().roles)
+  const allowed = useCan('listPages')
   const page = useQuery({
     queryKey: ['cms_pages', id],
     queryFn: () => body(api.GET('/api/v1/cms/pages/{id}', { params: { path: { id } } })),

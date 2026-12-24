@@ -70,6 +70,7 @@ export const sections = ({ can }: { can: string[] }): Section[] =>
     items: section.items.filter((i) => !i.needs || can.includes(i.needs)),
   })).filter((section) => section.items.length > 0)
 
-/** Editors, and admins, who may do all they may. */
-export const canEditWebsite = (roles: string[]): boolean =>
-  roles.includes('editor') || roles.includes('admin')
+/** What the page at an address is for, or a page under it; undefined for one not in the menu. */
+export const neededAt = (path: string): Operation | undefined =>
+  MENU.flatMap((section) => section.items).find((i) => i.needs && `${path}/`.startsWith(`${i.to}/`))
+    ?.needs

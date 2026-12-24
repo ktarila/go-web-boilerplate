@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Moon, Search, Settings, UserPlus, UserRound, type LucideIcon } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { api, body } from '@/api/client'
+import { useCan } from '@/auth/can'
 import { useMe } from '@/auth/me'
 import { sections } from '@/components/layout/menu'
 import { Tile } from '@/components/ui/Tile'
@@ -28,8 +29,9 @@ export function GlobalSearch({ onClose }: { onClose: () => void }) {
   const typed = text.trim().toLowerCase()
   const asked = useSettled(typed)
   const me = useMe()
-  const { roles } = me
-  const admin = roles.includes('admin')
+  const findsPeople = useCan('listUsers')
+  const findsSettings = useCan('listSettings')
+  const addsUsers = useCan('addUser')
   const navigate = useNavigate()
   useEffect(() => {
     const dialog = ref.current
@@ -48,13 +50,13 @@ export function GlobalSearch({ onClose }: { onClose: () => void }) {
     queryKey: ['users', 'search', asked],
     queryFn: () =>
       body(api.GET('/api/v1/admin/users', { params: { query: { search: asked, size: 10 } } })),
-    enabled: admin && asked !== '',
+    enabled: findsPeople && asked !== '',
     placeholderData: keepPreviousData,
   })
   const settings = useQuery({
     queryKey: ['settings'],
     queryFn: () => body(api.GET('/api/v1/admin/settings')),
-    enabled: admin && asked !== '',
+    enabled: findsSettings && asked !== '',
   })
 
   const open = (to: string) => () => {
@@ -66,7 +68,7 @@ export function GlobalSearch({ onClose }: { onClose: () => void }) {
     { to: '/app/account', label: 'My account', icon: UserRound },
   ].map(({ to, label, icon }): Found => ({ id: to, label, icon, go: open(to) }))
   const actions: Found[] = [
-    ...(admin
+    ...(addsUsers
       ? [
           {
             id: 'add',
@@ -111,7 +113,7 @@ export function GlobalSearch({ onClose }: { onClose: () => void }) {
         })),
     },
   ].filter((g) => g.items.length > 0)
-  const waiting = admin && typed !== '' && (asked !== typed || people.isFetching)
+  const waiting = findsPeople && typed !== '' && (asked !== typed || people.isFetching)
 
   return (
     <dialog
@@ -137,7 +139,9 @@ export function GlobalSearch({ onClose }: { onClose: () => void }) {
           />
           <Autocomplete.Input
             aria-label="Search everything"
-            placeholder={admin ? 'Search pages, people and settings' : 'Search'}
+            placeholder={
+              findsPeople && findsSettings ? 'Search pages, people and settings' : 'Search'
+            }
             className="h-13 w-full bg-transparent pr-4 pl-11 text-base outline-none placeholder:text-fg-3"
           />
         </div>

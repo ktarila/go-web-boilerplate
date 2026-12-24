@@ -5,8 +5,7 @@ import { useNavigate } from 'react-router'
 import { api, body, type Schema } from '@/api/client'
 import { ApiProblem } from '@/api/problem'
 import { fieldError, message } from '@/api/query-client'
-import { useMe } from '@/auth/me'
-import { canEditWebsite } from '@/components/layout/menu'
+import { useCan } from '@/auth/can'
 import { Action } from '@/components/ui/Action'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
@@ -39,7 +38,7 @@ export function StatePill({ state }: { state: Summary['state'] }) {
 
 /** The website's pages, and the links every page shares. */
 export function WebsitePage() {
-  const allowed = canEditWebsite(useMe().roles)
+  const allowed = useCan('listPages')
   const [adding, setAdding] = useState(false)
   const pages = useQuery({
     queryKey: ['cms_pages'],
