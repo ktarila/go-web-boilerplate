@@ -43,10 +43,10 @@ export function CardList<T>({
   /** Where clicking the card (not a button or link in it) goes. */
   rowTo?: (row: T) => string
   /** Where the rows are in a longer list. Without it, they are the whole list. */
-  page?: { page: number; size: number; total: number; prefix?: string } | undefined
+  page?: { page: number; size: number; total: number } | undefined
 }) {
   const navigate = useNavigate()
-  const { page: at, size, set } = useFilters(given?.prefix)
+  const { page: at, size, set } = useFilters()
   const here = { page: at, size: size || 25, total: rows.length }
   const page = given ?? here
   const shown = given ? rows : rows.slice((here.page - 1) * here.size, here.page * here.size)
@@ -59,7 +59,7 @@ export function CardList<T>({
             <Button
               variant="outline"
               onClick={() => {
-                set(`${given?.prefix ?? ''}page`, '')
+                set('page', '')
               }}
             >
               Go to the first page

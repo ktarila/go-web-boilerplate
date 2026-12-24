@@ -27,8 +27,6 @@ interface Page {
   page: number
   size: number
   total: number
-  /** The list's own prefix in the URL, if it is not the page's only one. */
-  prefix?: string
 }
 
 /**
@@ -269,12 +267,12 @@ export const pageNumbers = (page: number, last: number): number[] => {
 const STEP =
   'flex size-11 items-center justify-center rounded-field text-[13px] font-semibold tabular-nums transition-colors hover:bg-sunken disabled:cursor-not-allowed disabled:opacity-50 sm:size-9'
 
-export function Pager({ page, size, total, prefix = '' }: Page) {
-  const { set } = useFilters(prefix)
+export function Pager({ page, size, total }: Page) {
+  const { set } = useFilters()
   const [, setParams] = useSearchParams()
   const go = (to: number) => () => {
     setParams((params) => {
-      params.set(`${prefix}page`, String(to))
+      params.set('page', String(to))
       return params
     })
   }
@@ -295,7 +293,7 @@ export function Pager({ page, size, total, prefix = '' }: Page) {
                 className={CHOICE}
                 value={String(size)}
                 onChange={(value) => {
-                  set(`${prefix}size`, value)
+                  set('size', value)
                 }}
                 options={SIZES.map((n) => ({ value: n, label: n }))}
               />

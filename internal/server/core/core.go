@@ -51,14 +51,6 @@ func Read[T any](w http.ResponseWriter, r *http.Request) (v T, ok bool) {
 	return v, true
 }
 
-// ReadOptional is Read for a body that may be left out: nothing sent is the zero value.
-func ReadOptional[T any](w http.ResponseWriter, r *http.Request) (v T, ok bool) {
-	if r.ContentLength == 0 {
-		return v, true
-	}
-	return Read[T](w, r)
-}
-
 // Actor is who is calling. The gate has made sure there is someone.
 func Actor(r *http.Request) domain.Actor {
 	a, _ := reqctx.Actor(r.Context())
