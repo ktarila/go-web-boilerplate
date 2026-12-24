@@ -6,7 +6,6 @@ package tickets
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
@@ -90,7 +89,7 @@ func (t *Tickets) Get(ctx context.Context, actor domain.Actor, id string) (out T
 				Reply:  may.Can(actor, Respond, r.Ticket),
 				Assign: may.Can(actor, Assign, r.Ticket),
 			},
-			Moves: slices.DeleteFunc(t.flow.Options(ctx, actor, place(r.Ticket), r.Ticket), byReplying)}
+			Moves: t.flow.Options(ctx, actor, place(r.Ticket), r.Ticket)}
 		replies, err := q.ListTicketReplies(ctx, id)
 		for _, m := range replies {
 			out.Replies = append(out.Replies, Reply{ID: m.ID, AuthorID: m.AuthorID, Author: m.AuthorName, Body: m.Body, CreatedAt: m.CreatedAt})
@@ -162,14 +161,15 @@ func (t *Tickets) Assign(ctx context.Context, actor domain.Actor, id, agentID st
 	})
 }
 
-// Move makes a transition of the workflow: close, or reopen. Its guards ask
-// the voter.
+// Move makes one of the transitions the workflow offers. Its guards ask the voter.
 func (t *Tickets) Move(ctx context.Context, actor domain.Actor, id, transition, reason string) (Ticket, error) {
 	v := validate.New()
 	v.Text("reason", &reason, validate.Max(300))
-	v.Text("transition", &transition, validate.Required, validate.OneOf("close", "reopen"))
 	if err := v.Err(); err != nil {
 		return Ticket{}, err
+	}
+	if !t.flow.Offers(transition) {
+		return Ticket{}, domain.FieldErrors{"transition": "A ticket cannot do that."}
 	}
 	return t.change(ctx, actor, id, func(q *store.Queries, row store.Ticket) error {
 		return t.move(ctx, q, actor, row, transition, reason)

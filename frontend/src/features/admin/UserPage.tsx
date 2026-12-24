@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { useParams } from 'react-router'
 import { api, body, type Schema } from '@/api/client'
+import { fieldError } from '@/api/query-client'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Detail } from '@/components/ui/Detail'
@@ -136,7 +137,12 @@ function Details({ user }: { user: User }) {
             saveRoles.mutate()
           }}
         >
-          <RoleChoice roles={roles} onChange={setRoles} disabled={!user.can.changeRoles} />
+          <RoleChoice
+            roles={roles}
+            onChange={setRoles}
+            error={fieldError(saveRoles.error, 'roles')}
+            disabled={!user.can.changeRoles}
+          />
           <Button type="submit" className="self-start" disabled={!changed || saveRoles.isPending}>
             Save roles
           </Button>

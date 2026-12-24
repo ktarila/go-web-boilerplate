@@ -38,6 +38,9 @@ type Transition struct {
 	Label string // what the button says
 	From  []Place
 	To    Place
+	// Implied is one made by doing something else, as a reply answers a
+	// ticket. It has no button, and nobody asks for it by name.
+	Implied bool
 }
 
 // Guard says whether actor may make a transition on subject: nil if so,
@@ -135,6 +138,13 @@ func (w *Workflow[T]) Can(ctx context.Context, actor domain.Actor, at Place, tra
 	return nil
 }
 
+// Offers says whether a person may ask for the transition by name: there is
+// one, and it is not implied. Whether they may make it is for Can.
+func (w *Workflow[T]) Offers(transition string) bool {
+	t, ok := w.transition(transition)
+	return ok && !t.Implied
+}
+
 // Option is a transition, and whether the person may make it now.
 type Option struct {
 	Name  string `json:"name"`
@@ -145,11 +155,12 @@ type Option struct {
 }
 
 // Options is every transition leaving where the subject is that actor may
-// see: those they may make, and those refused with a reason.
+// see: those they may make, and those refused with a reason. The page shows a
+// button for each.
 func (w *Workflow[T]) Options(ctx context.Context, actor domain.Actor, at Place, subject T) []Option {
 	out := []Option{}
 	for _, t := range w.Transitions {
-		if !slices.Contains(t.From, at) {
+		if t.Implied || !slices.Contains(t.From, at) {
 			continue
 		}
 		err := w.Can(ctx, actor, at, t.Name, subject)

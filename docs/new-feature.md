@@ -430,7 +430,8 @@ function PostNotice() {
 }
 ```
 
-`fieldError` returns the validation message for a field. As the key of the query starts with the name of the table, the page is
+`fieldError` returns the validation message for a field. Messages for fields that the form does not show appear in a
+notification. As the key of the query starts with the name of the table, the page is
 updated automatically when another user posts a notice.
 
 In `frontend/src/routes/index.tsx`, add the address of the page next to the tickets:

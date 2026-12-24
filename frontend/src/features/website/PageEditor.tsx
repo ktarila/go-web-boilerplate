@@ -13,8 +13,7 @@ import { TextAreaField, TextField } from '@/components/ui/Field'
 import { Loaded } from '@/components/ui/Loaded'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { toast } from '@/components/ui/toast'
-import { useMe } from '@/auth/me'
-import { canEditWebsite } from '@/components/layout/menu'
+import { useCan } from '@/auth/can'
 import { NotAllowed } from '@/routes/ErrorPage'
 import { BlockForm } from './BlockForm'
 import { usePageActions } from './pageActions'
@@ -25,7 +24,7 @@ type Page = Schema['Page']
 
 export function PageEditor() {
   const { id = '' } = useParams()
-  const allowed = canEditWebsite(useMe().roles)
+  const allowed = useCan('listPages')
   const page = useQuery({
     queryKey: ['cms_pages', id],
     queryFn: () => body(api.GET('/api/v1/cms/pages/{id}', { params: { path: { id } } })),
@@ -71,7 +70,7 @@ function Editor({ page: start }: { page: Page }) {
 
   const busy = save.isPending || publish.isPending
   const failed = save.error ?? publish.error ?? unpublish.error ?? discard.error ?? remove.error
-  const error = (field: string) => fieldError(save.error, field)
+  const error = (field: string) => fieldError(save.error ?? publish.error, field)
   const setBlocks = (blocks: Page['draft']['blocks']) => {
     setDraft({ ...draft, blocks })
   }

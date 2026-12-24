@@ -5,8 +5,8 @@ import { ApiProblem } from './problem'
 /**
  * A refusal is an answer and will be the same next time; only faults retry.
  * After any change, what is on screen is asked for again. A change that fails
- * says so, unless the form says it beside the field (or itself, with
- * meta: { quiet: true }).
+ * says so: what fieldError has put beside a field is said there, and the rest
+ * in the corner. A page that says it all itself sets meta: { quiet: true }.
  */
 export const createQueryClient = (): QueryClient => {
   const queryClient: QueryClient = new QueryClient({
@@ -22,13 +22,23 @@ export const createQueryClient = (): QueryClient => {
         void queryClient.invalidateQueries()
       },
       onError: (error, _variables, _result, mutation) => {
-        const shown = error instanceof ApiProblem && Object.keys(error.fields).length > 0
-        if (!shown && !mutation.meta?.quiet) toast(message(error), 'error')
+        if (mutation.meta?.quiet) return
+        if (!(error instanceof ApiProblem) || Object.keys(error.fields).length === 0) {
+          toast(message(error), 'error')
+          return
+        }
+        // The form draws the error first, and so says which fields it has.
+        setTimeout(() => {
+          if (error.unshown.length > 0) toast(error.unshown.join(' '), 'error')
+        }, DRAWN)
       },
     }),
   })
   return queryClient
 }
+
+/** Long enough for a form to have drawn. Too short only says a thing twice. */
+const DRAWN = 150
 
 /** What to tell someone about a failure. */
 export const message = (error: unknown): string => {
@@ -38,6 +48,6 @@ export const message = (error: unknown): string => {
     : error.message
 }
 
-/** What is wrong with one field of a form. */
+/** What is wrong with one field of a form, which is to show it. */
 export const fieldError = (error: unknown, field: string): string | undefined =>
-  error instanceof ApiProblem ? error.fields[field] : undefined
+  error instanceof ApiProblem ? error.field(field) : undefined

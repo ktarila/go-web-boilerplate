@@ -1,3 +1,4 @@
+import { Lock, RotateCcw, type LucideIcon } from 'lucide-react'
 import type { Schema } from '@/api/client'
 import type { StatusTone } from '@/components/ui/StatusPill'
 
@@ -10,6 +11,9 @@ export const PLACES: Record<Summary['place'], { label: string; tone: StatusTone;
     answered: { label: 'Answered', tone: 'info', about: 'Waiting for the person who asked' },
     closed: { label: 'Closed', tone: 'done', about: 'Finished' },
   }
+
+/** An icon for a move of the workflow. One without gets a plain arrow. */
+export const MOVES: Partial<Record<string, LucideIcon>> = { close: Lock, reopen: RotateCcw }
 
 export const PRIORITIES: Record<Summary['priority'], string> = {
   low: 'Low',

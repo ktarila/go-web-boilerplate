@@ -19,7 +19,7 @@ const (
 // Flow is a ticket's workflow. To see it drawn: app workflow:dump ticket.
 func Flow() *workflow.Workflow[store.Ticket] {
 	w := workflow.New[store.Ticket]("ticket", Opened, []workflow.Place{Opened, Answered, Closed},
-		workflow.Transition{Name: "answer", Label: "Answer", From: []workflow.Place{Opened}, To: Answered},
+		workflow.Transition{Name: "answer", Label: "Answer", From: []workflow.Place{Opened}, To: Answered, Implied: true}, // by replying
 		workflow.Transition{Name: "reopen", Label: "Reopen", From: []workflow.Place{Answered, Closed}, To: Opened},
 		workflow.Transition{Name: "close", Label: "Close", From: []workflow.Place{Opened, Answered}, To: Closed},
 	)
@@ -36,9 +36,6 @@ func Flow() *workflow.Workflow[store.Ticket] {
 }
 
 func place(row store.Ticket) workflow.Place { return workflow.Place(row.Place) }
-
-// byReplying is a move with no button of its own: replying makes it.
-func byReplying(o workflow.Option) bool { return o.Name == "answer" }
 
 // move makes a transition on a locked ticket, and saves where it went.
 func (t *Tickets) move(ctx context.Context, q *store.Queries, actor domain.Actor, row store.Ticket, transition, reason string) error {

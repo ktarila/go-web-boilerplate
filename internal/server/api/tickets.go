@@ -30,7 +30,7 @@ func (h *Handlers) ticketRoutes() route.Table {
 		{Method: put, Path: "/api/v1/tickets/{id}/assignee", Auth: route.AuthRequired, Access: agents, Handler: h.assignTicket,
 			Doc: route.Doc{OperationID: "assignTicket", Summary: "Give a ticket to an agent, or to nobody.", Request: assignJSON{}, Response: tickets.Ticket{}}},
 		{Method: post, Path: "/api/v1/tickets/{id}/moves", Auth: route.AuthRequired, Access: members, Handler: h.moveTicket,
-			Doc: route.Doc{OperationID: "moveTicket", Summary: "Close a ticket, or open it again.", Request: moveJSON{}, Response: tickets.Ticket{}}},
+			Doc: route.Doc{OperationID: "moveTicket", Summary: "Make one of a ticket's moves, such as closing it.", Request: moveJSON{}, Response: tickets.Ticket{}}},
 		{Method: get, Path: "/api/v1/options/agents", Auth: route.AuthRequired, Access: agents, Handler: h.findAgents,
 			Doc: route.Doc{OperationID: "findAgents", Summary: "The people a ticket can be given to who match what is typed, twenty at most.",
 				Response: FoundOptions{}, Query: optionParams}},
@@ -51,7 +51,7 @@ type assignJSON struct {
 }
 
 type moveJSON struct {
-	Transition string `json:"transition" enum:"close,reopen"`
+	Transition string `json:"transition"` // one of the ticket's moves
 	Reason     string `json:"reason"`
 }
 

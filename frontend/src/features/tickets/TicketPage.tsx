@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Lock, RotateCcw, Send } from 'lucide-react'
+import { ArrowRight, Send } from 'lucide-react'
 import { useParams } from 'react-router'
 import { api, body, type Schema } from '@/api/client'
 import { fieldError } from '@/api/query-client'
@@ -16,7 +16,7 @@ import { StatusPill } from '@/components/ui/StatusPill'
 import { toast } from '@/components/ui/toast'
 import { When } from '@/components/ui/When'
 import { cn } from '@/lib/cn'
-import { PLACES, PRIORITIES } from './words'
+import { MOVES, PLACES, PRIORITIES } from './words'
 
 type Ticket = Schema['Ticket']
 
@@ -148,11 +148,11 @@ function Side({ ticket: t }: { ticket: Ticket }) {
     onSuccess: saved,
   })
   const move = useMutation({
-    mutationFn: (transition: 'close' | 'reopen') =>
+    mutationFn: (transition: string) =>
       body(api.POST('/api/v1/tickets/{id}/moves', { params, body: { transition, reason: '' } })),
     onSuccess: (next) => {
       saved(next)
-      toast(next.place === 'closed' ? 'Ticket closed.' : 'Ticket opened again.')
+      toast(`The ticket is now ${PLACES[next.place].label.toLowerCase()}.`)
     },
   })
   const place = PLACES[t.place]
@@ -189,28 +189,25 @@ function Side({ ticket: t }: { ticket: Ticket }) {
             }}
           />
         )}
-        {/* The workflow says which moves there are; answering is what a reply does. */}
-        {t.moves
-          .filter((m) => m.name !== 'answer')
-          .map((m) => (
+        {/* The workflow says which moves there are, and what each is called. */}
+        {t.moves.map((m) => {
+          const Icon = MOVES[m.name] ?? ArrowRight
+          return (
             <div key={m.name} className="flex flex-col gap-1.5">
               <Button
                 variant="outline"
                 disabled={Boolean(m.reason) || move.isPending}
                 onClick={() => {
-                  move.mutate(m.name as 'close')
+                  move.mutate(m.name)
                 }}
               >
-                {m.name === 'close' ? (
-                  <Lock className="size-4" aria-hidden />
-                ) : (
-                  <RotateCcw className="size-4" aria-hidden />
-                )}
+                <Icon className="size-4" aria-hidden />
                 {m.label} ticket
               </Button>
               {m.reason && <p className="text-xs text-fg-3">{m.reason}</p>}
             </div>
-          ))}
+          )
+        })}
       </div>
     </Card>
   )

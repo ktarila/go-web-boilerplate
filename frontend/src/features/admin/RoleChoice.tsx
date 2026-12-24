@@ -8,16 +8,27 @@ import { ROLES } from '@/lib/roles'
 export function RoleChoice({
   roles,
   onChange,
+  error,
   disabled,
 }: {
   roles: string[]
   onChange: (roles: string[]) => void
+  error?: string | undefined
   disabled?: boolean
 }) {
   const id = useId()
   return (
-    <fieldset className="grid gap-3 sm:grid-cols-2" disabled={disabled}>
+    <fieldset
+      className="grid gap-3 sm:grid-cols-2"
+      disabled={disabled}
+      {...(error && { 'aria-describedby': `${id}-error` })}
+    >
       <legend className="sr-only">Roles</legend>
+      {error && (
+        <p id={`${id}-error`} role="alert" className="text-[13px] text-danger-text sm:col-span-2">
+          {error}
+        </p>
+      )}
       {ROLES.map(([name, label, hint]) => {
         const icon = roleIcon(name)
         return (

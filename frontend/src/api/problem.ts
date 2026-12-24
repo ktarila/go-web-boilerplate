@@ -6,6 +6,7 @@ export class ApiProblem extends Error {
   readonly fields: Record<string, string>
   /** Quote this to find the failure in the server's log. */
   readonly requestId: string | undefined
+  readonly #shown = new Set<string>()
 
   constructor(
     title: string,
@@ -17,6 +18,19 @@ export class ApiProblem extends Error {
     this.status = status
     this.fields = fields
     this.requestId = requestId
+  }
+
+  /** What is wrong with a field, for a form that shows it there. */
+  field(name: string): string | undefined {
+    if (name in this.fields) this.#shown.add(name)
+    return this.fields[name]
+  }
+
+  /** What is wrong with the fields that no form has shown. */
+  get unshown(): string[] {
+    return Object.entries(this.fields).flatMap(([name, said]) =>
+      this.#shown.has(name) ? [] : [said],
+    )
   }
 }
 

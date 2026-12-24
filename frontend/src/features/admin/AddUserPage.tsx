@@ -62,7 +62,7 @@ export function AddUserPage() {
           </div>
           <div>
             <p className="mb-2 text-[13px] font-semibold text-fg-2">What they may do</p>
-            <RoleChoice roles={roles} onChange={setRoles} />
+            <RoleChoice roles={roles} onChange={setRoles} error={fieldError(add.error, 'roles')} />
           </div>
           <Button type="submit" className="self-start" disabled={add.isPending}>
             Add the user

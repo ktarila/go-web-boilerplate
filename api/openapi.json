@@ -1151,10 +1151,6 @@
             "type": "string"
           },
           "transition": {
-            "enum": [
-              "close",
-              "reopen"
-            ],
             "type": "string"
           }
         },
@@ -5527,7 +5523,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Close a ticket, or open it again.",
+        "summary": "Make one of a ticket's moves, such as closing it.",
         "tags": [
           "tickets"
         ],

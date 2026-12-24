@@ -890,7 +890,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Close a ticket, or open it again. */
+        /** Make one of a ticket's moves, such as closing it. */
         post: operations["moveTicket"];
         delete?: never;
         options?: never;
@@ -1175,8 +1175,7 @@ export interface components {
         };
         Move: {
             reason: string;
-            /** @enum {string} */
-            transition: "close" | "reopen";
+            transition: string;
         };
         NewPage: {
             slug: string;

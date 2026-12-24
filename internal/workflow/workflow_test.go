@@ -76,6 +76,21 @@ func TestOptionsShowWhatMayBeDoneAndWhyNot(t *testing.T) {
 	}
 }
 
+func TestAnImpliedTransitionIsNeverOffered(t *testing.T) {
+	w := workflow.New[any]("letter", draft, []workflow.Place{draft, sent},
+		workflow.Transition{Name: "send", Label: "Send", From: []workflow.Place{draft}, To: sent, Implied: true})
+	w.Guard("send", allow)
+	if got := w.Options(t.Context(), anyone, draft, nil); len(got) != 0 {
+		t.Errorf("options: %+v", got)
+	}
+	if w.Offers("send") || w.Offers("fly") || !flow().Offers("send") {
+		t.Error("only a transition that exists and is not implied is offered")
+	}
+	if err := w.Can(t.Context(), anyone, draft, "send", nil); err != nil {
+		t.Errorf("the module itself makes it: %v", err)
+	}
+}
+
 func TestAMistakeInTheDefinitionPanics(t *testing.T) {
 	for name, make := range map[string]func(){
 		"unknown place": func() {

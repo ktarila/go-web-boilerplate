@@ -129,6 +129,12 @@ func TestATicketFromOpeningToClosing(t *testing.T) {
 	if _, err := a.Tickets.Move(ctx, member, tk.ID, "close", ""); !errors.Is(err, domain.ErrForbidden) {
 		t.Errorf("its author closed it: %v", err)
 	}
+	for _, move := range []string{"answer", "burn", ""} { // implied by a reply, unknown, and none
+		var fields domain.FieldErrors
+		if _, err := a.Tickets.Move(ctx, agent, tk.ID, move, ""); !errors.As(err, &fields) || fields["transition"] == "" {
+			t.Errorf("the move %q: %v", move, err)
+		}
+	}
 	tk, err = a.Tickets.Move(ctx, agent, tk.ID, "close", "Fixed")
 	ok(t, err)
 	if tk.Place != "closed" || tk.Can.Assign || tk.Can.Reply {
