@@ -256,8 +256,7 @@ func (s *Users) Refresh(ctx context.Context, cookie string) (g Grant, err error)
 			refused = true
 			s.Logger.Warn(
 				"a used sign-in cookie was sent again; its session is ended",
-				"session",
-				t.SessionID,
+				"session", t.SessionID,
 			)
 			return q.EndSession(ctx, t.SessionID) // committed, though the caller is refused
 		}

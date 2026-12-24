@@ -95,14 +95,10 @@ func (a *App) serve(ctx context.Context, migrate, worker bool) error {
 	go func() { failed <- srv.ListenAndServe() }()
 	logger.Info(
 		"listening",
-		"addr",
-		cfg.Addr,
-		"env",
-		cfg.Env,
-		"worker",
-		worker,
-		"version",
-		a.Version,
+		"addr", cfg.Addr,
+		"env", cfg.Env,
+		"worker", worker,
+		"version", a.Version,
 	)
 
 	select {

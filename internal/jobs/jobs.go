@@ -149,14 +149,10 @@ func (q *Queue) RunOnce(ctx context.Context) (bool, error) {
 		if runErr != nil {
 			q.logger.Warn(
 				"job failed",
-				"job",
-				row.ID,
-				"kind",
-				row.Kind,
-				"attempt",
-				row.Attempts,
-				"error",
-				runErr,
+				"job", row.ID,
+				"kind", row.Kind,
+				"attempt", row.Attempts,
+				"error", runErr,
 			)
 			return tx.FailJob(ctx, store.FailJobParams{ID: row.ID, LastError: runErr.Error()})
 		}
@@ -169,14 +165,10 @@ func (q *Queue) run(ctx context.Context, r Running) (note string, err error) {
 		if v := recover(); v != nil {
 			q.logger.Error(
 				"job panicked",
-				"job",
-				r.ID,
-				"kind",
-				r.Kind,
-				"panic",
-				v,
-				"stack",
-				string(debug.Stack()),
+				"job", r.ID,
+				"kind", r.Kind,
+				"panic", v,
+				"stack", string(debug.Stack()),
 			)
 			err = fmt.Errorf("it crashed: %v", v)
 		}

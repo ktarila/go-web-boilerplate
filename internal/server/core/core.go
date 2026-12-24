@@ -130,14 +130,10 @@ func (b *Base) Fail(w http.ResponseWriter, r *http.Request, err error) {
 	default:
 		b.Logger.Error(
 			"unhandled error",
-			"request_id",
-			reqctx.RequestID(r.Context()),
-			"method",
-			r.Method,
-			"path",
-			r.URL.Path,
-			"error",
-			err,
+			"request_id", reqctx.RequestID(r.Context()),
+			"method", r.Method,
+			"path", r.URL.Path,
+			"error", err,
 		)
 		WriteProblem(w, http.StatusInternalServerError, "Something went wrong on our side.")
 	}

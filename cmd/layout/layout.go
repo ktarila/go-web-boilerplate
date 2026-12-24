@@ -100,6 +100,8 @@ type page struct {
 	lists []list
 	// comments are where each one starts and ends.
 	comments []item
+	// apart are the gaps in a log's pairs that are on two lines.
+	apart []edit
 	// tests are the lines of an if, by where the line starts.
 	tests map[int]bool
 }
@@ -128,7 +130,7 @@ func parse(src []byte) (*page, error) {
 		case *ast.BinaryExpr:
 			p.addRow(n, items(p, joinedBy(n, n.Op)))
 		case *ast.CallExpr:
-			p.add(n, n.Lparen, n.Rparen, items(p, n.Args))
+			p.add(n, n.Lparen, n.Rparen, p.paired(n, items(p, n.Args)))
 		case *ast.CompositeLit:
 			p.add(n, n.Lbrace, n.Rbrace, items(p, n.Elts))
 		case *ast.FuncType:
@@ -143,6 +145,26 @@ func parse(src []byte) (*page, error) {
 		return true
 	})
 	return p, nil
+}
+
+// paired keeps each name with its value in a log: log.Info("request", "path", path, …).
+func (p *page) paired(call *ast.CallExpr, args []item) []item {
+	f, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || !slices.Contains([]string{"Debug", "Info", "Warn", "Error"}, f.Sel.Name) || len(args)%2 == 0 {
+		return args
+	}
+	out := args[:1:1]
+	for i := 1; i < len(args); i += 2 {
+		name, value := args[i], args[i+1]
+		if text, ok := name.node.(*ast.BasicLit); !ok || text.Kind != token.STRING || p.comment(name.to, value.from) {
+			return args
+		}
+		if p.spans(name.to, value.from) {
+			p.apart = append(p.apart, edit{name.to, value.from, ", "})
+		}
+		out = append(out, item{name.from, value.to, value.node})
+	}
+	return out
 }
 
 func items[N ast.Node](p *page, nodes []N) []item {
@@ -218,6 +240,9 @@ func (p *page) lineOf(at int) (from, to int) {
 // edits is what to change next: first the lists that are neither on one line
 // nor one item to a line, then the lines that are too long.
 func (p *page) edits() (out []edit) {
+	if len(p.apart) > 0 {
+		return p.apart
+	}
 	for _, l := range p.lists {
 		if p.spans(l.open, l.end) && !p.tidy(l) {
 			out = append(out, p.tidied(l)...)

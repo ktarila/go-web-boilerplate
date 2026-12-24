@@ -55,6 +55,17 @@ func TestLayout(t *testing.T) {
 			"if " + long + " ||\n\t" + long + " ||\n\t" + long + " {\n}",
 		},
 		{
+			"a log keeps each name with its value",
+			`log.Info("done", "first", ` + long + `, "second", ` + long + `)`,
+			"log.Info(\n\t\"done\",\n\t\"first\", " + long + ",\n\t\"second\", " + long + ",\n)",
+		},
+		{
+			"and puts them back together",
+			"log.Info(\n\t\"done\",\n\t\"first\",\n\t" + long + ",\n\t\"second\",\n\t" + long +
+				",\n)",
+			"log.Info(\n\t\"done\",\n\t\"first\", " + long + ",\n\t\"second\", " + long + ",\n)",
+		},
+		{
 			"a comment stays with its argument",
 			"x := f(a, // one\n\tb)",
 			"x := f(\n\ta, // one\n\tb,\n)",

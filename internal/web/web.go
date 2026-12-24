@@ -44,8 +44,7 @@ func handler(dist fs.FS) http.Handler {
 		if !built {
 			http.Error(
 				w,
-				"The web app is not built into this binary. Run: make build",
-				http.StatusServiceUnavailable,
+				"The web app is not built into this binary. Run: make build", http.StatusServiceUnavailable,
 			)
 			return
 		}
