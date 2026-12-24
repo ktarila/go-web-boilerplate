@@ -1424,7 +1424,7 @@ export interface operations {
             query?: {
                 /** @description Counted from 1. */
                 page?: number;
-                /** @description Rows on a page: 10, 25, 50, 100. */
+                /** @description Rows on a page, from 1 to 100; 25 if left out. */
                 size?: number;
                 sort?: "when" | "-when" | "who" | "-who" | "action" | "-action";
                 search?: string;
@@ -1495,7 +1495,7 @@ export interface operations {
             query?: {
                 /** @description Counted from 1. */
                 page?: number;
-                /** @description Rows on a page: 10, 25, 50, 100. */
+                /** @description Rows on a page, from 1 to 100; 25 if left out. */
                 size?: number;
                 sort?: "to" | "-to" | "subject" | "-subject" | "status" | "-status" | "when" | "-when";
                 search?: string;
@@ -1623,7 +1623,7 @@ export interface operations {
             query?: {
                 /** @description Counted from 1. */
                 page?: number;
-                /** @description Rows on a page: 10, 25, 50, 100. */
+                /** @description Rows on a page, from 1 to 100; 25 if left out. */
                 size?: number;
                 sort?: "admin" | "-admin" | "person" | "-person" | "started" | "-started" | "ended" | "-ended";
             };
@@ -1658,7 +1658,7 @@ export interface operations {
             query?: {
                 /** @description Counted from 1. */
                 page?: number;
-                /** @description Rows on a page: 10, 25, 50, 100. */
+                /** @description Rows on a page, from 1 to 100; 25 if left out. */
                 size?: number;
                 sort?: "kind" | "-kind" | "status" | "-status" | "created" | "-created";
                 search?: string;
@@ -1878,7 +1878,7 @@ export interface operations {
             query?: {
                 /** @description Counted from 1. */
                 page?: number;
-                /** @description Rows on a page: 10, 25, 50, 100. */
+                /** @description Rows on a page, from 1 to 100; 25 if left out. */
                 size?: number;
                 sort?: "name" | "-name" | "state" | "-state" | "signedIn" | "-signedIn";
                 search?: string;
@@ -3161,7 +3161,7 @@ export interface operations {
             query?: {
                 /** @description Counted from 1. */
                 page?: number;
-                /** @description Rows on a page: 10, 25, 50, 100. */
+                /** @description Rows on a page, from 1 to 100; 25 if left out. */
                 size?: number;
                 sort?: "number" | "-number" | "title" | "-title" | "priority" | "-priority" | "updated" | "-updated";
                 search?: string;

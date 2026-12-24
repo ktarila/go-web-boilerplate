@@ -4,7 +4,6 @@ package domain
 
 import (
 	"errors"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -70,14 +69,14 @@ func NewPage[T any](items []T, total int64, p Paging) Page[T] {
 	return Page[T]{Items: items, Total: total, Page: max(p.Page, 1), Size: int(p.Limit())}
 }
 
-// PageSizes are the lengths of page that can be asked for.
-var PageSizes = []int{10, PageSize, 50, 100}
+// MaxPageSize is the most rows a page can be asked to hold.
+const MaxPageSize = 100
 
 // Paging is which page of a list, and in what order. The zero value is the
 // first page in the list's usual order.
 type Paging struct {
 	Page int // counted from 1
-	Size int // one of PageSizes
+	Size int // from 1 to MaxPageSize; anything else is PageSize
 	// Sort is a column, or "-" and a column for the other way round. Each
 	// list's query has its own; one it does not know changes nothing.
 	Sort string
@@ -85,7 +84,7 @@ type Paging struct {
 
 // Limit is how many rows to fetch.
 func (p Paging) Limit() int32 {
-	if slices.Contains(PageSizes, p.Size) {
+	if p.Size >= 1 && p.Size <= MaxPageSize {
 		return int32(p.Size)
 	}
 	return PageSize

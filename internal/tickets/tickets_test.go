@@ -7,6 +7,7 @@ import (
 	"github.com/ktarila/go-web-boilerplate/internal/apptest"
 	"github.com/ktarila/go-web-boilerplate/internal/authz"
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
+	"github.com/ktarila/go-web-boilerplate/internal/exports"
 	"github.com/ktarila/go-web-boilerplate/internal/store"
 	"github.com/ktarila/go-web-boilerplate/internal/tickets"
 )
@@ -173,6 +174,38 @@ func TestTheListIsYourOwnUnlessYouAnswer(t *testing.T) {
 	ok(t, err)
 	if counts["open"] != 1 || counts["closed"] != 0 {
 		t.Errorf("counted %v", counts)
+	}
+}
+
+// The filters are sent as the page's address says them.
+func TestTheSpreadsheetHoldsWhatThePageShows(t *testing.T) {
+	a, ctx := apptest.New(t), t.Context()
+	member, agent, _ := people(t, a)
+	first, err := a.Tickets.Open(ctx, member, help)
+	ok(t, err)
+	_, err = a.Tickets.Open(ctx, member, tickets.NewTicket{Title: "Invoice", Body: "It is the wrong amount.", Priority: "low"})
+	ok(t, err)
+	_, err = a.Tickets.Assign(ctx, agent, first.ID, agent.UserID)
+	ok(t, err)
+	a.RunJobs()
+	for _, c := range []struct {
+		filters exports.Filters
+		rows    int
+	}{
+		{nil, 2},
+		{exports.Filters{"mine": "yes"}, 1},
+		{exports.Filters{"priority": "low"}, 1},
+		{exports.Filters{"place": "closed"}, 0},
+		{exports.Filters{"search": "invoice", "mine": "yes"}, 0},
+	} {
+		_, err := a.Exports.Ask(ctx, agent, exports.Request{Kind: "tickets", Filters: c.filters})
+		ok(t, err)
+		a.RunJobs()
+		made, err := a.Exports.Mine(ctx, agent, "tickets")
+		ok(t, err)
+		if !made[0].Ready || made[0].Rows != c.rows {
+			t.Errorf("%v: %d rows, not %d", c.filters, made[0].Rows, c.rows)
+		}
 	}
 }
 

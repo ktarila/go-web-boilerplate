@@ -4,9 +4,9 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/ktarila/go-web-boilerplate/internal/app"
@@ -87,15 +87,12 @@ var pageParam = route.Param{Name: "page", Type: "integer", Description: "Counted
 
 // listParams is which page of a list, and in what order: by any of columns.
 func listParams(columns ...string) []route.Param {
-	var sorts, sizes []string
+	var sorts []string
 	for _, c := range columns {
 		sorts = append(sorts, c, "-"+c)
 	}
-	for _, n := range domain.PageSizes {
-		sizes = append(sizes, strconv.Itoa(n))
-	}
 	return []route.Param{pageParam,
-		{Name: "size", Type: "integer", Description: "Rows on a page: " + strings.Join(sizes, ", ") + "."},
+		{Name: "size", Type: "integer", Description: fmt.Sprintf("Rows on a page, from 1 to %d; %d if left out.", domain.MaxPageSize, domain.PageSize)},
 		{Name: "sort", Type: "string", Enum: sorts}}
 }
 

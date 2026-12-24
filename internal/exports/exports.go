@@ -90,7 +90,7 @@ func (e *Exports) Add(sources ...Source) {
 
 // Pages writes a paged list, a page at a time.
 func Pages[T any](write Write, list func(domain.Paging) (domain.Page[T], error), cells func(T) []string) error {
-	p := domain.Paging{Page: 1, Size: domain.PageSizes[len(domain.PageSizes)-1]}
+	p := domain.Paging{Page: 1, Size: domain.MaxPageSize}
 	for ; ; p.Page++ {
 		page, err := list(p)
 		if err != nil {

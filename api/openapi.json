@@ -2211,7 +2211,7 @@
             }
           },
           {
-            "description": "Rows on a page: 10, 25, 50, 100.",
+            "description": "Rows on a page, from 1 to 100; 25 if left out.",
             "in": "query",
             "name": "size",
             "required": false,
@@ -2376,7 +2376,7 @@
             }
           },
           {
-            "description": "Rows on a page: 10, 25, 50, 100.",
+            "description": "Rows on a page, from 1 to 100; 25 if left out.",
             "in": "query",
             "name": "size",
             "required": false,
@@ -2621,7 +2621,7 @@
             }
           },
           {
-            "description": "Rows on a page: 10, 25, 50, 100.",
+            "description": "Rows on a page, from 1 to 100; 25 if left out.",
             "in": "query",
             "name": "size",
             "required": false,
@@ -2701,7 +2701,7 @@
             }
           },
           {
-            "description": "Rows on a page: 10, 25, 50, 100.",
+            "description": "Rows on a page, from 1 to 100; 25 if left out.",
             "in": "query",
             "name": "size",
             "required": false,
@@ -3084,7 +3084,7 @@
             }
           },
           {
-            "description": "Rows on a page: 10, 25, 50, 100.",
+            "description": "Rows on a page, from 1 to 100; 25 if left out.",
             "in": "query",
             "name": "size",
             "required": false,
@@ -5095,7 +5095,7 @@
             }
           },
           {
-            "description": "Rows on a page: 10, 25, 50, 100.",
+            "description": "Rows on a page, from 1 to 100; 25 if left out.",
             "in": "query",
             "name": "size",
             "required": false,

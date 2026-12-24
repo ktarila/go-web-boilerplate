@@ -18,7 +18,7 @@ func (t *Tickets) Exports() []exports.Source {
 		Rows: func(ctx context.Context, actor domain.Actor, f exports.Filters, write exports.Write) error {
 			return exports.Pages(write, func(p domain.Paging) (domain.Page[TicketSummary], error) {
 				p.Sort = f["sort"]
-				return t.List(ctx, actor, Search{Text: f["search"], Place: f["place"], Priority: f["priority"], Mine: f["mine"] == "true", Paging: p})
+				return t.List(ctx, actor, Search{Text: f["search"], Place: f["place"], Priority: f["priority"], Mine: f["mine"] == "yes", Paging: p})
 			}, func(s TicketSummary) []string {
 				return []string{strconv.FormatInt(s.Number, 10), s.Title, string(s.Priority), s.Place, s.Author, s.Assignee,
 					exports.Day(&s.CreatedAt), exports.Day(&s.UpdatedAt)}
