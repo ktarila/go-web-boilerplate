@@ -88,3 +88,9 @@ kept in the memory of an instance. However, each instance keeps its own count of
 
 Backups of Postgres and of the storage bucket are not included. They have to be arranged separately, and restoring
 them should be tested.
+
+## Licence
+
+The boilerplate is available under the [MIT licence](LICENSE), so it can be used, modified, and redistributed, including
+in commercial applications. The copyright notice has to be kept in copies of the code. Swagger UI, in
+`internal/server/swagger`, has [its own licence](internal/server/swagger/LICENSE).

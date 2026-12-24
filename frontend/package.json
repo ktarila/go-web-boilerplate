@@ -1,6 +1,7 @@
 {
   "name": "go-web-boilerplate-frontend",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=24"
