@@ -5,7 +5,7 @@ This folder contains the session of the user and the functions that check permis
 |                |                                                                                       |
 | -------------- | ------------------------------------------------------------------------------------- |
 | `session.ts`   | the access token, which is kept in memory and renewed when it expires                 |
-| `me.ts`        | `useMe()`, which returns the user                                                     |
+| `me.ts`        | `useMe()`, which returns the user, and `useSignedIn()` for the public pages           |
 | `can.tsx`      | `<Can op="openTicket">`, which shows its contents to users who may call the operation |
 | `idle.ts`      | signs the user out after 30 minutes of inactivity                                     |
 | `SignedIn.tsx` | redirects visitors who are not signed in to the sign-in page                          |

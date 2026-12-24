@@ -21,6 +21,7 @@ import type { Schema } from '@/api/client'
 import { Shapes } from '@/components/ui/Shapes'
 import { cn } from '@/lib/cn'
 import { CONTAINER, Container } from '@/components/layout/Container'
+import { useSiteLink } from './site'
 
 export type Block = Schema['Block']
 export type SiteLink = Schema['SiteLink']
@@ -343,13 +344,12 @@ function SiteButton({
 }) {
   return (
     <SiteAnchor
-      href={link.href}
+      link={link}
       className={cn(
         'inline-flex h-11 items-center gap-2 rounded-field px-5 font-semibold transition-colors focus-visible:outline-on-panel',
         BUTTONS[on][quiet ? 'quiet' : 'loud'],
       )}
     >
-      {link.label}
       {!quiet && <ArrowRight className="size-4" aria-hidden />}
     </SiteAnchor>
   )
@@ -357,20 +357,24 @@ function SiteButton({
 
 /** A link from the website's content: within the site, or out of it. */
 export function SiteAnchor({
-  href,
+  link,
   className,
   children,
 }: {
-  href: string
+  link: SiteLink
   className?: string
-  children: ReactNode
+  /** What follows the label. */
+  children?: ReactNode
 }) {
+  const { label, href } = useSiteLink(link)
   return href.startsWith('/') ? (
     <Link to={href} className={className}>
+      {label}
       {children}
     </Link>
   ) : (
     <a href={href} className={className} rel="noopener noreferrer">
+      {label}
       {children}
     </a>
   )

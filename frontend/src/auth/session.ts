@@ -141,7 +141,8 @@ tabs?.addEventListener('message', () => {
 export const startAgainAt = (path: string): void => {
   leaving = true
   token = null
-  remember(false) // on purpose, so not timed out
+  // Only signing out leaves nobody, and on purpose, so not timed out. The other tabs read this.
+  remember(path !== '/login')
   tabs?.postMessage('changed')
   window.location.assign(path)
 }

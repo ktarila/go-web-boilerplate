@@ -1,8 +1,10 @@
 import type { ComponentType } from 'react'
 import type { RouteObject } from 'react-router'
-import { Link, Navigate } from 'react-router'
+import { Navigate } from 'react-router'
 import { Shell } from '@/components/layout/Shell'
 import { buttonClass } from '@/components/ui/Button'
+import { SiteAnchor } from '@/features/site/Blocks'
+import { SIGN_IN } from '@/features/site/site'
 import { SitePage } from '@/features/site/SitePage'
 import { ErrorPage, NotFound } from './ErrorPage'
 
@@ -11,11 +13,7 @@ const page = (load: () => Promise<ComponentType>): Pick<RouteObject, 'lazy'> => 
   lazy: async () => ({ Component: await load() }),
 })
 
-const signIn = (
-  <Link to="/login" className={buttonClass()}>
-    Sign in
-  </Link>
-)
+const signIn = <SiteAnchor link={SIGN_IN} className={buttonClass()} />
 
 /** Each area loads only when visited, so the public pages stay light. */
 export const routes: RouteObject[] = [

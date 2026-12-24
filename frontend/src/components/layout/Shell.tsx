@@ -45,11 +45,9 @@ function HeaderLinks() {
         {links.map((l) => (
           <li key={l.href + l.label}>
             <SiteAnchor
-              href={l.href}
+              link={l}
               className="flex h-10 items-center rounded-field px-3.5 text-[15px] font-medium text-fg-2 hover:bg-sunken hover:text-fg"
-            >
-              {l.label}
-            </SiteAnchor>
+            />
           </li>
         ))}
       </ul>
@@ -101,11 +99,9 @@ function FooterColumn({
         {links.map((l) => (
           <li key={l.href + l.label}>
             <SiteAnchor
-              href={l.href}
+              link={l}
               className="inline-flex min-h-11 items-center text-panel-muted hover:text-on-panel hover:underline sm:min-h-8"
-            >
-              {l.label}
-            </SiteAnchor>
+            />
           </li>
         ))}
       </ul>

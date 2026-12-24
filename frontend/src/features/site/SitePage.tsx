@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Globe } from 'lucide-react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { useApp } from '@/api/app'
 import { api, body } from '@/api/client'
 import { ApiProblem } from '@/api/problem'
@@ -10,7 +10,8 @@ import { buttonClass } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Loaded } from '@/components/ui/Loaded'
 import { NotFound } from '@/routes/ErrorPage'
-import { PageView, type PageContent } from './Blocks'
+import { PageView, SiteAnchor, type PageContent } from './Blocks'
+import { SIGN_IN } from './site'
 
 const ADDRESS = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
@@ -37,11 +38,7 @@ function NoHomePage() {
       icon={Globe}
       title="There is no home page yet"
       description="Sign in as an editor, open Website, and publish one."
-      action={
-        <Link to="/login" className={buttonClass()}>
-          Sign in
-        </Link>
-      }
+      action={<SiteAnchor link={SIGN_IN} className={buttonClass()} />}
     />
   )
 }

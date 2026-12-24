@@ -34,3 +34,30 @@ test('a page is written, published and changed', async ({ page, browser }, info)
   await expect(visitor.getByText('Open every day.')).toBeVisible()
   await visitor.context().close()
 })
+
+test('the website offers the app to someone signed in', async ({ page }) => {
+  await page.goto('/')
+  const signInLink = page.getByRole('link', { name: /^sign in$/i })
+  const app = page.getByRole('link', { name: 'Go to app' })
+  await expect(signInLink.first()).toBeVisible()
+  await expect(app).toHaveCount(0)
+
+  // A tab of the website that is already open changes too.
+  const open = await page.context().newPage()
+  await open.goto('/')
+  await expect(open.getByRole('link', { name: 'Go to app' })).toHaveCount(0)
+  await signIn(page, 'member@example.com')
+  await expect(open.getByRole('link', { name: 'Go to app' }).first()).toBeVisible()
+  await page.goto('/')
+  await expect(app.first()).toBeVisible()
+  await expect(signInLink).toHaveCount(0)
+  await checkPage(page)
+  await page.getByRole('banner').getByRole('link', { name: 'Go to app' }).click()
+  await expect(page).toHaveURL(/\/app$/)
+
+  // The session ends elsewhere: the website says so the next time it loads.
+  await page.context().clearCookies()
+  await page.goto('/')
+  await expect(signInLink.first()).toBeVisible()
+  await expect(app).toHaveCount(0)
+})
