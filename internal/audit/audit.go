@@ -43,10 +43,11 @@ type Entry struct {
 
 // Search narrows the log. A zero field does not.
 type Search struct {
-	Text      string
-	Subject   string
-	SubjectID string
-	From, To  *time.Time
+	Text      string     `query:"search"`
+	Subject   string     `query:"subject"`
+	SubjectID string     `query:"subjectId"`
+	From      *time.Time `query:"from" doc:"A day, such as 2026-12-31."`
+	To        *time.Time `query:"to,end" doc:"A day, included."`
 	domain.Paging
 }
 

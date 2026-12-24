@@ -177,7 +177,7 @@ func TestTheListIsYourOwnUnlessYouAnswer(t *testing.T) {
 	}
 }
 
-// The filters are sent as the page's address says them.
+// The spreadsheet is asked for with the filters its page was.
 func TestTheSpreadsheetHoldsWhatThePageShows(t *testing.T) {
 	a, ctx := apptest.New(t), t.Context()
 	member, agent, _ := people(t, a)
@@ -193,10 +193,10 @@ func TestTheSpreadsheetHoldsWhatThePageShows(t *testing.T) {
 		rows    int
 	}{
 		{nil, 2},
-		{exports.Filters{"mine": "yes"}, 1},
+		{exports.Filters{"mine": "true"}, 1},
 		{exports.Filters{"priority": "low"}, 1},
 		{exports.Filters{"place": "closed"}, 0},
-		{exports.Filters{"search": "invoice", "mine": "yes"}, 0},
+		{exports.Filters{"search": "invoice", "mine": "true"}, 0},
 	} {
 		_, err := a.Exports.Ask(ctx, agent, exports.Request{Kind: "tickets", Filters: c.filters})
 		ok(t, err)
@@ -206,6 +206,10 @@ func TestTheSpreadsheetHoldsWhatThePageShows(t *testing.T) {
 		if !made[0].Ready || made[0].Rows != c.rows {
 			t.Errorf("%v: %d rows, not %d", c.filters, made[0].Rows, c.rows)
 		}
+	}
+	var rule *domain.RuleError
+	if _, err := a.Exports.Ask(ctx, agent, exports.Request{Kind: "tickets", Filters: exports.Filters{"author": "me"}}); !errors.As(err, &rule) {
+		t.Errorf("a filter the list does not have: %v", err)
 	}
 }
 

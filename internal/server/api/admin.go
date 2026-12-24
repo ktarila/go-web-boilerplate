@@ -3,7 +3,6 @@ package api
 import (
 	"encoding/json"
 	"net/http"
-	"time"
 
 	"github.com/ktarila/go-web-boilerplate/internal/audit"
 	"github.com/ktarila/go-web-boilerplate/internal/doctor"
@@ -18,25 +17,23 @@ import (
 
 func (h *Handlers) adminRoutes() route.Table {
 	const post, get, put = http.MethodPost, http.MethodGet, http.MethodPut
-	status := func(of ...string) route.Param { return route.Param{Name: "status", Type: "string", Enum: of} }
 	return route.Table{
 		admin(get, "/overview", h.overview, route.Doc{OperationID: "getOverview", Summary: "How the app is doing: counts, and the last fourteen days.", Response: overview.Overview{}}),
 		admin(get, "/settings", h.listSettings, route.Doc{OperationID: "listSettings", Summary: "Every setting.", Response: []settings.Current{}}),
 		admin(put, "/settings", h.saveSettings, route.Doc{OperationID: "saveSettings", Response: []settings.Current{},
 			Summary: "Change settings, named by key: all of them, or none if any is wrong. Null resets one.", Request: map[string]json.RawMessage{}}),
 		admin(get, "/jobs", h.listJobs, route.Doc{OperationID: "listJobs", Summary: "Background jobs, newest first.", Response: domain.Page[jobs.Job]{},
-			Query: append(listParams("kind", "status", "created"), searchParam, status("queued", "running", "succeeded", "failed"), route.Param{Name: "kind", Type: "string"})}),
+			Query: listParams[jobs.Search]("kind", "status", "created")}),
 		admin(get, "/jobs/kinds", h.listJobKinds, route.Doc{OperationID: "listJobKinds", Summary: "Every kind of background job.", Response: []jobs.Kind{}}),
 		admin(post, "/jobs", h.startJob, route.Doc{OperationID: "startJob", Summary: "Start a nightly job now.", Request: startJobJSON{}, Status: http.StatusNoContent}),
 		admin(post, "/jobs/{id}/retry", h.retryJob, route.Doc{OperationID: "retryJob", Summary: "Run a failed job again.", Status: http.StatusNoContent}),
 		admin(get, "/emails", h.listEmails, route.Doc{OperationID: "listEmails", Summary: "Emails, newest first.", Response: domain.Page[mail.Email]{},
-			Query: append(listParams("to", "subject", "status", "when"), searchParam, status("queued", "sent", "failed"))}),
+			Query: listParams[mail.Search]("to", "subject", "status", "when")}),
 		admin(get, "/emails/{id}", h.getEmail, route.Doc{OperationID: "getEmail", Summary: "An email and what it said, private links left out.", Response: mail.Opened{}}),
 		admin(post, "/emails/{id}/retry", h.retryEmail, route.Doc{OperationID: "retryEmail", Summary: "Send a failed email again.", Status: http.StatusNoContent}),
 		admin(post, "/emails/test", h.testEmail, route.Doc{OperationID: "sendTestEmail", Summary: "Send a test email.", Request: testEmailJSON{}, Status: http.StatusNoContent}),
 		admin(get, "/audit", h.searchAudit, route.Doc{OperationID: "searchAudit", Summary: "The audit log, newest first.", Response: domain.Page[audit.Entry]{},
-			Query: append(listParams("when", "who", "action"), searchParam, route.Param{Name: "subject", Type: "string"}, route.Param{Name: "subjectId", Type: "string"},
-				route.Param{Name: "from", Type: "string", Description: "A day, such as 2026-12-31."}, route.Param{Name: "to", Type: "string", Description: "A day, included."})}),
+			Query: listParams[audit.Search]("when", "who", "action")}),
 		admin(get, "/connections", h.connections, route.Doc{OperationID: "checkConnections", Summary: "Check every service the app depends on.", Response: []doctor.Result{}}),
 	}
 }
@@ -72,8 +69,7 @@ func (h *Handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) listJobs(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	page, err := h.App.Jobs.List(r.Context(), core.Actor(r), jobs.Search{Text: q.Get("search"), Status: q.Get("status"), Kind: q.Get("kind"), Paging: paging(r)})
+	page, err := h.App.Jobs.List(r.Context(), core.Actor(r), core.Query[jobs.Search](r))
 	h.answer(w, r, page, err)
 }
 
@@ -95,8 +91,7 @@ func (h *Handlers) retryJob(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) listEmails(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	page, err := h.App.Mail.List(r.Context(), core.Actor(r), mail.Search{Text: q.Get("search"), Status: q.Get("status"), Paging: paging(r)})
+	page, err := h.App.Mail.List(r.Context(), core.Actor(r), core.Query[mail.Search](r))
 	h.answer(w, r, page, err)
 }
 
@@ -117,17 +112,7 @@ func (h *Handlers) testEmail(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) searchAudit(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	day := func(name string, add int) *time.Time {
-		t, err := time.ParseInLocation(time.DateOnly, q.Get(name), domain.Zone)
-		if err != nil {
-			return nil
-		}
-		t = t.AddDate(0, 0, add)
-		return &t
-	}
-	page, err := h.App.Audit.Search(r.Context(), core.Actor(r), audit.Search{Text: q.Get("search"), Subject: q.Get("subject"),
-		SubjectID: q.Get("subjectId"), From: day("from", 0), To: day("to", 1), Paging: paging(r)})
+	page, err := h.App.Audit.Search(r.Context(), core.Actor(r), core.Query[audit.Search](r))
 	h.answer(w, r, page, err)
 }
 

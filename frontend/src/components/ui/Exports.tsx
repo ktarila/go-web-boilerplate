@@ -7,7 +7,7 @@ import { download } from '@/lib/download'
 import { when } from '@/lib/date'
 import { Button } from './Button'
 import { Card } from './Card'
-import { given } from './filters'
+import { forExport } from './filters'
 import { toast } from './toast'
 
 type Export = Schema['Export']
@@ -23,17 +23,14 @@ export type List = keyof typeof LISTS
 
 /**
  * Asks for a spreadsheet of a list as it is filtered. It is made in the
- * background; `Exports` on the same page shows it.
+ * background; `Exports` on the same page shows it. `query` is what the page
+ * asked for its list with.
  */
-export function ExportButton({ kind, filters }: { kind: List; filters: Record<string, string> }) {
+export function ExportButton({ kind, query }: { kind: List; query: Record<string, unknown> }) {
   const may = useCan('askExport')
   const ask = useMutation({
     mutationFn: () =>
-      body(
-        api.POST('/api/v1/exports', {
-          body: { kind, filters: given(filters) as Record<string, string> },
-        }),
-      ),
+      body(api.POST('/api/v1/exports', { body: { kind, filters: forExport(query) } })),
     onSuccess: () => {
       toast('Making the spreadsheet. You can leave this page; you will be told when it is ready.')
     },

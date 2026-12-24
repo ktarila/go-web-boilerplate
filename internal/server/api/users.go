@@ -20,7 +20,7 @@ func (h *Handlers) userRoutes() route.Table {
 	const post, get, put = http.MethodPost, http.MethodGet, http.MethodPut
 	return route.Table{
 		admin(get, "/users", h.listUsers, route.Doc{OperationID: "listUsers", Summary: "Users, by name.", Response: domain.Page[users.User]{},
-			Query: append(listParams("name", "state", "signedIn"), searchParam, route.Param{Name: "role", Type: "string"}, route.Param{Name: "active", Type: "boolean"})}),
+			Query: listParams[users.Search]("name", "state", "signedIn")}),
 		admin(post, "/users", h.addUser, route.Doc{OperationID: "addUser", Summary: "Give someone an account, and email them how to sign in.",
 			Request: users.Account{}, Response: users.User{}}),
 		admin(get, "/users/{id}", h.getUser, route.Doc{OperationID: "getUser", Summary: "A user.", Response: users.User{}}),
@@ -33,7 +33,7 @@ func (h *Handlers) userRoutes() route.Table {
 		admin(post, "/users/{id}/impersonate", h.impersonate, route.Doc{OperationID: "impersonate", Summary: "Act as a user.",
 			Response: sessionJSON{}}),
 		admin(get, "/impersonations", h.listImpersonations, route.Doc{OperationID: "listImpersonations", Summary: "Each time an admin acted as someone else.",
-			Response: domain.Page[users.Impersonation]{}, Query: listParams("admin", "person", "started", "ended")}),
+			Response: domain.Page[users.Impersonation]{}, Query: listParams[domain.Paging]("admin", "person", "started", "ended")}),
 	}
 }
 
@@ -46,13 +46,7 @@ type activeJSON struct {
 }
 
 func (h *Handlers) listUsers(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	in := users.Search{Text: q.Get("search"), Role: q.Get("role"), Paging: paging(r)}
-	if a := q.Get("active"); a != "" {
-		yes := a == "true"
-		in.Active = &yes
-	}
-	page, err := h.App.Users.List(r.Context(), core.Actor(r), in)
+	page, err := h.App.Users.List(r.Context(), core.Actor(r), core.Query[users.Search](r))
 	h.answer(w, r, page, err)
 }
 
@@ -103,6 +97,6 @@ func (h *Handlers) impersonate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) listImpersonations(w http.ResponseWriter, r *http.Request) {
-	page, err := h.App.Users.Impersonations(r.Context(), core.Actor(r), paging(r))
+	page, err := h.App.Users.Impersonations(r.Context(), core.Actor(r), core.Query[domain.Paging](r))
 	h.answer(w, r, page, err)
 }

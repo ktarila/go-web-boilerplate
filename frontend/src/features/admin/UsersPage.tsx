@@ -16,7 +16,7 @@ import { When } from '@/components/ui/When'
 import { SearchField } from '@/components/ui/SearchField'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { Table } from '@/components/ui/Table'
-import { given, useFilters } from '@/components/ui/filters'
+import { given, useFilters, yesNo } from '@/components/ui/filters'
 import { ROLES } from '@/lib/roles'
 import { useUserActions } from './userActions'
 
@@ -24,19 +24,10 @@ export function UsersPage() {
   const { get, set, page, size, sort } = useFilters()
   const { ask, dialog, activate, sendLink } = useUserActions()
   const [search, role, active] = [get('search'), get('role'), get('active')]
+  const query = given({ search, role, active: yesNo(active), page, size, sort: sort as 'name' })
   const users = useQuery({
-    queryKey: ['users', 'list', search, role, active, page, size, sort],
-    queryFn: () =>
-      body(
-        api.GET('/api/v1/admin/users', {
-          params: {
-            query: {
-              ...given({ search, role, page, size, sort: sort as 'name' }),
-              ...(active && { active: active === 'yes' }),
-            },
-          },
-        }),
-      ),
+    queryKey: ['users', 'list', query],
+    queryFn: () => body(api.GET('/api/v1/admin/users', { params: { query } })),
     placeholderData: keepPreviousData,
   })
   return (
@@ -46,7 +37,7 @@ export function UsersPage() {
         description="Everyone with an account, and what they may do"
         actions={
           <>
-            <ExportButton kind="users" filters={{ search, role, active, sort }} />
+            <ExportButton kind="users" query={query} />
             <Link to="/admin/users/add" className={buttonClass()}>
               <UserPlus className="size-4" aria-hidden />
               Add a user

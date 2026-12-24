@@ -11,6 +11,8 @@ package exports
 import (
 	"context"
 	"errors"
+	"maps"
+	"strconv"
 	"time"
 
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
@@ -31,8 +33,8 @@ const (
 // LinkLasts is how long the link to a finished export works.
 const LinkLasts = time.Hour
 
-// Filters narrow a list, named as they are in its page's address. A blank one does not narrow it.
-type Filters map[string]string
+// Filters narrow a list, as its page does. A blank one does not narrow it.
+type Filters = domain.Filters
 
 // Column is a column of a spreadsheet, and its width in characters.
 type Column struct {
@@ -55,8 +57,38 @@ type Source struct {
 	Columns []Column
 	// May says whether the person may see the list.
 	May func(domain.Actor) bool
+	// Filters are those the list understands. Asking for another is refused, so
+	// that no spreadsheet holds more than was meant.
+	Filters []domain.Filter
 	// Rows writes the list as the filters narrow it.
 	Rows func(ctx context.Context, actor domain.Actor, f Filters, write Write) error
+}
+
+// List is a source whose rows come from a module's own list action, read with
+// the same Search S as its page is.
+func List[S, T any](s Source, list func(context.Context, domain.Actor, S) (domain.Page[T], error), cells func(T) []string) Source {
+	s.Filters = domain.FiltersOf[S]()
+	s.Rows = func(ctx context.Context, actor domain.Actor, asked Filters, write Write) error {
+		f := Filters{}
+		maps.Copy(f, asked)
+		f["size"] = strconv.Itoa(domain.MaxPageSize)
+		for n := 1; ; n++ {
+			f["page"] = strconv.Itoa(n)
+			page, err := list(ctx, actor, domain.ReadFilters[S](f))
+			if err != nil {
+				return err
+			}
+			for _, item := range page.Items {
+				if err := write(int(page.Total), cells(item)...); err != nil {
+					return err
+				}
+			}
+			if len(page.Items) < domain.MaxPageSize {
+				return nil
+			}
+		}
+	}
+	return s
 }
 
 // Actors says who a user is now: a job acts as the person who asked.
@@ -88,63 +120,12 @@ func (e *Exports) Add(sources ...Source) {
 	}
 }
 
-// Pages writes a paged list, a page at a time.
-func Pages[T any](write Write, list func(domain.Paging) (domain.Page[T], error), cells func(T) []string) error {
-	p := domain.Paging{Page: 1, Size: domain.MaxPageSize}
-	for ; ; p.Page++ {
-		page, err := list(p)
-		if err != nil {
-			return err
-		}
-		for _, item := range page.Items {
-			if err := write(int(page.Total), cells(item)...); err != nil {
-				return err
-			}
-		}
-		if len(page.Items) < p.Size {
-			return nil
-		}
-	}
-}
-
-// All writes a list that is read whole, keeping the rows keep says to. A nil keep keeps all.
-func All[T any](write Write, items []T, keep func(T) bool, cells func(T) []string) error {
-	kept := items
-	if keep != nil {
-		kept = nil
-		for _, item := range items {
-			if keep(item) {
-				kept = append(kept, item)
-			}
-		}
-	}
-	for _, item := range kept {
-		if err := write(len(kept), cells(item)...); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // Day is a time as a spreadsheet says it, in domain.Zone; blank for none.
 func Day(t *time.Time) string {
 	if t == nil || t.IsZero() {
 		return ""
 	}
 	return t.In(domain.Zone).Format("2006-01-02 15:04")
-}
-
-// InRange says whether a day, or a time, falls within the filters' "from" and
-// "to" days, both included. A blank end is open.
-func InRange(date string, f Filters) bool {
-	if f["from"] == "" && f["to"] == "" {
-		return true
-	}
-	if len(date) < len(time.DateOnly) {
-		return false
-	}
-	day := date[:len(time.DateOnly)]
-	return (f["from"] == "" || day >= f["from"]) && (f["to"] == "" || day <= f["to"])
 }
 
 // Export is one, as its owner's page shows it.

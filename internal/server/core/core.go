@@ -11,7 +11,6 @@ import (
 	"mime/multipart"
 	"net"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/ktarila/go-web-boilerplate/internal/app"
@@ -66,10 +65,13 @@ func Actor(r *http.Request) domain.Actor {
 	return a
 }
 
-// Int is a whole number in the query, or 0.
-func Int(r *http.Request, name string) int {
-	n, _ := strconv.Atoi(r.URL.Query().Get(name))
-	return n
+// Query is what the address asks of a list, as its Search T.
+func Query[T any](r *http.Request) T {
+	f := domain.Filters{}
+	for name, values := range r.URL.Query() {
+		f[name] = values[0]
+	}
+	return domain.ReadFilters[T](f)
 }
 
 // Place is the caller's address on the internet. The proxy in front says what

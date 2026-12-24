@@ -85,19 +85,20 @@ func (h *Handlers) done(w http.ResponseWriter, r *http.Request, err error) {
 
 var pageParam = route.Param{Name: "page", Type: "integer", Description: "Counted from 1."}
 
-// listParams is which page of a list, and in what order: by any of columns.
-func listParams(columns ...string) []route.Param {
+// listParams is what a list can be asked for: which page, in what order (by any
+// of columns), and the filters its Search S has.
+func listParams[S any](columns ...string) []route.Param {
 	var sorts []string
 	for _, c := range columns {
 		sorts = append(sorts, c, "-"+c)
 	}
-	return []route.Param{pageParam,
+	out := []route.Param{pageParam,
 		{Name: "size", Type: "integer", Description: fmt.Sprintf("Rows on a page, from 1 to %d; %d if left out.", domain.MaxPageSize, domain.PageSize)},
 		{Name: "sort", Type: "string", Enum: sorts}}
-}
-
-func paging(r *http.Request) domain.Paging {
-	return domain.Paging{Page: core.Int(r, "page"), Size: core.Int(r, "size"), Sort: r.URL.Query().Get("sort")}
+	for _, f := range domain.FiltersOf[S]() {
+		out = append(out, route.Param{Name: f.Name, Type: f.Type, Enum: f.Enum, Description: f.Doc})
+	}
+	return out
 }
 
 var searchParam = route.Param{Name: "search", Type: "string"}

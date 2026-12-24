@@ -6,8 +6,8 @@ import (
 	"math"
 	"sort"
 	"strings"
-	"time"
 
+	"github.com/ktarila/go-web-boilerplate/internal/audit"
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
 	"github.com/ktarila/go-web-boilerplate/internal/store"
 )
@@ -19,24 +19,17 @@ const batch = 2000
 // from the last row read, so a very large one takes time but not much memory.
 func (e *Exports) audit() Source {
 	admin := func(a domain.Actor) bool { return a.Is(domain.RoleAdmin) }
-	return Source{Kind: "audit-log", What: "audit log", Page: "/admin/audit", May: admin,
+	return Source{Kind: "audit-log", What: "audit log", Page: "/admin/audit", May: admin, Filters: domain.FiltersOf[audit.Search](),
 		Columns: []Column{{"When", 20}, {"Who", 26}, {"Acting as", 22}, {"From", 10}, {"IP address", 18}, {"What", 16}, {"About", 18}, {"Record", 38}, {"Name", 26}, {"Changes", 80}},
 		Rows: func(ctx context.Context, actor domain.Actor, f Filters, write Write) error {
 			if !admin(actor) {
 				return domain.ErrForbidden
 			}
-			day := func(s string, add int) *time.Time {
-				t, err := time.ParseInLocation(time.DateOnly, s, domain.Zone)
-				if err != nil {
-					return nil
-				}
-				t = t.AddDate(0, 0, add)
-				return &t
-			}
-			from, to, search := day(f["from"], 0), day(f["to"], 1), strings.TrimSpace(f["search"])
+			in := domain.ReadFilters[audit.Search](f)
+			search := strings.TrimSpace(in.Text)
 			var total int64
 			if err := e.db.Read(ctx, func(q *store.Queries) (err error) {
-				total, err = q.CountAuditFor(ctx, store.CountAuditForParams{Subject: f["subject"], SubjectID: f["subjectId"], FromTime: from, ToTime: to, Search: search})
+				total, err = q.CountAuditFor(ctx, store.CountAuditForParams{Subject: in.Subject, SubjectID: in.SubjectID, FromTime: in.From, ToTime: in.To, Search: search})
 				return err
 			}); err != nil {
 				return err
@@ -45,8 +38,8 @@ func (e *Exports) audit() Source {
 			for {
 				var rows []store.ExportAuditRow
 				if err := e.db.Read(ctx, func(q *store.Queries) (err error) {
-					rows, err = q.ExportAudit(ctx, store.ExportAuditParams{Before: before, Subject: f["subject"], SubjectID: f["subjectId"],
-						FromTime: from, ToTime: to, Search: search, Lim: batch})
+					rows, err = q.ExportAudit(ctx, store.ExportAuditParams{Before: before, Subject: in.Subject, SubjectID: in.SubjectID,
+						FromTime: in.From, ToTime: in.To, Search: search, Lim: batch})
 					return err
 				}); err != nil {
 					return err

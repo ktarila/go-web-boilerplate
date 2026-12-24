@@ -15,7 +15,7 @@ import { Segments } from '@/components/ui/Segments'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { Table, type Column } from '@/components/ui/Table'
 import { When } from '@/components/ui/When'
-import { given, useFilters } from '@/components/ui/filters'
+import { given, useFilters, yesNo } from '@/components/ui/filters'
 import { OpenTicket } from './OpenTicket'
 import { options, PLACES, PRIORITIES } from './words'
 
@@ -32,27 +32,20 @@ export function TicketsPage() {
     get('priority'),
     get('mine'),
   ]
+  // One value for the key, the request and the spreadsheet, so they cannot disagree.
+  const query = given({
+    search,
+    place: place as 'open',
+    priority: priority as 'low',
+    mine: yesNo(mine),
+    page,
+    size,
+    sort: sort as 'number',
+  })
   const tickets = useQuery({
     // The key starts with the table's name, so a live update refreshes it.
-    queryKey: ['tickets', 'list', search, place, priority, mine, page, size, sort],
-    queryFn: () =>
-      body(
-        api.GET('/api/v1/tickets', {
-          params: {
-            query: {
-              ...given({
-                search,
-                place: place as 'open',
-                priority: priority as 'low',
-                page,
-                size,
-                sort: sort as 'number',
-              }),
-              ...(mine && { mine: true }),
-            },
-          },
-        }),
-      ),
+    queryKey: ['tickets', 'list', query],
+    queryFn: () => body(api.GET('/api/v1/tickets', { params: { query } })),
     placeholderData: keepPreviousData,
   })
   return (
@@ -62,7 +55,7 @@ export function TicketsPage() {
         description={agent ? 'What people have asked for' : 'What you have asked for'}
         actions={
           <>
-            <ExportButton kind="tickets" filters={{ search, place, priority, mine, sort }} />
+            <ExportButton kind="tickets" query={query} />
             <Button
               onClick={() => {
                 setOpening(true)

@@ -89,9 +89,9 @@ func normal(email string) string { return strings.ToLower(strings.TrimSpace(emai
 
 // Search narrows a list of users. A zero field does not.
 type Search struct {
-	Text   string
-	Role   string
-	Active *bool
+	Text   string `query:"search"`
+	Role   string `query:"role"`
+	Active *bool  `query:"active"`
 	domain.Paging
 }
 

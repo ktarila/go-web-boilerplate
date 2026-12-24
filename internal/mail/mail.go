@@ -140,7 +140,8 @@ type Email struct {
 
 // Search narrows the list. An empty field does not.
 type Search struct {
-	Text, Status string
+	Text   string `query:"search"`
+	Status string `query:"status" enum:"queued,sent,failed"`
 	domain.Paging
 }
 

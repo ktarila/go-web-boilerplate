@@ -22,16 +22,15 @@ func auditExportCmd(a *App) *cobra.Command {
 			for _, d := range []struct {
 				text string
 				into **time.Time
-				add  int
-			}{{from, &in.From, 0}, {to, &in.To, 1}} {
+				end  bool
+			}{{from, &in.From, false}, {to, &in.To, true}} {
 				if d.text == "" {
 					continue
 				}
-				t, err := time.ParseInLocation(time.DateOnly, d.text, domain.Zone)
+				t, err := domain.ParseDay(d.text, d.end)
 				if err != nil {
 					return err
 				}
-				t = t.AddDate(0, 0, d.add)
 				*d.into = &t
 			}
 			return a.with(cmd.Context(), func(p *app.App) error {

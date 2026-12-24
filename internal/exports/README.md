@@ -13,7 +13,8 @@ immediately. When the file is ready, the user is notified, and the download link
 | `audit.go` | the export of the audit log |
 
 A source reads its rows with the `List` function of the module, on behalf of the user who requested the
-export. The file therefore contains the rows that the user can see on the page.
+export, and with the same `Search` struct as the page. The file therefore contains the rows that the user can
+see on the page. A filter that the list does not have is refused.
 
-**To export a list:** write an `Exports` method, as in [`tickets/export.go`](../tickets/export.go), pass it to
-`a.Exports.Add` in [`app`](../app), and add an `ExportButton` to the page.
+**To export a list:** write an `Exports` method with `exports.List`, as in [`tickets/export.go`](../tickets/export.go),
+pass it to `a.Exports.Add` in [`app`](../app), and add an `ExportButton` to the page with the page's `query`.

@@ -34,7 +34,7 @@ func (h *Handlers) notificationRoutes() route.Table {
 }
 
 func (h *Handlers) allNotifications(w http.ResponseWriter, r *http.Request) {
-	page, err := h.App.Notify.Page(r.Context(), core.Actor(r), r.URL.Query().Get("unread") == "true", paging(r))
+	page, err := h.App.Notify.Page(r.Context(), core.Actor(r), r.URL.Query().Get("unread") == "true", core.Query[domain.Paging](r))
 	h.answer(w, r, page, err)
 }
 

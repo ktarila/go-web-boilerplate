@@ -75,11 +75,11 @@ const MaxPageSize = 100
 // Paging is which page of a list, and in what order. The zero value is the
 // first page in the list's usual order.
 type Paging struct {
-	Page int // counted from 1
-	Size int // from 1 to MaxPageSize; anything else is PageSize
+	Page int `query:"page"` // counted from 1
+	Size int `query:"size"` // from 1 to MaxPageSize; anything else is PageSize
 	// Sort is a column, or "-" and a column for the other way round. Each
 	// list's query has its own; one it does not know changes nothing.
-	Sort string
+	Sort string `query:"sort"`
 }
 
 // Limit is how many rows to fetch.

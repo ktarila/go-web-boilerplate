@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/ktarila/go-web-boilerplate/internal/audit"
@@ -29,8 +30,8 @@ func (e *Exports) Ask(ctx context.Context, actor domain.Actor, in Request) (Expo
 		if len(v) > 300 {
 			return Export{}, domain.FieldErrors{name: "It is too long."}
 		}
-		if _, err := time.Parse(time.DateOnly, v); (name == "from" || name == "to") && v != "" && err != nil {
-			return Export{}, domain.FieldErrors{name: "Give a day, such as 2026-12-31."}
+		if name != "sort" && !slices.ContainsFunc(source.Filters, func(f domain.Filter) bool { return f.Name == name }) {
+			return Export{}, domain.Rule("The " + source.What + " cannot be narrowed by " + name + ".")
 		}
 	}
 	var id string

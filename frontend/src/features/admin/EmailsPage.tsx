@@ -31,22 +31,16 @@ const STATUS = {
 export function EmailsPage() {
   const { get, set, page, size, sort } = useFilters()
   const [search, status] = [get('search'), get('status')]
+  const query = given({
+    search,
+    status: status as Email['status'],
+    page,
+    size,
+    sort: sort as 'to',
+  })
   const emails = useQuery({
-    queryKey: ['emails', search, status, page, size, sort],
-    queryFn: () =>
-      body(
-        api.GET('/api/v1/admin/emails', {
-          params: {
-            query: given({
-              search,
-              status: status as Email['status'],
-              page,
-              size,
-              sort: sort as 'to',
-            }),
-          },
-        }),
-      ),
+    queryKey: ['emails', query],
+    queryFn: () => body(api.GET('/api/v1/admin/emails', { params: { query } })),
     placeholderData: keepPreviousData,
   })
   const [reading, setReading] = useState<Email | null>(null)

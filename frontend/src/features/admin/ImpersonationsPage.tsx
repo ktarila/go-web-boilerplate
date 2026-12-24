@@ -13,14 +13,10 @@ import { given, useFilters } from '@/components/ui/filters'
 
 export function ImpersonationsPage() {
   const { page, size, sort } = useFilters()
+  const query = given({ page, size, sort: sort as 'admin' })
   const list = useQuery({
-    queryKey: ['sessions', page, size, sort],
-    queryFn: () =>
-      body(
-        api.GET('/api/v1/admin/impersonations', {
-          params: { query: given({ page, size, sort: sort as 'admin' }) },
-        }),
-      ),
+    queryKey: ['sessions', query],
+    queryFn: () => body(api.GET('/api/v1/admin/impersonations', { params: { query } })),
     placeholderData: keepPreviousData,
   })
   return (

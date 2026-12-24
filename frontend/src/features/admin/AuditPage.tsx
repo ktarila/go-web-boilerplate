@@ -20,25 +20,19 @@ export function AuditPage() {
     get('from'),
     get('to'),
   ]
+  const query = given({
+    search,
+    subject,
+    subjectId,
+    from,
+    to,
+    page,
+    size,
+    sort: sort as 'when',
+  })
   const log = useQuery({
-    queryKey: ['audit_log', search, subject, subjectId, from, to, page, size, sort],
-    queryFn: () =>
-      body(
-        api.GET('/api/v1/admin/audit', {
-          params: {
-            query: given({
-              search,
-              subject,
-              subjectId,
-              from,
-              to,
-              page,
-              size,
-              sort: sort as 'when',
-            }),
-          },
-        }),
-      ),
+    queryKey: ['audit_log', query],
+    queryFn: () => body(api.GET('/api/v1/admin/audit', { params: { query } })),
     placeholderData: keepPreviousData,
   })
   return (
@@ -46,9 +40,7 @@ export function AuditPage() {
       <PageHeader
         title="Audit log"
         description="Who did what, and when. It cannot be changed or deleted."
-        actions={
-          <ExportButton kind="audit-log" filters={{ search, subject, subjectId, from, to }} />
-        }
+        actions={<ExportButton kind="audit-log" query={query} />}
       />
       <Exports kind="audit-log" />
       <ListCard

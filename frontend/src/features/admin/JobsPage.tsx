@@ -26,23 +26,17 @@ export function JobsPage() {
     queryFn: () => body(api.GET('/api/v1/admin/jobs/kinds')),
     staleTime: Infinity,
   })
+  const query = given({
+    search,
+    kind,
+    status: status as Job['status'],
+    page,
+    size,
+    sort: sort as 'kind',
+  })
   const jobs = useQuery({
-    queryKey: ['jobs', search, kind, status, page, size, sort],
-    queryFn: () =>
-      body(
-        api.GET('/api/v1/admin/jobs', {
-          params: {
-            query: given({
-              search,
-              kind,
-              status: status as Job['status'],
-              page,
-              size,
-              sort: sort as 'kind',
-            }),
-          },
-        }),
-      ),
+    queryKey: ['jobs', query],
+    queryFn: () => body(api.GET('/api/v1/admin/jobs', { params: { query } })),
     placeholderData: keepPreviousData,
   })
   const start = useMutation({

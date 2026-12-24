@@ -107,7 +107,9 @@ type Job struct {
 
 // Search narrows the list. An empty field does not.
 type Search struct {
-	Text, Status, Kind string
+	Text   string `query:"search"`
+	Status string `query:"status" enum:"queued,running,succeeded,failed"`
+	Kind   string `query:"kind"`
 	domain.Paging
 }
 

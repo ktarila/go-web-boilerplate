@@ -106,9 +106,10 @@ type NewTicket struct {
 
 // Search narrows the list. A zero field does not.
 type Search struct {
-	Text, Place, Priority string
-	// Mine keeps the tickets assigned to the person asking.
-	Mine bool
+	Text     string `query:"search"`
+	Place    string `query:"place" enum:"open,answered,closed"`
+	Priority string `query:"priority" enum:"low,normal,high"`
+	Mine     bool   `query:"mine" doc:"Only those assigned to you."`
 	domain.Paging
 }
 

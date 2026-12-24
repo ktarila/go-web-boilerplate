@@ -16,10 +16,7 @@ func (h *Handlers) ticketRoutes() route.Table {
 	return route.Table{
 		{Method: get, Path: "/api/v1/tickets", Auth: route.AuthRequired, Access: members, Handler: h.listTickets,
 			Doc: route.Doc{OperationID: "listTickets", Summary: "Tickets, latest first: all of them for an agent, and a member's own.",
-				Response: domain.Page[tickets.TicketSummary]{}, Query: append(listParams("number", "title", "priority", "updated"), searchParam,
-					route.Param{Name: "place", Type: "string", Enum: []string{"open", "answered", "closed"}},
-					route.Param{Name: "priority", Type: "string", Enum: []string{"low", "normal", "high"}},
-					route.Param{Name: "mine", Type: "boolean", Description: "Only those assigned to you."})}},
+				Response: domain.Page[tickets.TicketSummary]{}, Query: listParams[tickets.Search]("number", "title", "priority", "updated")}},
 		{Method: post, Path: "/api/v1/tickets", Auth: route.AuthRequired, Access: members, Handler: h.openTicket,
 			Doc: route.Doc{OperationID: "openTicket", Summary: "Open a ticket. The agents are told in the background.",
 				Request: tickets.NewTicket{}, Response: tickets.Ticket{}}},
@@ -59,9 +56,7 @@ type moveJSON struct {
 }
 
 func (h *Handlers) listTickets(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	page, err := h.App.Tickets.List(r.Context(), core.Actor(r), tickets.Search{Text: q.Get("search"), Place: q.Get("place"),
-		Priority: q.Get("priority"), Mine: q.Get("mine") == "true", Paging: paging(r)})
+	page, err := h.App.Tickets.List(r.Context(), core.Actor(r), core.Query[tickets.Search](r))
 	h.answer(w, r, page, err)
 }
 
