@@ -19,7 +19,7 @@ import (
 
 // Pages is every page, the home page first.
 func (m *CMS) Pages(ctx context.Context, actor domain.Actor) ([]PageSummary, error) {
-	if err := m.decider.Check(actor, Edit, nil); err != nil {
+	if err := may.Check(actor, Edit, nil); err != nil {
 		return nil, err
 	}
 	var out []PageSummary
@@ -39,7 +39,7 @@ func (m *CMS) Pages(ctx context.Context, actor domain.Actor) ([]PageSummary, err
 
 // Page is one page, with its draft.
 func (m *CMS) Page(ctx context.Context, actor domain.Actor, id string) (Page, error) {
-	if err := m.decider.Check(actor, Edit, nil); err != nil {
+	if err := may.Check(actor, Edit, nil); err != nil {
 		return Page{}, err
 	}
 	var row store.CmsPage
@@ -157,7 +157,7 @@ func (m *CMS) Published(ctx context.Context, slug string) (LivePage, error) {
 // Upload keeps a picture for a page. It belongs to the page once the page
 // that shows it is saved; until then it is kept for a day.
 func (m *CMS) Upload(ctx context.Context, actor domain.Actor, name string, r io.Reader) (UploadedPicture, error) {
-	if err := m.decider.Check(actor, Edit, nil); err != nil {
+	if err := may.Check(actor, Edit, nil); err != nil {
 		return UploadedPicture{}, err
 	}
 	f, err := m.files.Upload(ctx, actor, Picture, name, r)
@@ -173,7 +173,7 @@ func (m *CMS) OpenPicture(ctx context.Context, id string) (io.ReadCloser, files.
 // Seed adds a published home page, a draft About page, and the header
 // and footer, where they are missing. It reports whether it added anything.
 func (m *CMS) Seed(ctx context.Context, actor domain.Actor) (bool, error) {
-	if err := m.decider.Check(actor, Edit, nil); err != nil {
+	if err := may.Check(actor, Edit, nil); err != nil {
 		return false, err
 	}
 	added := false
@@ -231,7 +231,7 @@ func (m *CMS) Seed(ctx context.Context, actor domain.Actor) (bool, error) {
 // current ones, and publishes it. Only the home page and the site's links are
 // touched: other pages stay as they are. The old home page is kept in the audit log.
 func (m *CMS) ResetHome(ctx context.Context, actor domain.Actor) error {
-	if err := m.decider.Check(actor, Edit, nil); err != nil {
+	if err := may.Check(actor, Edit, nil); err != nil {
 		return err
 	}
 	page := home()
@@ -286,7 +286,7 @@ func (m *CMS) Site(ctx context.Context) (Site, error) {
 
 // SaveSite replaces the header, footer and note.
 func (m *CMS) SaveSite(ctx context.Context, actor domain.Actor, in Site) (Site, error) {
-	if err := m.decider.Check(actor, Edit, nil); err != nil {
+	if err := may.Check(actor, Edit, nil); err != nil {
 		return Site{}, err
 	}
 	if in.Header == nil {

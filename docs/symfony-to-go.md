@@ -56,8 +56,8 @@ final class TicketService
 ```
 
 ```go
-func New(db *postgres.DB, decider *authz.Decider, notifier *notify.Notifier) *Tickets {
-	return &Tickets{db: db, decider: decider, notify: notifier, flow: Flow(decider)}
+func New(db *postgres.DB, notifier *notify.Notifier) *Tickets {
+	return &Tickets{db: db, notify: notifier, flow: Flow()}
 }
 ```
 
@@ -65,7 +65,7 @@ Both examples use constructor injection. The call that Symfony's container makes
 `internal/app/app.go`:
 
 ```go
-a.Tickets = tickets.New(db, authz.NewDecider(tickets.Vote), a.Notify)
+a.Tickets = tickets.New(db, a.Notify)
 ```
 
 One line is written for each service. In return, there is no container cache to clear, a missing service is reported by the
@@ -216,8 +216,8 @@ case View, Reopen:
 …
 ```
 
-`supports()` corresponds to the check at the start of the function, which returns `authz.Abstain`. A refusal can include a reason, which is
-shown to the user. The complete voter is in [`tickets/voter.go`](../internal/tickets/voter.go).
+There is no `supports()`. A voter is written for one type of record, so a record of another type is reported by the compiler, and an
+action that the voter does not know is refused. A refusal can include a reason, which is shown to the user. The complete voter is in [`tickets/voter.go`](../internal/tickets/voter.go).
 
 ### `is_granted()` in templates
 
@@ -235,7 +235,7 @@ React runs in the browser and cannot call a voter, so the server sends the answe
 
 - **Roles.** `Abilities` in `internal/server/api/api.go` goes through the route table and collects the operations that the roles of the user
   allow. The list is returned by `/api/v1/me`, and `<Can>` looks for the operation in it.
-- **Records.** The module asks the voter with `decider.Can` when it loads a record, and returns the answers in the `can` field. An answer that a
+- **Records.** The module asks the voter with `may.Can` when it loads a record, and returns the answers in the `can` field. An answer that a
   page needs has to be added to this field in Go.
 
 ## Validation

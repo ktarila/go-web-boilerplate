@@ -16,8 +16,8 @@ const (
 	approved workflow.Place = "approved"
 )
 
-func flow() *workflow.Workflow {
-	return workflow.New("letter", draft, []workflow.Place{draft, sent, approved},
+func flow() *workflow.Workflow[any] {
+	return workflow.New[any]("letter", draft, []workflow.Place{draft, sent, approved},
 		workflow.Transition{Name: "send", Label: "Send", From: []workflow.Place{draft}, To: sent},
 		workflow.Transition{Name: "approve", Label: "Approve", From: []workflow.Place{sent}, To: approved},
 		workflow.Transition{Name: "recall", Label: "Recall", From: []workflow.Place{sent}, To: draft},
@@ -52,15 +52,16 @@ func TestATransitionNobodyGuardedIsNeverOpen(t *testing.T) {
 	}
 }
 
-func TestAGuardALaterModuleOwesStopsTheCheckUntilItIsGiven(t *testing.T) {
+func TestTheCheckNamesEveryTransitionNobodyGuarded(t *testing.T) {
 	w := flow()
-	w.Needs("approve", "contracts")
-	if err := w.Check(); err == nil || !strings.Contains(err.Error(), "approve (from contracts)") {
+	w.Guard("send", allow)
+	if err := w.Check(); err == nil || !strings.HasSuffix(err.Error(), "no guard for approve, recall") {
 		t.Fatalf("check: %v", err)
 	}
 	w.Guard("approve", allow)
+	w.Guard("recall", allow)
 	if err := w.Check(); err != nil {
-		t.Errorf("check with the guard: %v", err)
+		t.Errorf("check with every guard: %v", err)
 	}
 }
 
@@ -78,12 +79,12 @@ func TestOptionsShowWhatMayBeDoneAndWhyNot(t *testing.T) {
 func TestAMistakeInTheDefinitionPanics(t *testing.T) {
 	for name, make := range map[string]func(){
 		"unknown place": func() {
-			workflow.New("x", draft, []workflow.Place{draft}, workflow.Transition{Name: "go", From: []workflow.Place{draft}, To: sent})
+			workflow.New[any]("x", draft, []workflow.Place{draft}, workflow.Transition{Name: "go", From: []workflow.Place{draft}, To: sent})
 		},
-		"initial not a place": func() { workflow.New("x", sent, []workflow.Place{draft}) },
+		"initial not a place": func() { workflow.New[any]("x", sent, []workflow.Place{draft}) },
 		"named twice": func() {
 			t := workflow.Transition{Name: "go", From: []workflow.Place{draft}, To: draft}
-			workflow.New("x", draft, []workflow.Place{draft}, t, t)
+			workflow.New[any]("x", draft, []workflow.Place{draft}, t, t)
 		},
 		"guard for nothing": func() { flow().Guard("fly", allow) },
 	} {

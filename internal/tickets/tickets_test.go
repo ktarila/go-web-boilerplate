@@ -38,12 +38,12 @@ func TestVote(t *testing.T) {
 	author, other := domain.Web("author", []domain.Role{domain.RoleMember}), domain.Web("other", []domain.Role{domain.RoleMember})
 	agent := domain.Web("agent", []domain.Role{domain.RoleAgent})
 	open, closed := store.Ticket{AuthorID: "author", Place: "open"}, store.Ticket{AuthorID: "author", Place: "closed"}
-	d := authz.NewDecider(tickets.Vote)
+	d := authz.NewVoter(tickets.Vote)
 	for _, c := range []struct {
 		what    string
 		actor   domain.Actor
 		action  authz.Action
-		subject any
+		subject store.Ticket
 		allowed bool
 	}{
 		{"the author reads it", author, tickets.View, open, true},
@@ -61,7 +61,7 @@ func TestVote(t *testing.T) {
 		{"a job closes it", domain.Job("nightly"), tickets.Close, open, true},
 		{"a job replies", domain.Job("nightly"), tickets.Respond, open, false},
 		{"a visitor reads it", domain.Visitor, tickets.View, open, false},
-		{"another kind of record", agent, tickets.View, store.User{}, false},
+		{"an action nobody knows", agent, "ticket.burn", open, false},
 	} {
 		if got := d.Can(c.actor, c.action, c.subject); got != c.allowed {
 			t.Errorf("%s: %v", c.what, got)

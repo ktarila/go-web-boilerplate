@@ -13,7 +13,6 @@ import (
 
 	"github.com/ktarila/go-web-boilerplate/internal/audit"
 	"github.com/ktarila/go-web-boilerplate/internal/auth"
-	"github.com/ktarila/go-web-boilerplate/internal/authz"
 	"github.com/ktarila/go-web-boilerplate/internal/cms"
 	"github.com/ktarila/go-web-boilerplate/internal/config"
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
@@ -29,6 +28,7 @@ import (
 	"github.com/ktarila/go-web-boilerplate/internal/store"
 	"github.com/ktarila/go-web-boilerplate/internal/tickets"
 	"github.com/ktarila/go-web-boilerplate/internal/users"
+	"github.com/ktarila/go-web-boilerplate/internal/workflow"
 )
 
 // App is every module.
@@ -52,6 +52,9 @@ type App struct {
 	Tickets *tickets.Tickets
 }
 
+// Workflows is every workflow in the app. Add a module's here.
+func Workflows() []workflow.Any { return []workflow.Any{tickets.Flow()} }
+
 // Open connects to the database and puts the modules together. Nothing runs
 // in the background until Work or Listen.
 func Open(ctx context.Context, cfg *config.Config, logger *slog.Logger) (*App, error) {
@@ -66,6 +69,11 @@ func Open(ctx context.Context, cfg *config.Config, logger *slog.Logger) (*App, e
 // To add a feature: make it below, then give its settings, exports and jobs
 // to the lists that follow.
 func OpenWith(ctx context.Context, cfg *config.Config, logger *slog.Logger, bucket storage.Store) (*App, error) {
+	for _, w := range Workflows() {
+		if err := w.Check(); err != nil {
+			return nil, err
+		}
+	}
 	db, err := postgres.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return nil, err
@@ -81,11 +89,11 @@ func OpenWith(ctx context.Context, cfg *config.Config, logger *slog.Logger, buck
 		Notify: notify.New(db, cfg.BaseURL),
 	}
 	a.Users = users.New(users.Deps{
-		DB: db, Logger: logger, Decider: authz.NewDecider(users.Vote), Tokens: auth.NewTokens(cfg.Secret), BaseURL: cfg.BaseURL,
+		DB: db, Logger: logger, Tokens: auth.NewTokens(cfg.Secret), BaseURL: cfg.BaseURL,
 	})
-	a.CMS = cms.New(db, authz.NewDecider(cms.Vote), a.Files)
+	a.CMS = cms.New(db, a.Files)
 	a.Exports = exports.New(db, a.Files, a.Notify, a.Users.ActorFor)
-	a.Tickets = tickets.New(db, authz.NewDecider(tickets.Vote), a.Notify)
+	a.Tickets = tickets.New(db, a.Notify)
 
 	a.Settings = settings.New(db, settings.General, mail.Settings, notify.Settings, tickets.Settings)
 

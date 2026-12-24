@@ -6,9 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/ktarila/go-web-boilerplate/internal/authz"
-	"github.com/ktarila/go-web-boilerplate/internal/tickets"
-	"github.com/ktarila/go-web-boilerplate/internal/workflow"
+	"github.com/ktarila/go-web-boilerplate/internal/app"
 )
 
 func workflowDumpCmd(a *App) *cobra.Command {
@@ -20,9 +18,9 @@ func workflowDumpCmd(a *App) *cobra.Command {
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			var names []string
-			for _, w := range allWorkflows() {
-				names = append(names, w.Name)
-				if len(args) == 0 || args[0] == w.Name {
+			for _, w := range app.Workflows() {
+				names = append(names, w.String())
+				if len(args) == 0 || args[0] == w.String() {
 					_, _ = fmt.Fprintln(a.Out, w.Mermaid())
 					if len(args) > 0 {
 						return nil
@@ -35,9 +33,4 @@ func workflowDumpCmd(a *App) *cobra.Command {
 			return nil
 		},
 	}
-}
-
-// allWorkflows is every workflow in the app. Add a module's here.
-func allWorkflows() []*workflow.Workflow {
-	return []*workflow.Workflow{tickets.Flow(authz.NewDecider())}
 }

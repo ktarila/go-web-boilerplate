@@ -14,7 +14,6 @@ package tickets
 import (
 	"time"
 
-	"github.com/ktarila/go-web-boilerplate/internal/authz"
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
 	"github.com/ktarila/go-web-boilerplate/internal/notify"
 	"github.com/ktarila/go-web-boilerplate/internal/postgres"
@@ -25,17 +24,16 @@ import (
 
 // Tickets is the module.
 type Tickets struct {
-	db      *postgres.DB
-	decider *authz.Decider
-	notify  *notify.Notifier
-	flow    *workflow.Workflow
+	db     *postgres.DB
+	notify *notify.Notifier
+	flow   *workflow.Workflow[store.Ticket]
 }
 
 // New makes the module. Its arguments are its dependencies, all of them:
 // this is constructor injection, written out in internal/app instead of
 // worked out by a container.
-func New(db *postgres.DB, decider *authz.Decider, notifier *notify.Notifier) *Tickets {
-	return &Tickets{db: db, decider: decider, notify: notifier, flow: Flow(decider)}
+func New(db *postgres.DB, notifier *notify.Notifier) *Tickets {
+	return &Tickets{db: db, notify: notifier, flow: Flow()}
 }
 
 // Priority is how soon a ticket needs an answer.

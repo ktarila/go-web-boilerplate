@@ -92,14 +92,16 @@ import (
 	"github.com/ktarila/go-web-boilerplate/internal/store"
 )
 
-// Delete takes a notice down. The subject is the store.Notice.
+// Delete takes a notice down.
 const Delete authz.Action = "notice.delete"
 
+// may asks Vote: may.Check to enforce its answer, may.Can to show it.
+var may = authz.NewVoter(Vote)
+
 // Vote answers for notices: its author may take one down, and so may an admin.
-func Vote(actor domain.Actor, action authz.Action, subject any) authz.Answer {
-	notice, ok := subject.(store.Notice)
-	if !ok || action != Delete {
-		return authz.Abstain
+func Vote(actor domain.Actor, action authz.Action, notice store.Notice) authz.Answer {
+	if action != Delete {
+		return authz.Deny("")
 	}
 	if actor.Is(domain.RoleAdmin) || (actor.UserID != "" && notice.AuthorID == actor.UserID) {
 		return authz.Grant
@@ -124,7 +126,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/ktarila/go-web-boilerplate/internal/authz"
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
 	"github.com/ktarila/go-web-boilerplate/internal/postgres"
 	"github.com/ktarila/go-web-boilerplate/internal/store"
@@ -133,13 +134,12 @@ import (
 
 // Notices is the module.
 type Notices struct {
-	db      *postgres.DB
-	decider *authz.Decider
+	db *postgres.DB
 }
 
 // New makes the module.
-func New(db *postgres.DB, decider *authz.Decider) *Notices {
-	return &Notices{db: db, decider: decider}
+func New(db *postgres.DB) *Notices {
+	return &Notices{db: db}
 }
 
 // Notice is one notice, as the person looking sees it.
@@ -165,7 +165,7 @@ func (n *Notices) List(ctx context.Context, actor domain.Actor) ([]Notice, error
 		rows, err := q.ListNotices(ctx)
 		for _, r := range rows {
 			out = append(out, Notice{ID: r.Notice.ID, Title: r.Notice.Title, Body: r.Notice.Body, Author: r.AuthorName,
-				CreatedAt: r.Notice.CreatedAt, CanDelete: n.decider.Can(actor, Delete, r.Notice)})
+				CreatedAt: r.Notice.CreatedAt, CanDelete: may.Can(actor, Delete, r.Notice)})
 		}
 		return err
 	})
@@ -195,7 +195,7 @@ func (n *Notices) Delete(ctx context.Context, actor domain.Actor, id string) err
 		if err != nil {
 			return err
 		}
-		if err := n.decider.Check(actor, Delete, notice); err != nil {
+		if err := may.Check(actor, Delete, notice); err != nil {
 			return err
 		}
 		return q.DeleteNotice(ctx, id)
@@ -234,7 +234,7 @@ In `internal/app/app.go`, add a field to `App` and the line that creates the mod
 ```
 
 ```go
-	a.Notices = notices.New(db, authz.NewDecider(notices.Vote))
+	a.Notices = notices.New(db)
 ```
 
 In `internal/arch_test.go`, add the module to the features:

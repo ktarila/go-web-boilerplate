@@ -1,8 +1,6 @@
 package tickets
 
 import (
-	"strings"
-
 	"github.com/ktarila/go-web-boilerplate/internal/authz"
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
 	"github.com/ktarila/go-web-boilerplate/internal/store"
@@ -17,13 +15,12 @@ const (
 	Reopen  authz.Action = "ticket.reopen"
 )
 
+// may asks Vote: may.Check to enforce its answer, may.Can to show it.
+var may = authz.NewVoter(Vote)
+
 // Vote answers for tickets: the author and the agents may read one and
 // reply, and only an agent may assign or close it.
-func Vote(actor domain.Actor, action authz.Action, subject any) authz.Answer {
-	ticket, ok := subject.(store.Ticket)
-	if !ok || !strings.HasPrefix(string(action), "ticket.") {
-		return authz.Abstain
-	}
+func Vote(actor domain.Actor, action authz.Action, ticket store.Ticket) authz.Answer {
 	agent := actor.Is(domain.RoleAgent)
 	author := actor.UserID != "" && ticket.AuthorID == actor.UserID
 	if !agent && !author {
@@ -47,7 +44,7 @@ func Vote(actor domain.Actor, action authz.Action, subject any) authz.Answer {
 		}
 	case Close:
 	default:
-		return authz.Abstain
+		return authz.Deny("")
 	}
 	if !agent {
 		return authz.Deny("") // the page leaves the button out

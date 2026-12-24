@@ -31,14 +31,13 @@ var Picture = files.Kind{Name: "cms_picture", What: "picture", Accept: files.Ima
 
 // CMS is the module.
 type CMS struct {
-	db      *postgres.DB
-	decider *authz.Decider
-	files   *files.Files
+	db    *postgres.DB
+	files *files.Files
 }
 
 // New makes the module.
-func New(db *postgres.DB, decider *authz.Decider, f *files.Files) *CMS {
-	return &CMS{db, decider, f}
+func New(db *postgres.DB, f *files.Files) *CMS {
+	return &CMS{db, f}
 }
 
 // PageContent is a page as it is written: the draft, or what was published.
@@ -107,8 +106,8 @@ func summary(r store.CmsPage) (PageSummary, PageContent, error) {
 func (m *CMS) present(actor domain.Actor, r store.CmsPage) (Page, error) {
 	s, c, err := summary(r)
 	return Page{PageSummary: s, Draft: c, Can: PageCan{
-		Unpublish: m.decider.Can(actor, Unpublish, r),
-		Delete:    m.decider.Can(actor, Delete, r),
+		Unpublish: may.Can(actor, Unpublish, &r),
+		Delete:    may.Can(actor, Delete, &r),
 	}}, err
 }
 
@@ -132,7 +131,7 @@ func (m *CMS) write(ctx context.Context, actor domain.Actor, id string, fn func(
 // fn names ("" for none).
 func (m *CMS) writeChecked(ctx context.Context, actor domain.Actor, id string, action authz.Action,
 	fn func(*store.Queries, store.CmsPage) (string, error)) (Page, error) {
-	if err := m.decider.Check(actor, Edit, nil); err != nil {
+	if err := may.Check(actor, Edit, nil); err != nil {
 		return Page{}, err
 	}
 	var row store.CmsPage
@@ -142,7 +141,7 @@ func (m *CMS) writeChecked(ctx context.Context, actor domain.Actor, id string, a
 			if row, err = q.GetCMSPageForUpdate(ctx, id); err != nil {
 				return err
 			}
-			if err := m.decider.Check(actor, action, row); err != nil {
+			if err := may.Check(actor, action, &row); err != nil {
 				return err
 			}
 		}

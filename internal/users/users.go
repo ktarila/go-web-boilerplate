@@ -20,7 +20,6 @@ import (
 type Deps struct {
 	DB      *postgres.DB
 	Logger  *slog.Logger
-	Decider *authz.Decider
 	Tokens  *auth.Tokens
 	BaseURL string // for the links in emails
 }
@@ -69,10 +68,10 @@ func (s *Users) present(actor domain.Actor, u store.User) User {
 	out := User{ID: u.ID, Email: u.Email, Name: u.Name, Roles: roles(u.Roles), Active: u.Active,
 		HasPassword: u.PasswordHash != nil, LastSignInAt: u.LastSignInAt, CreatedAt: u.CreatedAt}
 	out.Can = Can{
-		ChangeRoles:  s.Decider.Can(actor, ChangeRoles, u),
-		Deactivate:   s.Decider.Can(actor, Deactivate, u),
-		Impersonate:  s.Decider.Can(actor, Impersonate, u),
-		SendPassword: s.Decider.Can(actor, SendPassword, u),
+		ChangeRoles:  may.Can(actor, ChangeRoles, u),
+		Deactivate:   may.Can(actor, Deactivate, u),
+		Impersonate:  may.Can(actor, Impersonate, u),
+		SendPassword: may.Can(actor, SendPassword, u),
 	}
 	return out
 }
@@ -137,7 +136,7 @@ func (s *Users) change(ctx context.Context, actor domain.Actor, id string, actio
 		if err != nil {
 			return err
 		}
-		if err := s.Decider.Check(actor, action, u); err != nil {
+		if err := may.Check(actor, action, u); err != nil {
 			return err
 		}
 		return do(q, u)

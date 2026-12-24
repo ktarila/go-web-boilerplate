@@ -15,12 +15,11 @@ const (
 	SendPassword authz.Action = "user.send_password"
 )
 
+// may asks Vote: may.Check to enforce its answer, may.Can to show it.
+var may = authz.NewVoter(Vote)
+
 // Vote answers for users.
-func Vote(actor domain.Actor, action authz.Action, subject any) authz.Answer {
-	u, ok := subject.(store.User)
-	if !ok {
-		return authz.Abstain
-	}
+func Vote(actor domain.Actor, action authz.Action, u store.User) authz.Answer {
 	if !actor.Is(domain.RoleAdmin) {
 		return authz.Deny("")
 	}
@@ -47,7 +46,7 @@ func Vote(actor domain.Actor, action authz.Action, subject any) authz.Answer {
 			return authz.Deny("They are deactivated.")
 		}
 	default:
-		return authz.Abstain
+		return authz.Deny("")
 	}
 	return authz.Grant
 }

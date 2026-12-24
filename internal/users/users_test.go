@@ -389,7 +389,7 @@ func TestVote(t *testing.T) {
 		what   string
 		actor  domain.Actor
 		action authz.Action
-		of     any
+		of     store.User
 		want   bool
 	}{
 		{"an admin impersonates", admin, users.Impersonate, on, true},
@@ -402,9 +402,8 @@ func TestVote(t *testing.T) {
 		{"an admin deactivates themself through another", acting, users.Deactivate, behind, false},
 		{"a non-admin deactivates", domain.Web("x", []domain.Role{domain.RoleAgent}), users.Deactivate, on, false},
 		{"an unknown action", admin, "user.explode", on, false},
-		{"another kind of record", admin, users.Deactivate, "a ticket", false},
 	} {
-		if got := authz.NewDecider(users.Vote).Can(c.actor, c.action, c.of); got != c.want {
+		if got := authz.NewVoter(users.Vote).Can(c.actor, c.action, c.of); got != c.want {
 			t.Errorf("%s: %v", c.what, got)
 		}
 	}

@@ -17,16 +17,16 @@ const (
 )
 
 // Flow is a ticket's workflow. To see it drawn: app workflow:dump ticket.
-func Flow(decider *authz.Decider) *workflow.Workflow {
-	w := workflow.New("ticket", Opened, []workflow.Place{Opened, Answered, Closed},
+func Flow() *workflow.Workflow[store.Ticket] {
+	w := workflow.New[store.Ticket]("ticket", Opened, []workflow.Place{Opened, Answered, Closed},
 		workflow.Transition{Name: "answer", Label: "Answer", From: []workflow.Place{Opened}, To: Answered},
 		workflow.Transition{Name: "reopen", Label: "Reopen", From: []workflow.Place{Answered, Closed}, To: Opened},
 		workflow.Transition{Name: "close", Label: "Close", From: []workflow.Place{Opened, Answered}, To: Closed},
 	)
 	// A guard asks the voter, so a rule is written once.
-	ask := func(action authz.Action) workflow.Guard {
-		return func(_ context.Context, actor domain.Actor, subject any) error {
-			return decider.Check(actor, action, subject)
+	ask := func(action authz.Action) workflow.Guard[store.Ticket] {
+		return func(_ context.Context, actor domain.Actor, ticket store.Ticket) error {
+			return may.Check(actor, action, ticket)
 		}
 	}
 	w.Guard("answer", ask(Respond))

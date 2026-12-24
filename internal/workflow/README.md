@@ -5,7 +5,7 @@
 This package is a small state machine. An item is in one place at a time, and named transitions move it to another place.
 
 ```go
-w := workflow.New("ticket", Opened, []workflow.Place{Opened, Answered, Closed},
+w := workflow.New[store.Ticket]("ticket", Opened, []workflow.Place{Opened, Answered, Closed},
 	workflow.Transition{Name: "close", Label: "Close", From: []workflow.Place{Opened, Answered}, To: Closed},
 )
 w.Guard("close", …) // refuses, with a reason
@@ -17,4 +17,4 @@ which are shown on the page as buttons.
 `app workflow:dump` prints the workflows as Mermaid diagrams.
 
 **To add a workflow:** follow [`tickets/workflow.go`](../tickets/workflow.go), in which the guards call the voter so that each rule
-is defined once.
+is defined once, and add it to `Workflows` in [`app`](../app). The app does not start if a transition has no guard.

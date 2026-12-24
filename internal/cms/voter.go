@@ -1,8 +1,6 @@
 package cms
 
 import (
-	"strings"
-
 	"github.com/ktarila/go-web-boilerplate/internal/authz"
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
 	"github.com/ktarila/go-web-boilerplate/internal/store"
@@ -15,20 +13,23 @@ const (
 	Delete    authz.Action = "cms.delete"
 )
 
-// Vote answers for the website. The subject is a page, or nil for the site
-// as a whole.
-func Vote(actor domain.Actor, action authz.Action, subject any) authz.Answer {
-	if !strings.HasPrefix(string(action), "cms.") {
-		return authz.Abstain
-	}
+// may asks Vote: may.Check to enforce its answer, may.Can to show it.
+var may = authz.NewVoter(Vote)
+
+// Vote answers for the website: for a page, or with nil for the site as a
+// whole, which can only be edited.
+func Vote(actor domain.Actor, action authz.Action, p *store.CmsPage) authz.Answer {
 	if !actor.Is(domain.RoleEditor) {
 		return authz.Deny("")
 	}
-	p, _ := subject.(store.CmsPage)
-	home := subject != nil && p.Slug == ""
-	switch action {
-	case Edit:
+	if action == Edit {
 		return authz.Grant // an editor may edit any page
+	}
+	if p == nil {
+		return authz.Deny("")
+	}
+	home := p.Slug == ""
+	switch action {
 	case Unpublish:
 		if home {
 			return authz.Deny("The home page is always published.")
@@ -41,7 +42,7 @@ func Vote(actor domain.Actor, action authz.Action, subject any) authz.Answer {
 			return authz.Deny("The home page cannot be deleted.")
 		}
 	default:
-		return authz.Abstain
+		return authz.Deny("")
 	}
 	return authz.Grant
 }
