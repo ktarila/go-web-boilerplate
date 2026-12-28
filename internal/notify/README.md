@@ -5,8 +5,8 @@
 This package notifies users in the application and by email.
 
 ```go
-t.notify.Send(ctx, q, []string{agentID}, notify.Message{
-	Kind: "ticket", Title: "Ticket #12 is yours", Body: "…", Link: "/app/tickets/…",
+e.notify.Send(ctx, q, []string{userID}, notify.Message{
+	Kind: "export", Title: "Your spreadsheet of the users is ready", Body: "…", Link: "/admin/users",
 })
 ```
 

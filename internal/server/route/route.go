@@ -30,10 +30,10 @@ var AnyUser = []domain.Role{}
 // Endpoint is one route.
 type Endpoint struct {
 	Method string
-	Path   string // a net/http ServeMux pattern, e.g. /api/v1/tickets/{id}
+	Path   string // a net/http ServeMux pattern, e.g. /api/v1/admin/users/{id}
 	Auth   AuthMode
 	// Access is the roles let in; required when Auth is AuthRequired. Rules
-	// about one record ("their own ticket") are the voters', not the route's.
+	// about one record ("their own notice") are the voters', not the route's.
 	Access  []domain.Role
 	Handler http.HandlerFunc
 	Doc     Doc

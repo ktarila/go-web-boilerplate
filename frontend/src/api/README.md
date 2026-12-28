@@ -4,9 +4,9 @@ This folder contains the API client. `schema.d.ts` and `limits.ts` are generated
 should not be edited. `MOST` in `limits.ts` holds the number of items that a list may have, from its `count` tag in Go.
 
 ```ts
-const tickets = useQuery({
-  queryKey: ['tickets', filters],
-  queryFn: () => body(api.GET('/api/v1/tickets', { params: { query: filters } })),
+const users = useQuery({
+  queryKey: ['users', filters],
+  queryFn: () => body(api.GET('/api/v1/admin/users', { params: { query: filters } })),
 })
 ```
 

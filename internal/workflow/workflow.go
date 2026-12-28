@@ -1,10 +1,10 @@
 // Package workflow is a small state machine, as Symfony's Workflow component
 // is: an item is in one place at a time, and only named transitions move it.
 //
-// It knows nothing about tickets. Each module defines its own workflows with
+// It knows nothing about any feature. Each module defines its own workflows with
 // New, and moves its items with Apply, inside its own transaction, after
 // locking the item's row. A guard refuses a transition with a reason meant
-// for the person ("Only an agent may close a ticket").
+// for the person ("Only an editor may approve this").
 //
 // Every transition needs a guard: Check fails, and the app does not start,
 // while one is missing.
@@ -38,8 +38,8 @@ type Transition struct {
 	Label string // what the button says
 	From  []Place
 	To    Place
-	// Implied is one made by doing something else, as a reply answers a
-	// ticket. It has no button, and nobody asks for it by name.
+	// Implied is one made by doing something else, as a payment settles
+	// an invoice. It has no button, and nobody asks for it by name.
 	Implied bool
 }
 

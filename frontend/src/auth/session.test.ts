@@ -65,14 +65,14 @@ it('gives up when nobody is signed in any more', async () => {
 // Last of those that send: once leaving, the module stays leaving.
 it('leaves a page of the app for sign-in when the session is over', async () => {
   const assign = vi.fn()
-  vi.stubGlobal('location', { pathname: '/app/tickets', search: '?page=2', assign })
+  vi.stubGlobal('location', { pathname: '/admin/users', search: '?page=2', assign })
   server()
   await refresh()
   vi.restoreAllMocks()
   server(false)
   void send(request()) // never answers: the page is going
   await vi.waitFor(() => {
-    expect(assign).toHaveBeenCalledWith('/login?expired=1&to=%2Fapp%2Ftickets%3Fpage%3D2')
+    expect(assign).toHaveBeenCalledWith('/login?expired=1&to=%2Fadmin%2Fusers%3Fpage%3D2')
   })
   vi.unstubAllGlobals()
 })

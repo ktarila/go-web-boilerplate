@@ -2714,7 +2714,7 @@ export interface operations {
     listMyExports: {
         parameters: {
             query?: {
-                /** @description The list, such as tickets. */
+                /** @description The list, such as users. */
                 kind?: string;
             };
             header?: never;

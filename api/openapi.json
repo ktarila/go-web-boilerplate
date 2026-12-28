@@ -4401,7 +4401,7 @@
         "operationId": "listMyExports",
         "parameters": [
           {
-            "description": "The list, such as tickets.",
+            "description": "The list, such as users.",
             "in": "query",
             "name": "kind",
             "required": false,

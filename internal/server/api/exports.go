@@ -27,7 +27,7 @@ func (h *Handlers) exportRoutes() route.Table {
 			OperationID: "listMyExports",
 			Response:    []exports.Export{},
 			Query: []route.Param{
-				{Name: "kind", Type: "string", Description: "The list, such as tickets."},
+				{Name: "kind", Type: "string", Description: "The list, such as users."},
 			},
 			Summary: "Your latest spreadsheets of a list, and how each is getting on.",
 		}),

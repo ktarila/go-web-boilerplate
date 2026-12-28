@@ -8,7 +8,7 @@
 Each query becomes a method with typed arguments and a typed result:
 
 ```go
-row, err := q.GetTicket(ctx, id)
+row, err := q.GetUser(ctx, id)
 ```
 
 `models.go` contains a struct for each table. The structs represent rows, so changing one does not save it, and related

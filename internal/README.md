@@ -6,8 +6,8 @@ This folder contains the application, with one folder per subject. Go does not a
 modules to import packages from a folder named `internal`.
 
 A Symfony project groups files by type, in folders such as `Controller/`, `Entity/`, and
-`Security/Voter/`. This project groups files by subject, so the code for tickets is in
-`tickets/`.
+`Security/Voter/`. This project groups files by subject, so the code for the website is
+in `cms/`.
 
 | | |
 |---|---|

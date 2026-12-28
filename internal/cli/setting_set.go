@@ -14,7 +14,7 @@ func settingSetCmd(a *App) *cobra.Command {
 	return &cobra.Command{
 		Use:     "setting:set KEY VALUE",
 		Short:   "Change a setting",
-		Example: "  app setting:set tickets.close_after_days 14",
+		Example: "  app setting:set general.app_name \"Shop\"",
 		Args:    cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			key, value := args[0], args[1]

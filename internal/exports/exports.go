@@ -55,7 +55,7 @@ type Write func(total int, cells ...string) error
 type Source struct {
 	// Kind names it to the page, and in the file's name.
 	Kind string
-	// What it is called in a sentence, such as "tickets".
+	// What it is called in a sentence, such as "users".
 	What string
 	// Page is where in the app the spreadsheet is downloaded.
 	Page    string

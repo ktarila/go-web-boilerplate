@@ -3,24 +3,24 @@
 *In Symfony: a settings table and a form. There is no equivalent component.*
 
 This package manages values that an administrator can change, such as the name of the application, whether emails are sent,
-and the number of days after which a ticket is closed.
+and where replies to them go.
 
 A module declares its settings in the same place as the code that uses them:
 
 ```go
-var closeAfter = settings.Int(
+var senderName = settings.Text(
 	settings.Definition{
-		Key:   "tickets.close_after_days",
-		Area:  "Tickets",
-		Label: "Close answered tickets after",
-		Help:  "Days without a reply.",
+		Key:   "email.sender_name",
+		Area:  "Email",
+		Label: "Sender name",
+		Help:  "Who emails appear to come from.",
 		Min:   1,
-		Max:   90,
+		Max:   60,
 	},
-	7,
+	"Shop",
 )
 
-days, err := closeAfter.Get(ctx, q) // an int
+name, err := senderName.Get(ctx, q) // a string
 ```
 
 The Settings page is generated from these declarations, so a form is not needed.

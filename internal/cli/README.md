@@ -20,17 +20,17 @@ the name of the user who ran the command.
 `app.go`:
 
 ```go
-func ticketCountCmd(a *App) *cobra.Command {
+func userCountCmd(a *App) *cobra.Command {
 	return &cobra.Command{
-		Use:   "ticket:count",
-		Short: "Count the open tickets",
+		Use:   "user:count",
+		Short: "Count the users",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return a.with(cmd.Context(), func(p *app.App) error {
-				n, err := p.Tickets.Counts(cmd.Context(), a.Actor())
+				page, err := p.Users.List(cmd.Context(), a.Actor(), users.Search{})
 				if err != nil {
 					return err
 				}
-				a.Success("%d open", n["open"])
+				a.Success("%d users", page.Total)
 				return nil
 			})
 		},

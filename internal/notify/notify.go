@@ -45,13 +45,13 @@ func New(db *postgres.DB, baseURL string) *Notifier { return &Notifier{db: db, b
 
 // Message is what people are told.
 type Message struct {
-	// Kind groups notifications, such as "ticket" or "export".
+	// Kind groups notifications, such as "export".
 	Kind string
 	// Title is a short line: the bell's headline and the email's subject.
 	Title string
 	// Body is the rest. A blank line starts a new paragraph in the email.
 	Body string
-	// Link is a path in the app, such as /app/tickets/…, or empty.
+	// Link is a path in the app, such as /admin/users, or empty.
 	Link string
 	// NoEmail keeps it to the app, whatever the setting.
 	NoEmail bool

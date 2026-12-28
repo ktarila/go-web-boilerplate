@@ -8,10 +8,10 @@ A handler reads the request, calls a module, and writes the response. Business r
 also apply to commands and jobs.
 
 ```go
-func (h *Handlers) openTicket(w http.ResponseWriter, r *http.Request) {
-	if in, ok := core.Read[tickets.NewTicket](w, r); ok {
-		t, err := h.App.Tickets.Open(r.Context(), core.Actor(r), in)
-		h.answer(w, r, t, err)
+func (h *Handlers) createPage(w http.ResponseWriter, r *http.Request) {
+	if in, ok := core.Read[cms.NewPage](w, r); ok {
+		p, err := h.App.CMS.Create(r.Context(), core.Actor(r), in)
+		h.answer(w, r, p, err)
 	}
 }
 ```

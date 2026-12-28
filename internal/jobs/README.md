@@ -5,16 +5,16 @@
 This package runs background jobs. The queue is a table in Postgres, so a separate broker is not required.
 
 ```go
-err := t.db.InTx(ctx, actor, func(q *store.Queries) error {
-	if err := q.InsertTicket(ctx, …); err != nil {
+err := e.db.InTx(ctx, actor, func(q *store.Queries) error {
+	id, err := jobs.Enqueue(ctx, q, BuildJob, nil)
+	if err != nil {
 		return err
 	}
-	_, err := jobs.Enqueue(ctx, q, AnnounceJob, announcement{TicketID: id})
-	return err
+	return q.InsertExport(ctx, store.InsertExportParams{ID: id, …})
 })
 ```
 
-`Enqueue` uses the transaction of the caller, so the ticket and its job are saved together.
+`Enqueue` uses the transaction of the caller, so the export and its job are saved together.
 
 | | |
 |---|---|

@@ -6,7 +6,7 @@ Each module is created here, once, and is given its dependencies. `app.go` has t
 the container and is written as ordinary code:
 
 ```go
-a.Tickets = tickets.New(db, a.Notify)
+a.CMS = cms.New(db, a.Files)
 ```
 
 There is no autowiring. If an argument is missing or has the wrong type, the compiler

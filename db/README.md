@@ -23,8 +23,8 @@ migration that has been applied to a shared database should not be edited.
 **To add a query:** write it in `queries/` and run `make sqlc`:
 
 ```sql
--- name: GetTicket :one
-SELECT * FROM tickets WHERE id = @id;
+-- name: GetUser :one
+SELECT * FROM users WHERE id = @id;
 ```
 
 `:one` returns a row, `:many` returns a list, `:exec` returns an error value, and `:execrows`
@@ -36,6 +36,6 @@ saved.
 log and announced to open pages. The argument lists the columns to leave out:
 
 ```sql
-CREATE TRIGGER tickets_audit AFTER INSERT OR UPDATE OR DELETE ON tickets
-    FOR EACH ROW EXECUTE FUNCTION app.audit('id,created_at,updated_at');
+CREATE TRIGGER cms_pages_audit AFTER INSERT OR UPDATE OR DELETE ON cms_pages
+    FOR EACH ROW EXECUTE FUNCTION app.audit('updated_at,published_files');
 ```
