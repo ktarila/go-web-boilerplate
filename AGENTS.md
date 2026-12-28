@@ -29,7 +29,7 @@ Commands (`internal/cli`) and jobs call the same actions, so rules belong in the
   422, `domain.Rule("…")` 409, `domain.ErrForbidden` 403, `domain.ErrNotFound` 404.
 - **Imports:** `internal/arch_test.go` enforces the layers. A feature imports only the
   features to its left in `features`.
-- **Frontend types** come from the Go routes (`make openapi`). `<Can op="openTicket">`
+- **Frontend types** come from the Go routes (`make openapi`). `<Can op="createPage">`
   asks about a role; a record's `can` field carries the voter's answers, and `moves`
   the workflow transitions to show, with a `reason` on those the person cannot make yet.
 - **Notifications:** `notify.WithRole` finds the people who hold that exact role, so ask
@@ -119,22 +119,22 @@ does all of this, and `make lint` fails without it: Prettier for the React app, 
 
 ```go
 // No: where does the first argument end?
-return exports.List(exports.Source{Kind: "tickets", What: "tickets",
+return exports.List(exports.Source{Kind: "users", What: "users",
 	Columns: columns,
-}, t.List, func(s TicketSummary) []string {
-	return []string{s.Title, s.Place}
+}, s.List, func(u User) []string {
+	return []string{u.Name, u.Email}
 })
 
 // Yes: each argument starts a line, and each bracket closes under the line that opened it.
 return exports.List(
 	exports.Source{
-		Kind:    "tickets",
-		What:    "tickets",
+		Kind:    "users",
+		What:    "users",
 		Columns: columns,
 	},
-	t.List,
-	func(s TicketSummary) []string {
-		return []string{s.Title, s.Place}
+	s.List,
+	func(u User) []string {
+		return []string{u.Name, u.Email}
 	},
 )
 ```
@@ -145,7 +145,7 @@ return exports.List(
   `OFFSET`). Filters live in the address (`useFilters`). What narrows a list is said once,
   in its `Search` struct: the route, the page and the spreadsheet all read it.
 - **Permissions:** enforce in the route and the voter. Hide any link or button the
-  person cannot use, or disable it with the reason shown. A page asks `useCan('listTickets')`,
+  person cannot use, or disable it with the reason shown. A page asks `useCan('listUsers')`,
   never the name of a role.
 - **Refusals:** show each field's with `fieldError`, beside it. One no form shows, and any
   other, appears in the corner by itself.

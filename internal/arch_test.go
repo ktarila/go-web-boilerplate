@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -18,7 +19,7 @@ var features = []string{"users", "tickets"}
 var leaves = []string{"domain", "reqctx", "config"}
 
 // violation says what is wrong with one package importing another, or "".
-// Both are paths within the module, such as internal/tickets.
+// Both are paths within the module, such as internal/users.
 func violation(pkg, imports string) string {
 	from, fromInternal := strings.CutPrefix(pkg, "internal/")
 	to, toInternal := strings.CutPrefix(imports, "internal/")
@@ -87,15 +88,15 @@ func TestImportRules(t *testing.T) {
 	}{
 		{"internal/tickets", "internal/users", true},
 		{"internal/users", "internal/tickets", false},
-		{"internal/workflow", "internal/tickets", false},
+		{"internal/workflow", "internal/users", false},
 		{"internal/domain", "internal/postgres", false},
 		{"internal/domain", "db", false},
-		{"internal/server/api", "internal/tickets", true},
+		{"internal/server/api", "internal/users", true},
 		{"internal/server/api", "internal/store", false},
 		{"internal/cli", "internal/store", false},
 		{"internal/cli", "internal/server", true},
-		{"internal/tickets", "internal/server/core", false},
-		{"internal/tickets", "internal/store", true},
+		{"internal/users", "internal/server/core", false},
+		{"internal/users", "internal/store", true},
 		{"cmd/app", "internal/cli", true},
 	} {
 		if got := violation(c.pkg, c.imports) == ""; got != c.allowed {
@@ -116,6 +117,46 @@ func TestEveryFolderHasAReadme(t *testing.T) {
 		}
 		if _, err := os.Stat(filepath.Join(e.Name(), "README.md")); err != nil {
 			t.Errorf("internal/%s has no README.md", e.Name())
+		}
+	}
+}
+
+var (
+	fenced = regexp.MustCompile("(?s)```.*?```")
+	linked = regexp.MustCompile(`\]\(([^)\s]+)\)`)
+)
+
+// A guide that points at a file still points at one after the file moves.
+func TestTheGuidesLeadSomewhere(t *testing.T) {
+	out, err := exec.Command(
+		"git",
+		"-C",
+		"..",
+		"ls-files",
+		"-co",
+		"--exclude-standard",
+		"*.md",
+	).Output()
+	if err != nil {
+		t.Skip("needs git")
+	}
+	for name := range strings.Lines(string(out)) {
+		guide := filepath.Join("..", strings.TrimSpace(name))
+		text, err := os.ReadFile(guide)
+		if err != nil {
+			continue // deleted, and git has not been told yet
+		}
+		for _, link := range linked.FindAllStringSubmatch(
+			fenced.ReplaceAllString(string(text), ""),
+			-1,
+		) {
+			to, _, _ := strings.Cut(link[1], "#")
+			if to == "" || strings.Contains(to, "://") || strings.HasPrefix(to, "mailto:") {
+				continue
+			}
+			if _, err := os.Stat(filepath.Join(filepath.Dir(guide), to)); err != nil {
+				t.Errorf("%s links to %s, which is not there", guide, link[1])
+			}
 		}
 	}
 }

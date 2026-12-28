@@ -18,7 +18,7 @@ This guide lists common Symfony concepts, their equivalents in this project, and
 | `role_hierarchy` | `internal/domain/roles.go` | [README](../internal/domain/README.md) |
 | `switch_user` | impersonation, in `internal/users` | [README](../internal/users/README.md) |
 | Validator | `internal/validate` | [README](../internal/validate/README.md) |
-| Form types | a Go struct, and a React form | [README](../internal/tickets/README.md) |
+| Form types | a Go struct, and a React form | [guide](new-feature.md#7-the-page) |
 | Doctrine ORM, repositories | SQL in `db/queries`, and sqlc | [README](../db/README.md) |
 | Doctrine Migrations | goose, in `db/migrations` | [README](../db/README.md) |
 | Fixtures | `make db-seed` (`internal/cli/db_seed.go`) | |

@@ -11,7 +11,7 @@ Symfony Console. Each command has its own file, which is named after the command
 | `app.go` | the list of commands, and the functions they share |
 | `style.go` | `Success`, `Ask`, and `Table`, which are similar to `SymfonyStyle` |
 | `serve.go`, `worker.go` | the commands that run until they are stopped |
-| `project_init.go` | `make init`, which renames a new clone. It can be deleted afterwards |
+| `project_init.go` | `make init`, which renames a new clone. It can be deleted afterwards, with its line in `app.go` |
 
 Commands call the same modules as the API. Thus, the same rules apply, and the audit log records
 the name of the user who ran the command.

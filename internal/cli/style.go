@@ -133,9 +133,14 @@ func refuseInProduction(cfg *config.Config, command string) error {
 func (a *App) green(s string) string { return a.colour("32", s) }
 func (a *App) red(s string) string   { return a.colour("31", s) }
 
-func (a *App) colour(code, s string) string {
+// coloured reports whether what is printed is read on a terminal that shows colour.
+func (a *App) coloured() bool {
 	f, ok := a.Out.(*os.File)
-	if !ok || os.Getenv("NO_COLOR") != "" || !term.IsTerminal(int(f.Fd())) {
+	return ok && os.Getenv("NO_COLOR") == "" && term.IsTerminal(int(f.Fd()))
+}
+
+func (a *App) colour(code, s string) string {
+	if !a.coloured() {
 		return s
 	}
 	return "\x1b[" + code + "m" + s + "\x1b[0m"

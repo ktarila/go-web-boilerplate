@@ -36,11 +36,15 @@ setup: .env $(SQLC) web-deps up migrate
 .env:
 	@cp .env.example .env && echo "==> wrote .env"
 
-## init: make a clone your own: make init MODULE=github.com/you/shop NAME="Shop"
+# A preset generates code, so it needs the tools; full does not.
+PRESET ?= full
+
+## init: make a clone your own: make init MODULE=github.com/you/shop NAME="Shop" PRESET=cms
+# PRESET=cms leaves out the example feature. DRY_RUN=1 only shows what would change.
 .PHONY: init
-init:
-	@test -n "$(MODULE)" -a -n "$(NAME)" || { echo 'usage: make init MODULE=github.com/you/shop NAME="Shop"'; exit 1; }
-	@$(APP) project:init "$(MODULE)" "$(NAME)"
+init: $(if $(filter-out full,$(PRESET)),$(SQLC) web-deps)
+	@test -n "$(MODULE)" -a -n "$(NAME)" || { echo 'usage: make init MODULE=github.com/you/shop NAME="Shop" [PRESET=cms] [DRY_RUN=1]'; exit 1; }
+	@$(if $(filter-out full,$(PRESET)),$(WEB) cd .. && )$(APP) project:init --preset "$(PRESET)" $(if $(DRY_RUN),--dry-run) "$(MODULE)" "$(NAME)"
 
 # Air starts the server in a process group of its own, which `kill 0` does not
 # reach. The full path keeps this from stopping another project's server.
@@ -123,7 +127,7 @@ migration:
 db-status: .env
 	@$(APP) db:status
 
-## db-seed: add sample users, one for each role, tickets and the website's first pages
+## db-seed: add sample users, one for each role, and something for them to look at
 .PHONY: db-seed
 db-seed: .env
 	@$(APP) db:seed

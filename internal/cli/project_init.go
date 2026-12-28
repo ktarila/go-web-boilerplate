@@ -1,15 +1,21 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"github.com/ktarila/go-web-boilerplate/internal/scaffold"
 )
 
 // What this project is called before it is renamed. projectInit leaves this
@@ -26,24 +32,67 @@ var (
 	notWord    = regexp.MustCompile(`[^a-z0-9]+`)
 )
 
+// preset takes out of a copy of the project what an application starts without.
+type preset func(*scaffold.Stage) error
+
+// presets are the choices of application to start from. full is all of it.
+var presets = map[string]preset{"full": nil}
+
+// templateOnly is what only the boilerplate itself needs: a clone that has been
+// made someone's own does not have it.
+var templateOnly = []string{
+	".github/workflows/template.yml",
+	"internal/cli/project_init_cms",
+	"internal/cli/project_init_cms.go",
+	"internal/cli/project_init_cms_test.go",
+}
+
 func projectInitCmd(a *App) *cobra.Command {
-	return &cobra.Command{
+	var from string
+	var dryRun bool
+	c := &cobra.Command{
 		Use:   "project:init MODULE NAME",
 		Short: "Make a clone your own: rename the module, the app and its local database",
 		Long: "Renames the Go module, what the app calls itself, and the local database, bucket and\n" +
 			"containers, so that two projects started from this one share none of them.\n" +
-			"Run it once, in the project's folder, straight after cloning.",
-		Example: "  app project:init github.com/you/shop \"Shop\"",
-		Args:    cobra.ExactArgs(2),
-		RunE: func(_ *cobra.Command, args []string) error {
-			done, err := projectInit(".", args[0], strings.TrimSpace(args[1]))
+			"Run it once, in the project's folder, straight after cloning.\n\n" +
+			"The full preset keeps everything, with the example feature. The cms preset leaves the\n" +
+			"example out: its code, its table, its settings and its sample data.",
+		Example: "  app project:init github.com/you/shop \"Shop\"\n" +
+			"  app project:init --preset cms --dry-run github.com/you/shop \"Shop\"",
+		Args: cobra.ExactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			module, name := args[0], strings.TrimSpace(args[1])
+			names := slices.Sorted(maps.Keys(presets))
+			if err := canInit(".", module, name); err != nil {
+				return err
+			}
+			change, known := presets[from]
+			if !known {
+				return fmt.Errorf(
+					"there is no preset called %q; there are %s",
+					from,
+					strings.Join(names, ", "),
+				)
+			}
+			done, err := a.startProject(cmd.Context(), change, module, name, dryRun)
 			if err != nil {
 				return err
+			}
+			if dryRun {
+				a.Success(
+					"%s would be %s, in %d files. Its local database would be %s. Nothing was changed.",
+					oldName,
+					name,
+					done.files,
+					done.database,
+				)
+				return nil
 			}
 			a.Success(
 				"%s is now %s, in %d files. Its local database is %s.",
 				oldName,
-				args[1],
+				name,
 				done.files,
 				done.database,
 			)
@@ -57,6 +106,135 @@ func projectInitCmd(a *App) *cobra.Command {
 			return nil
 		},
 	}
+	c.Flags().StringVar(
+		&from,
+		"preset",
+		"full",
+		"what to start with: full, or cms for no example feature",
+	)
+	c.Flags().BoolVar(&dryRun, "dry-run", false, "show what would change, and change nothing")
+	return c
+}
+
+// startProject renames the project here, after a preset has taken out what it
+// leaves out. All of it is or none: a preset is worked out in a copy.
+func (a *App) startProject(
+	ctx context.Context,
+	change preset,
+	module, name string,
+	dryRun bool,
+) (renamed, error) {
+	if change == nil && !dryRun {
+		done, err := projectInit(".", module, name)
+		if err != nil {
+			return done, err
+		}
+		for _, file := range templateOnly {
+			err = errors.Join(err, os.RemoveAll(file))
+		}
+		return done, err
+	}
+
+	if change != nil {
+		if err := committed(ctx, "."); err != nil {
+			return renamed{}, err
+		}
+	}
+	stage, err := scaffold.NewStage(".")
+	if err != nil {
+		return renamed{}, err
+	}
+	defer stage.Close()
+	if change != nil {
+		if err := a.applyPreset(ctx, stage, change, dryRun); err != nil {
+			return renamed{}, err
+		}
+	}
+
+	for _, file := range templateOnly {
+		if stage.Has(file) {
+			if err := stage.Remove(file); err != nil {
+				return renamed{}, err
+			}
+		}
+	}
+	done, err := projectInit(stage.Dir, module, name)
+	if err != nil || dryRun {
+		return done, err
+	}
+	// A longer name may need its line broken.
+	if err := stage.Format(ctx); err != nil {
+		return done, err
+	}
+	changes, err := stage.Changes()
+	if err != nil {
+		return done, err
+	}
+	return done, stage.Apply(changes)
+}
+
+func (a *App) applyPreset(
+	ctx context.Context,
+	stage *scaffold.Stage,
+	change preset,
+	dryRun bool,
+) error {
+	if err := stage.Ready(); err != nil {
+		return err
+	}
+	if err := change(stage); err != nil {
+		return err
+	}
+	fmt.Fprintln(a.Err, "Generating and checking the code, in a copy…")
+	for _, step := range []func(context.Context) error{
+		stage.SQLC,
+		stage.OpenAPI,
+		stage.Format,
+		stage.Check,
+	} {
+		if err := step(ctx); err != nil {
+			return fmt.Errorf("nothing was changed: %w", err)
+		}
+	}
+	changes, err := stage.Changes()
+	if err != nil {
+		return err
+	}
+	if dryRun {
+		return stage.Diff(a.Out, changes, a.coloured())
+	}
+	count := map[scaffold.Kind]int{}
+	for _, c := range changes {
+		count[c.Kind]++
+	}
+	a.Success(
+		"The example is left out: %d files removed, %d changed, %d new.",
+		count[scaffold.Removed],
+		count[scaffold.Changed],
+		count[scaffold.Added],
+	)
+	return nil
+}
+
+// committed refuses a project with changes of its own: a preset is for a clone
+// as it came, and what it deletes has to be there to get back.
+func committed(ctx context.Context, dir string) error {
+	if _, err := os.Stat(filepath.Join(dir, ".git")); err != nil {
+		return nil // downloaded, not cloned
+	}
+	status := exec.CommandContext(ctx, "git", "status", "--porcelain")
+	status.Dir = dir
+	out, err := status.Output()
+	if err != nil {
+		return fmt.Errorf("ask git what has changed: %w", err)
+	}
+	if len(out) > 0 {
+		return fmt.Errorf(
+			"a preset is for a fresh clone, and this one has changes; commit or undo them first:\n%s",
+			strings.TrimRight(string(out), "\n"),
+		)
+	}
+	return nil
 }
 
 type renamed struct {
@@ -64,27 +242,39 @@ type renamed struct {
 	database string
 }
 
-func projectInit(dir, module, name string) (renamed, error) {
+// canInit says why a project cannot be renamed to this, or nil.
+func canInit(dir, module, name string) error {
 	if !goodModule.MatchString(module) {
-		return renamed{}, fmt.Errorf("%q is not a module path, such as github.com/you/shop", module)
+		return fmt.Errorf("%q is not a module path, such as github.com/you/shop", module)
 	}
-	slug := strings.Trim(notWord.ReplaceAllString(strings.ToLower(name), "-"), "-")
-	if !goodName.MatchString(name) || len(slug) < 2 {
-		return renamed{}, fmt.Errorf(
+	if !goodName.MatchString(name) || len(slugOf(name)) < 2 {
+		return fmt.Errorf(
 			"%q will not do as a name: use letters, numbers and spaces, 40 at most",
 			name,
 		)
 	}
+	mod, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+	if err != nil || !strings.HasPrefix(string(mod), "module "+oldModule+"\n") {
+		return errors.New(
+			"go.mod here does not name " + oldModule + ": this clone has been renamed already",
+		)
+	}
+	return nil
+}
+
+func slugOf(name string) string {
+	return strings.Trim(notWord.ReplaceAllString(strings.ToLower(name), "-"), "-")
+}
+
+func projectInit(dir, module, name string) (renamed, error) {
+	if err := canInit(dir, module, name); err != nil {
+		return renamed{}, err
+	}
+	slug := slugOf(name)
 	if slug[0] <= '9' {
 		slug = "app-" + slug // Postgres wants a letter first
 	}
 	database := strings.ReplaceAll(slug, "-", "_")
-	if mod, err := os.ReadFile(filepath.Join(dir, "go.mod")); err != nil ||
-		!strings.HasPrefix(string(mod), "module "+oldModule+"\n") {
-		return renamed{}, errors.New(
-			"go.mod here does not name " + oldModule + ": this clone has been renamed already",
-		)
-	}
 
 	everywhere := strings.NewReplacer(oldModule, module, oldProject, slug, oldName, name)
 	login, newLogin := "://app:app@", "://"+database+":"+database+"@"

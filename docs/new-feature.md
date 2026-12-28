@@ -222,9 +222,9 @@ change. If an error is returned inside the transaction, the changes are not save
 
 - `CanDelete` is the answer of the voter. It is sent with the notice so that the page can hide the button.
 - If two users may change the same record at the same time, the record should be loaded with `FOR UPDATE`, as in
-  `LockTicket`.
-- Work that can be done later, such as sending emails, is added with `jobs.Enqueue` inside the same transaction. `Open` in
-  `tickets/actions.go` is an example.
+  `GetCMSPageForUpdate`.
+- Work that can be done later, such as sending emails, is added with `jobs.Enqueue` inside the same transaction. `Ask` in
+  `exports/actions.go` is an example.
 
 New file `internal/notices/README.md`:
 
@@ -476,7 +476,7 @@ function PostNotice() {
 notification. As the key of the query starts with the name of the table, the page is
 updated automatically when another user posts a notice.
 
-In `frontend/src/routes/index.tsx`, add the address of the page next to the tickets:
+In `frontend/src/routes/index.tsx`, add the address of the page next to the website's:
 
 ```tsx
                   {
