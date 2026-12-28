@@ -20,6 +20,10 @@ func TestACloneIsRenamed(t *testing.T) {
 	}
 	write("go.mod", "module "+oldModule+"\n")
 	write("internal/a.go", `import "`+oldModule+`/internal/b" // Boilerplate`)
+	write(
+		"internal/cli/project_init.go",
+		`import "`+oldModule+`/internal/b"; const old = "`+oldModule+`"`,
+	)
 	write("deploy/compose.yml", "name: go-web-boilerplate\nPOSTGRES_USER: app\n")
 	write("Makefile", "DB       := app\nBUCKET   := app\nAPP      := go run ./cmd/app\n")
 	write(".env", "APP_SECRET=Boilerplate")
@@ -31,12 +35,15 @@ func TestACloneIsRenamed(t *testing.T) {
 		t.Error("a name with quotes was taken")
 	}
 	done, err := projectInit(dir, "example.com/shop", "My Shop")
-	if err != nil || done.files != 4 || done.database != "my_shop" {
+	if err != nil || done.files != 5 || done.database != "my_shop" {
 		t.Fatalf("%+v, %v", done, err)
 	}
 	for name, want := range map[string]string{
-		"go.mod":             "module example.com/shop\n",
-		"internal/a.go":      `import "example.com/shop/internal/b" // My Shop`,
+		"go.mod":        "module example.com/shop\n",
+		"internal/a.go": `import "example.com/shop/internal/b" // My Shop`,
+		// It has to compile, and to know what it was looking for.
+		"internal/cli/project_init.go": `import "example.com/shop/internal/b"; const old = "` +
+			oldModule + `"`,
 		"deploy/compose.yml": "name: my-shop\nPOSTGRES_USER: my_shop\n",
 		"Makefile":           "DB       := my_shop\nBUCKET   := my-shop\nAPP      := go run ./cmd/app\n",
 		".env":               "APP_SECRET=Boilerplate", // theirs, and not touched

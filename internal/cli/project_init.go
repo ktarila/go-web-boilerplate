@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -18,8 +20,8 @@ import (
 	"github.com/ktarila/go-web-boilerplate/internal/scaffold"
 )
 
-// What this project is called before it is renamed. projectInit leaves this
-// file alone, so a second run still knows what it was looking for.
+// What this project is called before it is renamed. In this file projectInit
+// changes only the imports, so a second run still knows what it was looking for.
 const (
 	oldModule  = "github.com/ktarila/go-web-boilerplate"
 	oldProject = "go-web-boilerplate"
@@ -145,8 +147,9 @@ func (a *App) startProject(
 		return renamed{}, err
 	}
 	defer stage.Close()
+	var diff bytes.Buffer // without the new name, which is in almost every file
 	if change != nil {
-		if err := a.applyPreset(ctx, stage, change, dryRun); err != nil {
+		if err := a.applyPreset(ctx, stage, change, &diff); err != nil {
 			return renamed{}, err
 		}
 	}
@@ -159,11 +162,17 @@ func (a *App) startProject(
 		}
 	}
 	done, err := projectInit(stage.Dir, module, name)
-	if err != nil || dryRun {
+	if err != nil {
 		return done, err
 	}
-	// A longer name may need its line broken.
-	if err := stage.Format(ctx); err != nil {
+	if change != nil {
+		// A longer name may need its line broken.
+		if err := errors.Join(stage.Format(ctx), stage.Check(ctx)); err != nil {
+			return done, fmt.Errorf("nothing was changed: %w", err)
+		}
+	}
+	if dryRun {
+		_, err := diff.WriteTo(a.Out)
 		return done, err
 	}
 	changes, err := stage.Changes()
@@ -177,7 +186,7 @@ func (a *App) applyPreset(
 	ctx context.Context,
 	stage *scaffold.Stage,
 	change preset,
-	dryRun bool,
+	diff io.Writer,
 ) error {
 	if err := stage.Ready(); err != nil {
 		return err
@@ -190,20 +199,16 @@ func (a *App) applyPreset(
 		stage.SQLC,
 		stage.OpenAPI,
 		stage.Format,
-		stage.Check,
 	} {
 		if err := step(ctx); err != nil {
 			return fmt.Errorf("nothing was changed: %w", err)
 		}
 	}
-	if !dryRun {
-		return nil
-	}
 	changes, err := stage.Changes()
 	if err != nil {
 		return err
 	}
-	return stage.Diff(a.Out, changes, a.coloured())
+	return stage.Diff(diff, changes, a.coloured())
 }
 
 // committed refuses a project with changes of its own: a preset is for a clone
@@ -267,6 +272,7 @@ func projectInit(dir, module, name string) (renamed, error) {
 	database := strings.ReplaceAll(slug, "-", "_")
 
 	everywhere := strings.NewReplacer(oldModule, module, oldProject, slug, oldName, name)
+	imports := strings.NewReplacer(oldModule+"/internal/", module+"/internal/")
 	login, newLogin := "://app:app@", "://"+database+":"+database+"@"
 	// Where the local database, its user and the bucket are named.
 	local := map[string]*strings.Replacer{
@@ -327,7 +333,7 @@ func projectInit(dir, module, name string) (renamed, error) {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
-		if !d.Type().IsRegular() || rel == ".env" || strings.HasPrefix(rel, "internal/cli/project_init") {
+		if !d.Type().IsRegular() || rel == ".env" {
 			return nil
 		}
 		raw, err := os.ReadFile(path)
@@ -338,7 +344,11 @@ func projectInit(dir, module, name string) (renamed, error) {
 		if r := local[rel]; r != nil {
 			text = r.Replace(text)
 		}
-		text = everywhere.Replace(text)
+		if strings.HasPrefix(rel, "internal/cli/project_init") {
+			text = imports.Replace(text)
+		} else {
+			text = everywhere.Replace(text)
+		}
 		if text == string(raw) {
 			return nil
 		}
