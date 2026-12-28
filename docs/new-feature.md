@@ -3,6 +3,9 @@
 This guide describes how to build a small feature, **notices**, from the table to the page. An editor posts a
 notice, signed-in users read it, and its author or an administrator removes it.
 
+A feature like this one can also be generated, as described in [Generating a feature](#generating-a-feature). The steps
+below explain what is generated, and how to write a feature that differs from it.
+
 The code below has been run and can be used as it is, or adapted for another feature. For a larger feature,
 [`internal/tickets`](../internal/tickets) is a more suitable example to copy.
 
@@ -254,8 +257,10 @@ In `internal/app/app.go`, add a field to `App` and the line that creates the mod
 In the same file, add its tables to the list in `Tables`:
 
 ```go
-	return slices.Concat(users.Tables, tickets.Tables, notices.Tables, …)
+		notices.Tables,
 ```
+
+A comment that starts with `make feature adds` marks each of these places.
 
 In `internal/arch_test.go`, add the module to the features:
 
@@ -555,6 +560,44 @@ make check
 `make check` runs the lint, the tests, and the build. CI also runs the browser tests, which can be run with `make e2e`.
 The Go tests should be run with `make check` or `make test-db`, as `go test ./...` skips the tests that need the database.
 
+## Generating a feature
+
+```sh
+make feature NAME=notices
+```
+
+This command asks for the fields of the feature, and for who may see, add, and delete a record. It then shows the files
+that would be written or changed, and writes them after confirmation. No question has a default answer. After it has run,
+the migration should be read before it is applied with `make migrate`.
+
+The answers can also be read from a file, such as
+[`notices.json`](../internal/scaffold/testdata/notices.json):
+
+```sh
+make feature SPEC=notices.json           # shows what would change
+make feature SPEC=notices.json APPLY=1   # writes it
+```
+
+| Answer | Allowed values |
+|---|---|
+| `view` | `everyone` who is signed in, or a role |
+| `create` | a role |
+| `verb` | one word for adding a record, such as `post`. It names the button and the operation of the API |
+| `delete` | `nobody`, `author`, a role, or an author and a role, such as `author or admin` |
+| `notify` | `nobody`. Open lists are updated automatically |
+| `type` of a field | `text`, `long text`, `whole number`, `decimal`, `yes or no`, `date`, or `choice` |
+
+Each field also requires its limits, such as the maximum length of a text. An example of each type is in
+[`products.json`](../internal/scaffold/testdata/products.json). The first field has to be a required text, as it is the
+name of the record in the list.
+
+The generated feature has a list with search, sorting, and pages, a form, and tests for each role. The list has a column
+for each of the first four fields after the name, and shows the others beneath the name. Changing a record,
+workflows, notifications, background jobs, and lists in which each user sees only their own records are not generated.
+They have to be added by hand, and the command stops if the file contains them.
+
+The generated code belongs to the project, and running the command again does not change it.
+
 ## Common errors
 
 | Error | Cause |
@@ -569,12 +612,13 @@ The Go tests should be run with `make check` or `make test-db`, as `go test ./..
 
 ## Removing the example
 
-The tickets feature can be deleted when it is no longer needed:
+A new project can be started without the tickets feature, with `make init … PRESET=cms`. In a project that was started
+with it, the feature can be deleted when it is no longer needed:
 
 ```sh
 git rm -r internal/tickets frontend/src/features/tickets frontend/e2e/tickets.spec.ts
 git rm db/migrations/00009_tickets.sql db/queries/tickets.sql internal/store/tickets.sql.go
-git rm internal/server/api/tickets.go
+git rm internal/server/api/tickets.go internal/server/api/options.go internal/cli/db_seed_tickets.go
 ```
 
 The code that refers to the feature then has to be removed. The references in the first table are reported by the compiler, after
@@ -584,11 +628,11 @@ running `make sqlc`, `go vet ./...`, and `make web-check`:
 |---|---|
 | `internal/app/app.go` | the field, `tickets.New`, and its tables, workflow, settings, exports, and jobs |
 | `internal/server/api/api.go` | `h.ticketRoutes()` |
-| `internal/cli/db_seed.go` | the sample tickets |
+| `internal/cli/db_seed.go` | the call that adds the sample tickets |
 | `frontend/src/routes/index.tsx`, `components/layout/menu.ts` | the two addresses, and the line in the menu |
 | `frontend/src/features/app/TodayPage.tsx` | the tickets on the dashboard |
 | `frontend/src/components/ui/Exports.tsx` | the name of the list |
-| `frontend/src/components/ui/SearchSelect.tsx` | the address `/options/agents`, which should be replaced with another list |
+| `frontend/src/components/ui/SearchSelect.tsx` | the component, which only the tickets use |
 
 The references in the second table are text or lists, so the compiler does not report them:
 

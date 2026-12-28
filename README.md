@@ -14,10 +14,20 @@ Go 1.27, Node 24, Docker, and make are required. The other tools are downloaded 
 project and are not installed on the system.
 
 ```sh
-make init MODULE=github.com/you/shop NAME="Shop"   # once, to make the clone yours
-make dev                                           # everything, reloading as you save
-make db-seed                                       # in another terminal: sample users
+make init MODULE=github.com/you/shop NAME="Shop" PRESET=cms   # once, to make the clone yours
+make dev                                                      # everything, reloading as you save
+make db-seed                                                  # in another terminal: sample users
 ```
+
+The preset determines what the project starts with:
+
+| Preset | Contents | Suitable for |
+|---|---|---|
+| `cms` | accounts, roles, jobs, email, exports, settings, and the website editor | a new application |
+| `full` | the same, and the example feature, which is a support desk. This is the default | exploring the code |
+
+`DRY_RUN=1` shows what would change and does not write to the project. With `cms`, the changes in the clone have to be
+committed first.
 
 The application is available at http://localhost:5190. The sample users have the password `sample-password`:
 
@@ -67,6 +77,7 @@ All the commands are listed by `make`. The following are used frequently:
 | Command | Purpose |
 |---|---|
 | `make dev` | runs the application and reloads it when a file is saved |
+| `make feature NAME=orders` | writes a new feature, after asking who may do what |
 | `make migration NAME=add_orders` | creates a migration |
 | `make sqlc` | generates Go code from the SQL. `make dev` also does this when a file is saved |
 | `make openapi` | generates the types of the React app from the Go routes |

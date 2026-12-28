@@ -42,7 +42,7 @@ Commands (`internal/cli`) and jobs call the same actions, so rules belong in the
 | To | Read |
 |---|---|
 | copy a whole feature | `internal/tickets`, `internal/server/api/tickets.go`, `frontend/src/features/tickets` |
-| build one step by step, or remove the example | `docs/new-feature.md` |
+| generate a feature, build one step by step, or remove the example | `docs/new-feature.md` |
 | find where a Symfony concept lives | `docs/symfony-to-go.md` |
 | use or change a package | the README in its folder |
 | find an endpoint | `api/openapi.json`, by `operationId` |
@@ -60,7 +60,11 @@ Ask about every gap in this table. No code until the answers are agreed.
 
 ## Adding a feature
 
-In this order; each step compiles before the next:
+`make feature SPEC=<file>.json` writes a simple one: a list, a form that adds to it, and
+deleting. Its answers are the table above, so take them from the person, never from a guess.
+Look at the preview, then add `APPLY=1`. Extend the result by hand.
+
+By hand, in this order; each step compiles before the next:
 
 1. `make migration NAME=…`: the table, with the `app.audit` trigger. `make migrate`.
 2. `db/queries/<feature>.sql`. `make sqlc`.
@@ -171,5 +175,5 @@ return exports.List(
 
 ## Commands
 
-`make dev` · `make fmt` · `make check` · `make test-db` (not `go test`, which skips the database
+`make dev` · `make feature` · `make fmt` · `make check` · `make test-db` (not `go test`, which skips the database
 tests) · `make e2e` · `make sqlc` · `make openapi` · `make migration NAME=…`
