@@ -17,6 +17,7 @@ in `cms/`.
 | **Forms and text** | `validate` and `richtext` |
 | **Background work** | `jobs`, `mail`, `notify`, and `exports` |
 | **Data** | `postgres`, `store` (generated), `files`, `storage`, `audit`, and `settings` |
+| **Changing the code** | `scaffold`, for `make init` and `make feature` |
 | **Shared** | `domain`, `reqctx`, `workflow`, `live`, `xlsx`, `overview`, `doctor`, `web`, and `apptest` |
 
 The structure is enforced by `arch_test.go`, which fails if:

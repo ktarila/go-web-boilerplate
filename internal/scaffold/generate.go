@@ -1,0 +1,120 @@
+package scaffold
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+)
+
+// These run the tools themselves, never make: in the copy, a target that
+// installs packages would replace the project's own through the link to them.
+
+// Ready reports what has to be fetched before code can be generated.
+func (s *Stage) Ready() error {
+	for _, name := range fetched {
+		if !s.Has(name) {
+			return fmt.Errorf("%s is missing: run this with make, which fetches it", name)
+		}
+	}
+	return nil
+}
+
+// SQLC generates internal/store from the copy's SQL.
+func (s *Stage) SQLC(ctx context.Context) error {
+	return s.run(ctx, ".", filepath.Join(s.Dir, "tools/bin/sqlc"), "generate")
+}
+
+// OpenAPI generates the API's description, and the React app's types from it.
+func (s *Stage) OpenAPI(ctx context.Context) error {
+	if err := s.run(ctx, ".", "go", "run", "./cmd/app", "openapi:dump", "api/openapi.json"); err != nil {
+		return err
+	}
+	return s.run(ctx, "frontend", "npm", "run", "-s", "api:types")
+}
+
+// Format lays out the files that differ from the project's, as make fmt does.
+func (s *Stage) Format(ctx context.Context) error {
+	changes, err := s.Changes()
+	if err != nil {
+		return err
+	}
+	layout := []string{"run", "./cmd/layout", "-w"}
+	prettier := []string{
+		"exec",
+		"--",
+		"prettier",
+		"--write",
+		"--log-level",
+		"warn",
+		"--ignore-unknown",
+	}
+	goFiles, webFiles := false, false
+	for _, c := range changes {
+		if c.Kind == Removed {
+			continue
+		}
+		if strings.HasSuffix(c.Name, ".go") {
+			layout, goFiles = append(layout, c.Name), true
+		} else if name, ok := strings.CutPrefix(c.Name, "frontend/"); ok {
+			prettier, webFiles = append(prettier, name), true
+		}
+	}
+	if goFiles {
+		if err := s.run(ctx, ".", "go", layout...); err != nil {
+			return err
+		}
+	}
+	if webFiles {
+		return s.run(ctx, "frontend", "npm", prettier...)
+	}
+	return nil
+}
+
+// Check compiles the copy: the Go code with its tests, and the React app.
+func (s *Stage) Check(ctx context.Context) error {
+	var vet, types, lint error
+	var wg sync.WaitGroup
+	wg.Go(func() { vet = s.run(ctx, ".", "go", "vet", "./...") })
+	wg.Go(func() {
+		// Not incremental: that would save what it learnt of the copy among the
+		// project's packages.
+		types = s.run(
+			ctx,
+			"frontend",
+			"npm",
+			"exec",
+			"--",
+			"tsc",
+			"-p",
+			"tsconfig.app.json",
+			"--noEmit",
+			"--composite",
+			"false",
+			"--incremental",
+			"false",
+		)
+	})
+	wg.Go(func() { lint = s.run(ctx, "frontend", "npm", "run", "-s", "lint") })
+	wg.Wait()
+	return errors.Join(vet, types, lint)
+}
+
+func (s *Stage) run(ctx context.Context, dir, name string, args ...string) error {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Dir = filepath.Join(s.Dir, dir)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf(
+			"%s %s: %w\n%s",
+			filepath.Base(name),
+			strings.Join(args, " "),
+			err,
+			strings.TrimSpace(string(out)),
+		)
+	}
+	return nil
+}
