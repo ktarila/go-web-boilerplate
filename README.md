@@ -59,6 +59,7 @@ internal/       the application, with one folder per subject
   jobs/         background jobs
 db/             migrations and queries, in SQL
 frontend/       the React app
+scripts/        make backup and make restore
 deploy/         Docker compose files
 docs/           the guides listed below
 AGENTS.md       the architecture and conventions, for AI assistants
@@ -85,6 +86,8 @@ All the commands are listed by `make`. The following are used frequently:
 | `make check` | runs the lint, tests, and build. CI runs this and `make e2e` |
 | `make e2e` | runs the browser tests |
 | `make vuln` | checks the Go code for known vulnerabilities. CI also runs this, on each push and every week |
+| `make backup` | writes the local database and files to a zip in `backups/` |
+| `make restore BACKUP=backups/….zip` | replaces the local database with the one in the zip, and adds its files |
 | `make admin EMAIL=you@example.com` | creates an administrator |
 | `go run ./cmd/app` | lists the commands of the application, as `bin/console` does |
 
@@ -98,8 +101,8 @@ Several instances can run behind a load balancer, as users are identified by a s
 kept in the memory of an instance. However, each instance keeps its own count of sign-in attempts
 ([`internal/limit`](internal/limit/README.md)).
 
-Backups of Postgres and of the storage bucket are not included. They have to be arranged separately, and restoring
-them should be tested.
+`make backup` and `make restore` are for development, and refuse to run on other than the local services. Backups of
+Postgres and of the storage bucket in production have to be arranged separately, and restoring them should be tested.
 
 ## Licence
 

@@ -1,6 +1,9 @@
 # Settings and secrets
 .env
 
+# Zips from make backup, with whatever the database held
+/backups/
+
 # Built or fetched
 /bin/
 /tmp/

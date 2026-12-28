@@ -65,7 +65,9 @@ func commands(a *App) []*cobra.Command {
 		mailTestCmd(a),
 		mailRetryCmd(a),
 
+		storageAddCmd(a),
 		storageCheckCmd(a),
+		storageSaveCmd(a),
 		storageSweepCmd(a),
 
 		cmsSeedCmd(a),

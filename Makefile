@@ -145,6 +145,17 @@ db-seed: .env
 db-reset: .env
 	@$(APP) db:reset
 
+## backup: zip the local database and files into backups/
+.PHONY: backup
+backup: .env up
+	@bash scripts/backup.sh
+
+## restore: REPLACE the local database, and add the files, from a backup (make restore BACKUP=file.zip)
+.PHONY: restore
+restore: .env up
+	@test -n "$(BACKUP)" || { echo 'usage: make restore BACKUP=backups/file.zip [YES=1]'; exit 1; }
+	@YES="$(YES)" bash scripts/restore.sh "$(BACKUP)"
+
 ## admin: make someone an admin (make admin EMAIL=ada@example.com NAME="Ada Obi")
 .PHONY: admin
 admin: .env

@@ -346,7 +346,7 @@ func projectInit(dir, module, name string) (renamed, error) {
 		}
 		if d.IsDir() {
 			switch d.Name() {
-			case ".git", "node_modules", "bin", "tmp", "dist", "swagger":
+			case ".git", "node_modules", "backups", "bin", "tmp", "dist", "swagger":
 				return filepath.SkipDir
 			}
 			return nil

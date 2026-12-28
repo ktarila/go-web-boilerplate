@@ -176,4 +176,4 @@ return exports.List(
 ## Commands
 
 `make dev` · `make feature` · `make fmt` · `make check` · `make test-db` (not `go test`, which skips the database
-tests) · `make e2e` · `make sqlc` · `make openapi` · `make migration NAME=…`
+tests) · `make e2e` · `make backup` · `make restore BACKUP=…` · `make sqlc` · `make openapi` · `make migration NAME=…`

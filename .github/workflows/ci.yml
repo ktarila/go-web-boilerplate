@@ -29,7 +29,10 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       # The same commands as on your own machine.
-      - run: make up
+      - run: make setup
       - run: make check
+      - run: make db-seed
+      - run: make backup
+      - run: make restore BACKUP="$(ls backups/*.zip)" YES=1
       - run: cd frontend && npx playwright install --with-deps chromium
       - run: make e2e

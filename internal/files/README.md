@@ -11,5 +11,7 @@ record in the transaction that saves the record. Files that remain unattached ar
 This package does not check permissions. A file is opened by the module that owns it, after the voter of
 that module grants access. There is no route that returns a file by its ID alone.
 
+`SaveTo` and `AddFrom` copy the files of the bucket to a folder and back, for `make backup` and `make restore`.
+
 **To add an upload:** declare a `files.Kind` in the module, and call `Upload`, `Attach`, and `Open`, as
 [`exports`](../exports) does for spreadsheets.
