@@ -1,0 +1,16 @@
+import type { Schema } from '@/api/client'
+
+type [[.One]] = Schema['[[.One]]']
+[[$f := .]][[range .Choices]]
+/** What [[.JSON]] can be, in words. The server's list is [[.Go]]Choices. */
+export const [[.JSON]]Words: Record<[[$f.One]]['[[.JSON]]'], string> = {
+[[- if .Optional]]
+  '': 'None',
+[[- end]]
+[[- range .Choices]]
+  [[.Value]]: '[[.Label]]',
+[[- end]]
+}
+[[end]]
+export const options = (words: Record<string, string>) =>
+  Object.entries(words).map(([value, label]) => ({ value, label }))

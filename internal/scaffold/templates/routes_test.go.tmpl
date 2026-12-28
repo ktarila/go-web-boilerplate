@@ -1,0 +1,52 @@
+package server
+
+import (
+	"net/http"
+	"testing"
+
+	"[[.Module]]/internal/domain"
+)
+
+func Test[[.Plural]]OverHTTP(t *testing.T) {
+	const path = "/api/v1/[[.Path]]"
+	const body = `{[[range $i, $x := .Fields]][[if $i]],[[end]]"[[.JSON]]":[[.ExampleInJSON 1]][[end]]}`
+	a, b := start(t)
+	if resp, _ := b.do("GET", path, ""); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("a visitor lists them: %s", resp.Status)
+	}
+	if resp, _ := b.do("POST", path, body); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("a visitor adds one: %s", resp.Status)
+	}
+	for _, c := range []struct {
+		role domain.Role
+		list, add int
+	}{
+[[- range .People]][[if .Role]]
+		{"[[.Role]]", [[if .Sees]]http.StatusOK[[else]]http.StatusForbidden[[end]], [[if .Adds]]http.StatusNoContent[[else]]http.StatusForbidden[[end]]},
+[[- end]][[end]]
+	} {
+		email := string(c.role) + "@example.com"
+		a.User(email, c.role)
+		b.signIn(email)
+		if resp, v := b.do("GET", path, ""); resp.StatusCode != c.list {
+			t.Errorf("%s lists them: %s %v", c.role, resp.Status, v)
+		}
+		if resp, v := b.do("POST", path, body); resp.StatusCode != c.add {
+			t.Errorf("%s adds one: %s %v", c.role, resp.Status, v)
+		}
+	}
+
+	b.signIn("[[.Spec.Create]]@example.com")
+	if resp, v := b.do("POST", path, `{}`); resp.StatusCode != http.StatusUnprocessableEntity {
+		t.Errorf("an empty one: %s %v", resp.Status, v)
+	}
+[[- if .CanDelete]]
+	b.do("POST", path, body)
+	_, page := b.do("GET", path, "")
+	latest := page["items"].([]any)[0].(map[string]any)
+	resp, v := b.do("DELETE", path+"/"+latest["id"].(string), "")
+	if resp.StatusCode != [[if .CreatorDeletes]]http.StatusNoContent[[else]]http.StatusForbidden[[end]] {
+		t.Errorf("whoever added it deletes it: %s %v", resp.Status, v)
+	}
+[[- end]]
+}

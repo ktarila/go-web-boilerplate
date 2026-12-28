@@ -1,0 +1,96 @@
+package [[.Package]]
+
+import (
+	"context"
+	"strings"
+
+	"[[.Module]]/internal/domain"
+	"[[.Module]]/internal/store"
+	"[[.Module]]/internal/validate"
+)
+
+// List is a page of [[.Words]], latest first. For [[.WhoSees]].
+func (m *[[.Plural]]) List(
+	ctx context.Context,
+	actor domain.Actor,
+	in Search,
+) (domain.Page[ [[- .One -]] ], error) {
+[[- if .Everyone]]
+	// A command and a job hold every role; a visitor has neither a role nor an account.
+	if actor.UserID == "" && !actor.Is(domain.RoleMember) {
+[[- else]]
+	if !actor.Is([[.ViewRole]]) {
+[[- end]]
+		return domain.Page[ [[- .One -]] ]{}, domain.ErrForbidden
+	}
+	var out [] [[- .One]]
+	var total int64
+	err := m.db.Read(ctx, func(q *store.Queries) error {
+		rows, err := q.List[[.Plural]](ctx, store.List[[.Plural]]Params{
+			Search: strings.TrimSpace(in.Text),
+[[- range .Choices]]
+			[[.Go]]: in.[[.Go]],
+[[- end]]
+			Sort: in.Sort,
+			Lim: in.Limit(),
+			Off: in.Offset(),
+		})
+		for _, r := range rows {
+			total = r.Total
+			one := shown(r.[[.Model]], r.AuthorName)
+[[- if .CanDelete]]
+			one.Can.Delete = may.Can(actor, Delete, r.[[.Model]])
+[[- end]]
+			out = append(out, one)
+		}
+		return err
+	})
+	return domain.NewPage(out, total, in.Paging), err
+}
+
+// [[.CreateMethod]] adds one. For [[.WhoAdds]].
+func (m *[[.Plural]]) [[.CreateMethod]](ctx context.Context, actor domain.Actor, in New[[.One]]) error {
+	// It needs an author, so a command cannot add one.
+	if actor.UserID == "" || !actor.Is([[.CreateRole]]) {
+		return domain.ErrForbidden
+	}
+	v := validate.New()
+[[- range .Fields]]
+[[- if .Is "whole number"]]
+[[- if not .Optional]]
+	v.Given("[[.JSON]]", in.[[.Go]] != nil)
+[[- end]]
+	v.Whole("[[.JSON]]", in.[[.Go]], [[.Least]], [[.Most]])
+[[- else if not (.Is "yes or no")]]
+	v.Text("[[.JSON]]", &in.[[.Go]], [[.Rules]])
+[[- end]]
+[[- end]]
+	if err := v.Err(); err != nil {
+		return err
+	}
+	return m.db.InTx(ctx, actor, func(q *store.Queries) error {
+		return q.Insert[[.One]](ctx, store.Insert[[.One]]Params{
+			ID: domain.NewID(),
+			AuthorID: actor.UserID,
+[[- range .Fields]]
+			[[.Go]]: [[.Saved "in"]],
+[[- end]]
+		})
+	})
+}
+[[- if .CanDelete]]
+
+// Delete removes one for good. For [[.WhoDeletes]].
+func (m *[[.Plural]]) Delete(ctx context.Context, actor domain.Actor, id string) error {
+	return m.db.InTx(ctx, actor, func(q *store.Queries) error {
+		row, err := q.Lock[[.One]](ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := may.Check(actor, Delete, row); err != nil {
+			return err
+		}
+		return q.Delete[[.One]](ctx, id)
+	})
+}
+[[- end]]

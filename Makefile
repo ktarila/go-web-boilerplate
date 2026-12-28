@@ -46,6 +46,13 @@ init: $(if $(filter-out full,$(PRESET)),$(SQLC) web-deps)
 	@test -n "$(MODULE)" -a -n "$(NAME)" || { echo 'usage: make init MODULE=github.com/you/shop NAME="Shop" [PRESET=cms] [DRY_RUN=1]'; exit 1; }
 	@$(if $(filter-out full,$(PRESET)),$(WEB) cd .. && )$(APP) project:init --preset "$(PRESET)" $(if $(DRY_RUN),--dry-run) "$(MODULE)" "$(NAME)"
 
+## feature: write a new feature, after asking about it: make feature NAME=notices
+# SPEC=notices.json reads the answers from a file, and APPLY=1 writes without asking.
+.PHONY: feature
+feature: $(SQLC) web-deps
+	@test -n "$(NAME)$(SPEC)" || { echo 'usage: make feature NAME=notices, or make feature SPEC=notices.json [APPLY=1]'; exit 1; }
+	@$(WEB) cd .. && $(APP) feature:new $(if $(SPEC),--spec "$(SPEC)",$(NAME)) $(if $(APPLY),--apply)
+
 # Air starts the server in a process group of its own, which `kill 0` does not
 # reach. The full path keeps this from stopping another project's server.
 STOP_SERVER := pkill -f "^$(CURDIR)/tmp/app serve" 2>/dev/null

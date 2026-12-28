@@ -1,0 +1,72 @@
+package api
+
+import (
+	"net/http"
+
+	"[[.Module]]/internal/domain"
+	"[[.Module]]/internal/[[.Package]]"
+	"[[.Module]]/internal/server/core"
+	"[[.Module]]/internal/server/route"
+)
+
+func (h *Handlers) [[.Routes]]() route.Table {
+	return route.Table{
+		{
+			Method: http.MethodGet,
+			Path: "/api/v1/[[.Path]]",
+			Auth: route.AuthRequired,
+			Access: [[if .Everyone]]route.AnyUser[[else]][]domain.Role{[[.ViewRole]]}[[end]],
+			Handler: h.[[.ListOp]],
+			Doc: route.Doc{
+				OperationID: "[[.ListOp]]",
+				Summary: "The [[.Words]], latest first.",
+				Response: domain.Page[ [[- .Package]].[[.One -]] ]{},
+				Query: listParams[ [[- .Package]].Search]([[range .Sorted]]"[[.JSON]]", [[end]]"created"),
+			},
+		},
+		{
+			Method: http.MethodPost,
+			Path: "/api/v1/[[.Path]]",
+			Auth: route.AuthRequired,
+			Access: []domain.Role{[[.CreateRole]]},
+			Handler: h.[[.CreateOp]],
+			Doc: route.Doc{
+				OperationID: "[[.CreateOp]]",
+				Summary: "Add [[.A .OneWords]].",
+				Request: [[.Package]].New[[.One]]{},
+				Status: http.StatusNoContent,
+			},
+		},
+[[- if .CanDelete]]
+		{
+			Method: http.MethodDelete,
+			Path: "/api/v1/[[.Path]]/{id}",
+			Auth: route.AuthRequired,
+			Access: []domain.Role{[[range $i, $r := .DeleteAccess]][[if $i]], [[end]][[$r]][[end]]},
+			Handler: h.[[.DeleteOp]],
+			Doc: route.Doc{
+				OperationID: "[[.DeleteOp]]",
+				Summary: "Delete [[.A .OneWords]]: [[.WhoDeletes]].",
+				Status: http.StatusNoContent,
+			},
+		},
+[[- end]]
+	}
+}
+
+func (h *Handlers) [[.ListOp]](w http.ResponseWriter, r *http.Request) {
+	page, err := h.App.[[.Plural]].List(r.Context(), core.Actor(r), core.Query[ [[- .Package]].Search](r))
+	h.answer(w, r, page, err)
+}
+
+func (h *Handlers) [[.CreateOp]](w http.ResponseWriter, r *http.Request) {
+	if in, ok := core.Read[ [[- .Package]].New[[.One]]](w, r); ok {
+		h.done(w, r, h.App.[[.Plural]].[[.CreateMethod]](r.Context(), core.Actor(r), in))
+	}
+}
+[[- if .CanDelete]]
+
+func (h *Handlers) [[.DeleteOp]](w http.ResponseWriter, r *http.Request) {
+	h.done(w, r, h.App.[[.Plural]].Delete(r.Context(), core.Actor(r), r.PathValue("id")))
+}
+[[- end]]

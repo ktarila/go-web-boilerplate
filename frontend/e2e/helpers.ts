@@ -41,7 +41,7 @@ export const switchTheme = (page: Page): Promise<void> =>
     document.documentElement.classList.toggle('dark')
   })
 
-/** WCAG 2.2 AA in both themes, and nothing wider than the screen. */
+/** WCAG 2.2 AA in both themes, and nothing wider than the screen or cut off by its card. */
 export const checkPage = async (page: Page): Promise<void> => {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(page.getByText('Loading…')).toHaveCount(0)
@@ -57,6 +57,15 @@ export const checkPage = async (page: Page): Promise<void> => {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   )
   expect(overflow, `${page.url()} is wider than the screen`).toBe(0)
+  // A card cuts off a table that is too wide, and with it the buttons at the end.
+  const cut = await page
+    .getByRole('table')
+    .evaluateAll((tables) =>
+      tables
+        .filter((t) => t.scrollWidth > (t.parentElement?.clientWidth ?? 0) + 1)
+        .map((t) => t.getAttribute('aria-label')),
+    )
+  expect(cut, `${page.url()} has a table wider than its card`).toEqual([])
 }
 
 /** The newest email to someone with these words in its subject, from mailpit. */

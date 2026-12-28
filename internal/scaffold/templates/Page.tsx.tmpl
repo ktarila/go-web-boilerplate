@@ -1,0 +1,235 @@
+[[define "value"]]
+[[- if .Is "choice"]][[.JSON]]Words[one.[[.JSON]]]
+[[- else if .Is "yes or no"]]one.[[.JSON]] ? 'Yes' : 'No'
+[[- else if and (.Is "date") .Optional]]one.[[.JSON]] && dayOf(one.[[.JSON]])
+[[- else if .Is "date"]]dayOf(one.[[.JSON]])
+[[- else if .Is "whole number"]]one.[[.JSON]][[if .Optional]]?[[end]].toLocaleString()
+[[- else]]one.[[.JSON]]
+[[- end]][[end -]]
+import { useState[[if .Beneath]], type ReactNode[[end]] } from 'react'
+import { keepPreviousData, [[if .CanDelete]]useMutation, [[end]]useQuery[[if .CanDelete]], useQueryClient[[end]] } from '@tanstack/react-query'
+import { Plus[[if .CanDelete]], Trash2[[end]] } from 'lucide-react'
+import { api, body, type Schema } from '@/api/client'
+import { Can, useCan } from '@/auth/can'
+[[- if .CanDelete]]
+import { Action } from '@/components/ui/Action'
+[[- end]]
+import { Button } from '@/components/ui/Button'
+import { ListCard } from '@/components/ui/Card'
+[[- if .CanDelete]]
+import { Dialog, DialogButtons } from '@/components/ui/Dialog'
+[[- end]]
+[[- if .Choices]]
+import { SelectField } from '@/components/ui/Field'
+[[- end]]
+import { Loaded } from '@/components/ui/Loaded'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { SearchField } from '@/components/ui/SearchField'
+import { Table, type Column } from '@/components/ui/Table'
+[[- if .CanDelete]]
+import { toast } from '@/components/ui/toast'
+[[- end]]
+import { When } from '@/components/ui/When'
+import { given, useFilters } from '@/components/ui/filters'
+[[- if .Has "date"]]
+import { dayOf } from '@/lib/date'
+[[- end]]
+import { NotAllowed } from '@/routes/ErrorPage'
+import { New[[.One]] } from './New[[.One]]'
+[[- if .Choices]]
+import { [[range .Choices]][[.JSON]]Words, [[end]]options } from './words'
+[[- end]]
+
+type [[.One]] = Schema['[[.One]]']
+
+/** The [[.Words]], for [[.WhoSees]]. */
+export function [[.Plural]]Page() {
+  const allowed = useCan('[[.ListOp]]')
+  const { get, [[if .Choices]]set, [[end]]page, size, sort } = useFilters()
+  const [adding, setAdding] = useState(false)
+[[- if .CanDelete]]
+  const [deleting, setDeleting] = useState<[[.One]] | null>(null)
+[[- end]]
+  // One value for the key and the request, so they cannot disagree.
+  const query = given({
+    search: get('search'),
+[[- range .Choices]]
+    [[.JSON]]: get('[[.JSON]]') as '[[(index .Choices 0).Value]]',
+[[- end]]
+    page,
+    size,
+    sort: sort as 'created',
+  })
+  const list = useQuery({
+    // The key starts with the table's name, so a live update refreshes it.
+    queryKey: ['[[.Table]]', query],
+    queryFn: () => body(api.GET('/api/v1/[[.Path]]', { params: { query } })),
+    placeholderData: keepPreviousData,
+    enabled: allowed,
+  })
+  if (!allowed) return <NotAllowed />
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title="[[.Title]]"
+        actions={
+          <Can op="[[.CreateOp]]">
+            <Button
+              onClick={() => {
+                setAdding(true)
+              }}
+            >
+              <Plus className="size-4" aria-hidden />
+              [[.CreateMethod]] [[.OneWords]]
+            </Button>
+          </Can>
+        }
+      />
+      <ListCard
+        filters={
+          <>
+            <SearchField label="Search" placeholder="Words or a person" />
+[[- range .Choices]]
+            <div className="w-44 max-sm:w-full">
+              <SelectField
+                labelAt="hidden"
+                label="[[.Label]]"
+                value={get('[[.JSON]]')}
+                onChange={(value) => {
+                  set('[[.JSON]]', value)
+                }}
+                options={[
+                  { value: '', label: 'Any [[.LowerLabel]]' },
+                  ...options([[.JSON]]Words)[[if .Optional]].filter((o) => o.value)[[end]],
+                ]}
+              />
+            </div>
+[[- end]]
+          </>
+        }
+      >
+        <Loaded query={list}>
+          {(found) => (
+            <Table
+              label="[[.Title]]"
+              rows={found.items}
+              page={found}
+              rowKey={(one) => one.id}
+              empty="No [[.Words]] found"
+              columns={columns}
+[[- if .CanDelete]]
+              actions={(one) =>
+                one.can.delete && (
+                  <Action
+                    icon={Trash2}
+                    label="Delete"
+                    on={one.[[.First.JSON]]}
+                    tone="red"
+                    onClick={() => {
+                      setDeleting(one)
+                    }}
+                  />
+                )
+              }
+[[- end]]
+            />
+          )}
+        </Loaded>
+      </ListCard>
+      {adding && (
+        <New[[.One]]
+          onClose={() => {
+            setAdding(false)
+          }}
+        />
+      )}
+[[- if .CanDelete]]
+      {deleting && (
+        <Delete[[.One]]
+          one={deleting}
+          onClose={() => {
+            setDeleting(null)
+          }}
+        />
+      )}
+[[- end]]
+    </div>
+  )
+}
+
+const columns: Column<[[.One]]>[] = [
+  {
+    head: '[[.First.Label]]',
+    sort: '[[.First.JSON]]',
+    cell: (one) => (
+      <>
+        <div className="font-semibold wrap-anywhere">{one.[[.First.JSON]]}</div>
+[[- range .Rest]][[if .Is "long text"]]
+        [[if .Optional]]{one.[[.JSON]] && [[end]]<p className="mt-1 whitespace-pre-line wrap-anywhere">{one.[[.JSON]]}</p>[[if .Optional]]}[[end]]
+[[- end]][[end]]
+[[- if .Beneath]]
+        <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+[[- range .Beneath]]
+          <Detail label="[[.Label]]">{[[template "value" .]]}</Detail>
+[[- end]]
+        </dl>
+[[- end]]
+        <div className="mt-1 text-[13px] text-fg-3">{one.author}</div>
+      </>
+    ),
+  },
+[[- range .Columns]]
+  {
+    head: '[[.Label]]',
+[[- if .Sortable]]
+    sort: '[[.JSON]]',
+[[- end]]
+    cell: (one) => [[template "value" .]],
+  },
+[[- end]]
+  { head: 'Added', sort: 'created', cell: (one) => <When at={one.createdAt} /> },
+]
+[[- if .Beneath]]
+
+function Detail({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="inline text-fg-3">{label}:</dt>{' '}
+      <dd className="inline empty:before:content-['–']">{children}</dd>
+    </div>
+  )
+}
+[[- end]]
+[[- if .CanDelete]]
+
+function Delete[[.One]]({ one, onClose }: { one: [[.One]]; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const remove = useMutation({
+    mutationFn: () => api.DELETE('/api/v1/[[.Path]]/{id}', { params: { path: { id: one.id } } }),
+    onSuccess: async () => {
+      toast('Deleted.')
+      onClose()
+      await queryClient.invalidateQueries({ queryKey: ['[[.Table]]'] })
+    },
+  })
+  return (
+    <Dialog title="Delete this [[.OneWords]]?" icon={Trash2} tone="red" onClose={onClose}>
+      <p className="wrap-anywhere">{one.[[.First.JSON]]} will be gone, and cannot be brought back.</p>
+      <DialogButtons>
+        <Button variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          variant="danger"
+          disabled={remove.isPending}
+          onClick={() => {
+            remove.mutate()
+          }}
+        >
+          Delete
+        </Button>
+      </DialogButtons>
+    </Dialog>
+  )
+}
+[[- end]]

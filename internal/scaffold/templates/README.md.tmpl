@@ -1,0 +1,23 @@
+# [[.Package]]
+
+*In Symfony: an entity, repository, service, and voter.*
+
+This package manages a list of [[.Words]].
+
+| | |
+|---|---|
+| The list is seen by | [[.WhoSees]] |
+| One is added by | [[.WhoAdds]] |
+| One is deleted by | [[.WhoDeletes]] |
+| Notified of a change | nobody. Open lists are refreshed |
+
+| | |
+|---|---|
+| `[[.Package]].go` | the types, `Tables`, and `New` |
+| `actions.go` | what can be done, and the validation |
+[[- if .CanDelete]]
+| `voter.go` | who may delete which record |
+[[- end]]
+
+The table is in `db/migrations`, the queries are in `db/queries/[[.Table]].sql`, the routes are in
+`internal/server/api/[[.Package]].go`, and the page is in `frontend/src/features/[[.Path]]`.

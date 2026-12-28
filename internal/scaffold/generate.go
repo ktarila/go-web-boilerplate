@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"go/format"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -58,6 +60,9 @@ func (s *Stage) Format(ctx context.Context) error {
 			continue
 		}
 		if strings.HasSuffix(c.Name, ".go") {
+			if err := s.gofmt(c.Name); err != nil {
+				return err
+			}
 			layout, goFiles = append(layout, c.Name), true
 		} else if name, ok := strings.CutPrefix(c.Name, "frontend/"); ok {
 			prettier, webFiles = append(prettier, name), true
@@ -72,6 +77,19 @@ func (s *Stage) Format(ctx context.Context) error {
 		return s.run(ctx, "frontend", "npm", prettier...)
 	}
 	return nil
+}
+
+// gofmt also puts imports in order, which cmd/layout takes for a change to the code.
+func (s *Stage) gofmt(name string) error {
+	text, err := s.Read(name)
+	if err != nil {
+		return err
+	}
+	out, err := format.Source([]byte(text))
+	if err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	return os.WriteFile(filepath.Join(s.Dir, name), out, s.mode(name))
 }
 
 // Check compiles the copy: the Go code with its tests, and the React app.
@@ -106,6 +124,8 @@ func (s *Stage) Check(ctx context.Context) error {
 func (s *Stage) run(ctx context.Context, dir, name string, args ...string) error {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = filepath.Join(s.Dir, dir)
+	// Without the folder's own path in what it builds, Go can use what it built before.
+	cmd.Env = append(os.Environ(), "GOFLAGS="+strings.TrimSpace(os.Getenv("GOFLAGS")+" -trimpath"))
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf(

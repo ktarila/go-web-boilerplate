@@ -239,8 +239,8 @@ var ticketsInWords = []scaffold.Edit{
 	},
 	{
 		File: "AGENTS.md",
-		Old:  "build one step by step, or remove the example",
-		New:  "build one step by step",
+		Old:  "generate a feature, build one step by step, or remove the example",
+		New:  "generate a feature, or build one step by step",
 	},
 	{File: "AGENTS.md", Old: "`internal/tickets/jobs.go`", New: "`internal/exports/jobs.go`"},
 	{
@@ -276,11 +276,6 @@ var ticketsInWords = []scaffold.Edit{
 	},
 	{File: "docs/new-feature.md", Old: "\t\"tickets\",\n"},
 	{File: "docs/new-feature.md", Old: "00010_notices.sql", New: "00009_notices.sql"},
-	{
-		File: "docs/new-feature.md",
-		Old:  "users.Tables, tickets.Tables, notices.Tables",
-		New:  "users.Tables, notices.Tables",
-	},
 	{
 		File: "docs/symfony-to-go.md",
 		Old:  "and the main differences between them.\n",

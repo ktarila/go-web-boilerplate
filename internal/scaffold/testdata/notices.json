@@ -1,0 +1,14 @@
+{
+  "name": "notices",
+  "singular": "notice",
+  "title": "Notices",
+  "fields": [
+    { "name": "title", "label": "Title", "type": "text", "required": true, "max": 120 },
+    { "name": "body", "label": "Message", "type": "long text", "required": true, "max": 2000 }
+  ],
+  "view": "everyone",
+  "create": "editor",
+  "verb": "post",
+  "delete": "author or admin",
+  "notify": "nobody"
+}

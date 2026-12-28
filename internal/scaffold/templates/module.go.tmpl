@@ -1,0 +1,95 @@
+// Package [[.Package]] is a list of [[.Words]]. It can be seen by [[.WhoSees]], and
+// [[.WhoAdds]] adds to it.
+package [[.Package]]
+
+import (
+	"time"
+[[if .OptionalOf "decimal"]]
+	"github.com/shopspring/decimal"
+[[end]]
+	"[[.Module]]/internal/domain"
+	"[[.Module]]/internal/postgres"
+	"[[.Module]]/internal/store"
+)
+
+// [[.Plural]] is the module.
+type [[.Plural]] struct {
+	db *postgres.DB
+}
+
+// Tables are the module's: who hears of a change, and their names in the audit log.
+var Tables = []domain.Table{
+	{Name: "[[.Table]]", Label: "[[.OneTitle]]", Heard: [[if .Everyone]]domain.Everyone[[else]]domain.HeardBy([[.ViewRole]])[[end]]},
+}
+
+// New makes the module.
+func New(db *postgres.DB) *[[.Plural]] {
+	return &[[.Plural]]{db: db}
+}
+[[range .Choices]]
+// [[.Go]]Choices is what [[.JSON]] can be.
+var [[.Go]]Choices = []string{[[.ChoicesInGo]]}
+[[end]]
+// [[.One]] is one of them, as the person looking sees it.
+type [[.One]] struct {
+	ID string `json:"id"`
+[[- range .Fields]]
+	[[.Go]] [[.InGo]] `json:"[[.JSON]]"[[if .Is "choice"]] enum:"[[.Enum]]"[[end]]`[[if and .Optional (ne .InGo "*int64")]] // "" for none[[end]]
+[[- end]]
+	Author string `json:"author"`
+	CreatedAt time.Time `json:"createdAt"`
+[[- if .CanDelete]]
+	Can [[.One]]Can `json:"can"`
+[[- end]]
+}
+[[if .CanDelete]]
+// [[.One]]Can is what the person looking may do. The page shows a button only when
+// the voter would agree.
+type [[.One]]Can struct {
+	Delete bool `json:"delete"`
+}
+[[end]]
+// New[[.One]] is the form that adds one.
+[[- if or (.Has "decimal") (.Has "date")]] A decimal and a date are text, so that one that
+// cannot be read is refused beside its field.
+[[- end]]
+type New[[.One]] struct {
+[[- range .Fields]]
+	[[.Go]] [[.TypedInGo]] `json:"[[.JSON]]"[[if .Is "choice"]] enum:"[[.Enum]]"[[end]]`
+[[- end]]
+}
+
+// Search narrows the list. A zero field does not.
+type Search struct {
+	Text string `query:"search"`
+[[- range .Choices]]
+	[[.Go]] string `query:"[[.JSON]]" enum:"[[.FilterEnum]]"`
+[[- end]]
+	domain.Paging
+}
+
+func shown(row store.[[.Model]], author string) [[.One]] {
+	return [[.One]]{
+		ID: row.ID,
+[[- range .Fields]]
+		[[.Go]]: [[.Shown "row"]],
+[[- end]]
+		Author: author,
+		CreatedAt: row.CreatedAt,
+	}
+}
+[[if .OptionalOf "decimal"]]
+func decimalText(n *decimal.Decimal, places int32) string {
+	if n == nil {
+		return ""
+	}
+	return n.StringFixed(places)
+}
+[[end]][[if .OptionalOf "date"]]
+func dayText(day *time.Time) string {
+	if day == nil {
+		return ""
+	}
+	return day.Format(time.DateOnly)
+}
+[[end]]

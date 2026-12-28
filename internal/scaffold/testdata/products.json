@@ -1,0 +1,42 @@
+{
+  "name": "shop_products",
+  "singular": "shop_product",
+  "title": "Products",
+  "fields": [
+    { "name": "name", "label": "Name", "type": "text", "required": true, "max": 80 },
+    { "name": "supplier", "label": "Supplier", "type": "text", "required": false, "max": 5 },
+    { "name": "description", "label": "Description", "type": "long text", "required": false, "max": 1000 },
+    { "name": "price", "label": "Price", "type": "decimal", "required": true, "places": 2, "least": "0", "most": "1000000" },
+    { "name": "old_price", "label": "Old price", "type": "decimal", "required": false, "places": 2, "least": "0.50", "most": "1000000" },
+    { "name": "in_stock", "label": "In stock", "type": "whole number", "required": true, "least": "-5", "most": "10000" },
+    { "name": "shelf", "label": "Shelf", "type": "whole number", "required": false, "least": "1", "most": "99" },
+    { "name": "active", "label": "Active", "type": "yes or no" },
+    { "name": "sold_from", "label": "Sold from", "type": "date", "required": true },
+    { "name": "sold_until", "label": "Sold until", "type": "date", "required": false },
+    {
+      "name": "size_group",
+      "label": "Size",
+      "type": "choice",
+      "required": true,
+      "choices": [
+        { "value": "small", "label": "Small" },
+        { "value": "extra_large", "label": "Extra large" }
+      ]
+    },
+    {
+      "name": "colour",
+      "label": "Colour",
+      "type": "choice",
+      "required": false,
+      "choices": [
+        { "value": "red", "label": "Red" },
+        { "value": "blue", "label": "Blue" }
+      ]
+    }
+  ],
+  "view": "agent",
+  "create": "agent",
+  "verb": "add",
+  "delete": "admin",
+  "notify": "nobody"
+}

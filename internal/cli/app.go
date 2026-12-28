@@ -33,6 +33,7 @@ func commands(a *App) []*cobra.Command {
 		doctorCmd(a),
 		openapiDumpCmd(a),
 		projectInitCmd(a),
+		featureNewCmd(a),
 		versionCmd(a),
 
 		dbMigrateCmd(a),

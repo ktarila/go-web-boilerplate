@@ -1,0 +1,76 @@
+import { expect, test, type Page } from '@playwright/test'
+import { checkPage, openMenu, signIn } from './helpers'
+
+const PATH = '/app/[[.Path]]'
+
+const PEOPLE: { role: string; sees: boolean; adds: boolean }[] = [
+[[- range .People]][[if .HasSample]]
+  { role: '[[.Role]]', sees: [[.Sees]], adds: [[.Adds]] },
+[[- end]][[end]]
+]
+
+for (const { role, sees, adds } of PEOPLE)
+  test(`the [[.Words]], as the ${role}`, async ({ page }) => {
+    await signIn(page, `${role}@example.com`)
+    await openMenu(page)
+    const menu = page.getByRole('navigation', { name: 'Main' })
+    await expect(menu.getByRole('link', { name: '[[.Title]]', exact: true })).toHaveCount(sees ? 1 : 0)
+    await page.goto(PATH)
+    const title = sees ? '[[.Title]]' : 'Not allowed'
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+    await expect(page.getByRole('button', { name: '[[.CreateMethod]] [[.OneWords]]' })).toHaveCount(adds ? 1 : 0)
+    if (sees) await checkPage(page)
+  })
+
+const row = (page: Page, name: string) => page.getByRole('row').filter({ hasText: name })
+
+test('[[.A .OneWords]] is added[[if .CanDelete]] and deleted[[end]], and open pages show it', async ({ page, browser }, info) => {
+  const name = `${info.project.name.slice(0, 1)}${Date.now().toString(36)}`.slice(-[[.First.Max]])
+  await signIn(page, '[[.Creator]]@example.com', PATH)
+  const other = await browser.newContext()
+  const watching = await other.newPage()
+  await signIn(watching, 'admin@example.com', PATH)
+  await expect(watching.getByRole('heading', { level: 1, name: '[[.Title]]' })).toBeVisible()
+
+  await page.getByRole('button', { name: '[[.CreateMethod]] [[.OneWords]]' }).click()
+  const form = page.getByRole('dialog')
+  const save = form.getByRole('button', { name: '[[.CreateMethod]]', exact: true })
+  // What is wrong is said beside each field.
+  await save.click()
+[[- range .Required]]
+  await expect(form.getByLabel('[[.Label]]', { exact: true })).toHaveAttribute('aria-invalid', 'true')
+[[- end]]
+  await form.getByLabel('[[.First.Label]]', { exact: true }).fill(name)
+[[- range .Rest]]
+[[- if .Is "choice"]]
+  await form.getByLabel('[[.Label]]', { exact: true }).click()
+  await page.getByRole('option', { name: '[[.ExampleLabel]]', exact: true }).click()
+[[- else if .Is "yes or no"]]
+  await form.getByLabel('[[.Label]]', { exact: true }).check()
+[[- else]]
+  await form.getByLabel('[[.Label]]', { exact: true }).fill('[[.Example 1]]')
+[[- end]]
+[[- end]]
+  await save.click()
+  await expect(row(page, name)).toBeVisible()
+  await checkPage(page)
+  await expect(row(watching, name)).toBeVisible()
+[[- if .CanDelete]]
+[[if .SampleDeletes]]
+  const deleting = page
+[[- else]]
+  await expect(page.getByRole('button', { name: `Delete ${name}` })).toHaveCount(0)
+  const third = await browser.newContext()
+  const deleting = await third.newPage()
+  await signIn(deleting, '[[.Deleter]]@example.com', PATH)
+[[- end]]
+  await deleting.getByRole('button', { name: `Delete ${name}` }).click()
+  await deleting.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(row(page, name)).toHaveCount(0)
+  await expect(row(watching, name)).toHaveCount(0)
+[[- if not .SampleDeletes]]
+  await third.close()
+[[- end]]
+[[- end]]
+  await other.close()
+})

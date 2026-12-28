@@ -1,0 +1,94 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+
+	"github.com/spf13/cobra"
+	"golang.org/x/term"
+
+	"github.com/ktarila/go-web-boilerplate/internal/scaffold"
+)
+
+func featureNewCmd(a *App) *cobra.Command {
+	var file string
+	var apply bool
+	c := &cobra.Command{
+		Use:   "feature:new [NAME]",
+		Short: "Write a new feature, from its table to its page and tests",
+		Long: "Asks what the feature holds and who may do what, then shows every file it would write or\n" +
+			"change, and writes them if you agree. With --spec the answers are read from a file.\n\n" +
+			"It writes a list, a form that adds to it and, if you want, deleting. It never replaces a\n" +
+			"feature that is there already, and never applies the migration.",
+		Example: "  app feature:new notices\n  app feature:new --spec notices.json --apply",
+		Args:    cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if (len(args) == 0) == (file == "") {
+				return errors.New("give the feature's name, or a spec with --spec")
+			}
+			spec, err := a.featureSpec(file, args)
+			if err != nil {
+				return err
+			}
+			return a.newFeature(cmd.Context(), spec, apply)
+		},
+	}
+	c.Flags().StringVar(&file, "spec", "", "read the answers from this JSON file")
+	c.Flags().BoolVar(&apply, "apply", false, "write the files without asking")
+	return c
+}
+
+func (a *App) featureSpec(file string, args []string) (scaffold.Spec, error) {
+	if file == "" {
+		return scaffold.Guide{Out: a.Err, Ask: a.Ask}.Spec(args[0])
+	}
+	f, err := os.Open(file)
+	if err != nil {
+		return scaffold.Spec{}, err
+	}
+	defer func() { _ = f.Close() }()
+	return scaffold.ReadSpec(f)
+}
+
+func (a *App) newFeature(ctx context.Context, spec scaffold.Spec, apply bool) error {
+	stage, err := scaffold.NewStage(".")
+	if err != nil {
+		return err
+	}
+	defer stage.Close()
+	fmt.Fprintln(a.Err, "Writing and checking the code, in a copy…")
+	if err := stage.Feature(ctx, spec); err != nil {
+		return fmt.Errorf("nothing was changed: %w", err)
+	}
+	changes, err := stage.Changes()
+	if err != nil {
+		return err
+	}
+	if err := stage.Diff(a.Out, changes, a.coloured()); err != nil {
+		return err
+	}
+	rows := make([][]string, len(changes))
+	for i, c := range changes {
+		rows[i] = []string{string(c.Kind), c.Name}
+	}
+	fmt.Fprintln(a.Out)
+	a.Table([]string{"", "file"}, rows)
+
+	if !apply {
+		if f, ok := a.In.(*os.File); ok && !term.IsTerminal(int(f.Fd())) && !a.yes {
+			a.Success("This is only what would change. Add APPLY=1, or --apply, to write it.")
+			return nil
+		}
+		if err := a.Confirm(fmt.Sprintf("Write these %d files?", len(changes))); err != nil {
+			return err
+		}
+	}
+	if err := stage.Apply(changes); err != nil {
+		return err
+	}
+	a.Success("The %s are written. Nothing has been done to the database.", spec.Title)
+	fmt.Fprintln(a.Out, "Next: read the migration, then make migrate, make check and make e2e")
+	return nil
+}

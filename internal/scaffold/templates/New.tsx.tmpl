@@ -1,0 +1,113 @@
+import { useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Plus } from 'lucide-react'
+import { api, type Schema } from '@/api/client'
+import { fieldError } from '@/api/query-client'
+import { Button } from '@/components/ui/Button'
+import { Dialog, DialogButtons } from '@/components/ui/Dialog'
+import { [[if .Choices]]SelectField, [[end]][[if .Has "yes or no"]]SwitchField, [[end]][[if .Has "long text"]]TextAreaField, [[end]]TextField } from '@/components/ui/Field'
+import { toast } from '@/components/ui/toast'
+[[- if .Choices]]
+import { [[range .Choices]][[.JSON]]Words, [[end]]options } from './words'
+[[- end]]
+
+type Form = [[if .RequiredChoices]]Omit<Schema['New[[.One]]'], [[range $i, $x := .RequiredChoices]][[if $i]] | [[end]]'[[.JSON]]'[[end]]> & {
+[[- range .RequiredChoices]]
+  /** '' until one is chosen, which the server refuses. */
+  [[.JSON]]: Schema['New[[$.One]]']['[[.JSON]]'] | ''
+[[- end]]
+}[[else]]Schema['New[[.One]]'][[end]]
+
+const EMPTY: Form = {
+[[- range .Fields]]
+  [[.JSON]]: [[if .Is "whole number"]]null[[else if .Is "yes or no"]]false[[else]]''[[end]],
+[[- end]]
+}
+
+/**
+ * The form that adds one. The server checks it, and answers with a message for
+ * each field; fieldError puts each beside its box.
+ */
+export function New[[.One]]({ onClose }: { onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const [form, setForm] = useState(EMPTY)
+  const add = useMutation({
+    mutationFn: () => api.POST('/api/v1/[[.Path]]', { body: form[[if .RequiredChoices]] as Schema['New[[.One]]'][[end]] }),
+    onSuccess: async () => {
+      toast('Saved.')
+      onClose()
+      await queryClient.invalidateQueries({ queryKey: ['[[.Table]]'] })
+    },
+  })
+  return (
+    <Dialog title="[[.CreateMethod]] [[.OneWords]]" icon={Plus} onClose={onClose}>
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          add.mutate()
+        }}
+      >
+[[- range .Fields]]
+[[- if .Is "choice"]]
+        <SelectField
+          label="[[.Label]]"
+          value={form.[[.JSON]]}
+          error={fieldError(add.error, '[[.JSON]]')}
+          onChange={(value) => {
+            setForm({ ...form, [[.JSON]]: value as Form['[[.JSON]]'] })
+          }}
+          options={[[if .Optional]]options([[.JSON]]Words)[[else]][{ value: '', label: 'Choose…' }, ...options([[.JSON]]Words)][[end]]}
+        />
+[[- else if .Is "yes or no"]]
+        <SwitchField
+          label="[[.Label]]"
+          checked={form.[[.JSON]]}
+          error={fieldError(add.error, '[[.JSON]]')}
+          onChange={(e) => {
+            setForm({ ...form, [[.JSON]]: e.target.checked })
+          }}
+        />
+[[- else if .Is "whole number"]]
+        <TextField
+          label="[[.Label]]"
+          type="number"
+          step={1}
+          value={form.[[.JSON]] ?? ''}
+          error={fieldError(add.error, '[[.JSON]]')}
+          onChange={(e) => {
+            const n = e.target.value
+            setForm({ ...form, [[.JSON]]: n === '' ? null : Math.trunc(Number(n)) })
+          }}
+        />
+[[- else]]
+        <[[if .Is "long text"]]TextAreaField[[else]]TextField[[end]]
+          label="[[.Label]]"
+[[- if .Is "long text"]]
+          rows={5}
+[[- else if .Is "decimal"]]
+          inputMode="decimal"
+[[- else if .Is "date"]]
+          type="date"
+[[- end]]
+          value={form.[[.JSON]]}
+          error={fieldError(add.error, '[[.JSON]]')}
+          onChange={(e) => {
+            setForm({ ...form, [[.JSON]]: e.target.value })
+          }}
+        />
+[[- end]]
+[[- end]]
+        <DialogButtons>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={add.isPending}>
+            [[.CreateMethod]]
+          </Button>
+        </DialogButtons>
+      </form>
+    </Dialog>
+  )
+}

@@ -1,0 +1,34 @@
+package [[.Package]]
+
+import (
+	"[[.Module]]/internal/authz"
+	"[[.Module]]/internal/domain"
+	"[[.Module]]/internal/store"
+)
+
+// Delete removes one for good.
+const Delete authz.Action = "[[.Spec.Singular]].delete"
+
+// may asks Vote: may.Check to enforce its answer, may.Can to show it.
+var may = authz.NewVoter(Vote)
+
+// Vote answers for [[.A .OneWords]]: it is deleted by [[.WhoDeletes]].
+[[- if .AuthorDeletes]] An author
+// who may no longer add one may no longer delete theirs, as the route would refuse them.
+[[- end]]
+func Vote(actor domain.Actor, action authz.Action, [[if .AuthorDeletes]]row[[else]]_[[end]] store.[[.Model]]) authz.Answer {
+	if action != Delete {
+		return authz.Deny("")
+	}
+[[- if and .AuthorDeletes .DeleteRole]]
+	own := row.AuthorID == actor.UserID && actor.Is([[.CreateRole]])
+	if own || actor.Is([[.DeleteRoleInGo]]) {
+[[- else if .AuthorDeletes]]
+	if row.AuthorID == actor.UserID && actor.Is([[.CreateRole]]) {
+[[- else]]
+	if actor.Is([[.DeleteRoleInGo]]) {
+[[- end]]
+		return authz.Grant
+	}
+	return authz.Deny("Only [[.WhoDeletes]] may delete this.")
+}

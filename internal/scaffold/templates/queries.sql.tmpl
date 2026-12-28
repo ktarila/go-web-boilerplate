@@ -1,0 +1,26 @@
+-- name: List[[.Plural]] :many
+-- An empty filter narrows nothing.
+SELECT sqlc.embed(t), u.name AS author_name, count(*) OVER () AS total
+FROM [[.Table]] t JOIN users u ON u.id = t.author_id
+WHERE (@search::text = '' OR position(lower(@search) IN lower([[range .Texts]]t.[[.Name]] || ' ' || [[end]]u.name)) > 0)
+[[- range .Choices]]
+  AND (@[[.Name]]::text = '' OR t.[[.Name]] = @[[.Name]])
+[[- end]]
+ORDER BY [[range $i, $f := .Sorted]][[if $i]]         [[end]]CASE WHEN @sort[[if not $i]]::text[[end]] = '[[.JSON]]' THEN [[if .Is "text"]]lower(t.[[.Name]])[[else]]t.[[.Name]][[end]] END,
+         CASE WHEN @sort = '-[[.JSON]]' THEN [[if .Is "text"]]lower(t.[[.Name]])[[else]]t.[[.Name]][[end]] END DESC NULLS LAST,
+[[end]]         CASE WHEN @sort = 'created' THEN t.created_at END,
+         t.created_at DESC, t.id
+LIMIT @lim OFFSET @off;
+
+-- name: Insert[[.One]] :exec
+INSERT INTO [[.Table]] (id, author_id[[range .Fields]], [[.Name]][[end]])
+VALUES (@id, @author_id[[range .Fields]], @[[.Name]][[end]]);
+[[- if .CanDelete]]
+
+-- name: Lock[[.One]] :one
+-- For a change: nobody else can change it until this transaction ends.
+SELECT * FROM [[.Table]] WHERE id = @id FOR UPDATE;
+
+-- name: Delete[[.One]] :exec
+DELETE FROM [[.Table]] WHERE id = @id;
+[[- end]]
