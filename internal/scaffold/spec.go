@@ -76,8 +76,8 @@ const (
 
 // unsupported are answers people may expect to give, and what to do instead.
 var unsupported = map[string]string{
-	"edit":     "a generated feature has no editing. Add an action by hand, as Save is in internal/cms",
-	"update":   "a generated feature has no editing. Add an action by hand, as Save is in internal/cms",
+	"edit":     "a generated feature has no editing. Add an action by hand, as SetRoles is in internal/users",
+	"update":   "a generated feature has no editing. Add an action by hand, as SetRoles is in internal/users",
 	"workflow": "states and approvals are not generated. Add them by hand: see internal/workflow/README.md",
 	"approval": "states and approvals are not generated. Add them by hand: see internal/workflow/README.md",
 	"states":   "states and approvals are not generated. Add them by hand: see internal/workflow/README.md",

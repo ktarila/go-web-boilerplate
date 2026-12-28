@@ -8,7 +8,7 @@
 -- +goose Up
 CREATE TABLE files (
     id           uuid PRIMARY KEY,
-    kind         text NOT NULL CHECK (kind ~ '^[a-z_]+$'), -- what it is for, such as cms_picture
+    kind         text NOT NULL CHECK (kind ~ '^[a-z_]+$'), -- what it is for, such as export
     owner_id     uuid,                                     -- the record it belongs to; NULL until attached
     name         text NOT NULL,                            -- as the uploader called it
     content_type text NOT NULL,

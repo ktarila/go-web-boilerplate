@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api, body } from '@/api/client'
 
 /**
- * What the audit log is about, by table: "Web page" for cms_pages. Each module
+ * What the audit log is about, by table: "User" for users. Each module
  * names its own tables in Go.
  */
 export const useSubjects = (): Record<string, string> => {

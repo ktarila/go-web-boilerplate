@@ -40,10 +40,11 @@ setup: .env $(SQLC) web-deps up migrate
 PRESET ?= full
 
 ## init: make a clone your own: make init MODULE=github.com/you/shop NAME="Shop" PRESET=cms
-# PRESET=cms leaves out the example feature. DRY_RUN=1 only shows what would change.
+# PRESET=cms leaves out the example feature, and PRESET=standard the website too.
+# DRY_RUN=1 only shows what would change.
 .PHONY: init
 init: $(if $(filter-out full,$(PRESET)),$(SQLC) web-deps)
-	@test -n "$(MODULE)" -a -n "$(NAME)" || { echo 'usage: make init MODULE=github.com/you/shop NAME="Shop" [PRESET=cms] [DRY_RUN=1]'; exit 1; }
+	@test -n "$(MODULE)" -a -n "$(NAME)" || { echo 'usage: make init MODULE=github.com/you/shop NAME="Shop" [PRESET=standard|cms] [DRY_RUN=1]'; exit 1; }
 	@$(if $(filter-out full,$(PRESET)),$(WEB) cd .. && )$(APP) project:init --preset "$(PRESET)" $(if $(DRY_RUN),--dry-run) "$(MODULE)" "$(NAME)"
 
 ## feature: write a new feature, after asking about it: make feature NAME=notices

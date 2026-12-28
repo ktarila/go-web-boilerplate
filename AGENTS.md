@@ -29,7 +29,7 @@ Commands (`internal/cli`) and jobs call the same actions, so rules belong in the
   422, `domain.Rule("…")` 409, `domain.ErrForbidden` 403, `domain.ErrNotFound` 404.
 - **Imports:** `internal/arch_test.go` enforces the layers. A feature imports only the
   features to its left in `features`.
-- **Frontend types** come from the Go routes (`make openapi`). `<Can op="createPage">`
+- **Frontend types** come from the Go routes (`make openapi`). `<Can op="addUser">`
   asks about a role; a record's `can` field carries the voter's answers, and `moves`
   the workflow transitions to show, with a `reason` on those the person cannot make yet.
 - **Notifications:** `notify.WithRole` finds the people who hold that exact role, so ask

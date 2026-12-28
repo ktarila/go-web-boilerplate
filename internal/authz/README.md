@@ -5,7 +5,7 @@
 This package asks a voter whether a user may perform an action on a record.
 
 ```go
-if err := may.Check(actor, Delete, page); err != nil {
+if err := may.Check(actor, Deactivate, user); err != nil {
 	return err // 403, or 409 with the voter's reason
 }
 ```
@@ -20,6 +20,6 @@ boolean, which is sent to the page so that unavailable buttons can be hidden.
 Permissions are checked in two places. The route lists the roles that may call it, as
 `access_control` does, and the voter then examines the record.
 
-**To write a voter:** follow [`cms/voter.go`](../cms/voter.go), which passes the function to
+**To write a voter:** follow [`users/voter.go`](../users/voter.go), which passes the function to
 `authz.NewVoter`. A voter uses the values passed to it, so it can be tested
 without a database.

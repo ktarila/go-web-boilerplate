@@ -48,7 +48,7 @@ func (a Accept) words() string {
 
 // Kind is one kind of file, which one module owns.
 type Kind struct {
-	Name     string // in the database and the bucket: cms_image
+	Name     string // in the database and the bucket: export
 	What     string // in messages: picture
 	Accept   Accept
 	MaxBytes int64

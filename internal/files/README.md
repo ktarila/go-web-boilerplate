@@ -12,4 +12,4 @@ This package does not check permissions. A file is opened by the module that own
 that module grants access. There is no route that returns a file by its ID alone.
 
 **To add an upload:** declare a `files.Kind` in the module, and call `Upload`, `Attach`, and `Open`, as
-[`cms`](../cms) does for pictures.
+[`exports`](../exports) does for spreadsheets.

@@ -22,7 +22,7 @@ func TestHandler(t *testing.T) {
 		keep bool // cached for good
 	}{
 		{"/", 200, "app", false},
-		{"/app/website/7", 200, "app", false}, // the app's own route
+		{"/admin/users/7", 200, "app", false}, // the app's own route
 		{"/assets/app-1.js", 200, "run()", true},
 		{"/assets/app-0.js", 404, "", false}, // an old build: HTML here would be run as script
 		{"/.gitkeep", 200, "app", false},

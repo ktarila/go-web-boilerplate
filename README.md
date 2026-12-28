@@ -23,11 +23,12 @@ The preset determines what the project starts with:
 
 | Preset | Contents | Suitable for |
 |---|---|---|
-| `cms` | accounts, roles, jobs, email, exports, settings, and the website editor | a new application |
-| `full` | the same, and the example feature, which is a support desk. This is the default | exploring the code |
+| `standard` | accounts, roles, jobs, email, notifications, exports, files, and settings. `/` leads to the app or to signing in | an internal application |
+| `cms` | the same, and a public website with its editor | an application with a public website |
+| `full` | the same as `cms`, and the example feature, which is a support desk. This is the default | exploring the code |
 
-`DRY_RUN=1` shows what would change and does not write to the project. With `cms`, the changes in the clone have to be
-committed first.
+`DRY_RUN=1` shows what would change and does not write to the project. With `standard` or `cms`, the changes in the
+clone have to be committed first.
 
 The application is available at http://localhost:5190. The sample users have the password `sample-password`:
 

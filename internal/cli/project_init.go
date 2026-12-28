@@ -46,7 +46,8 @@ var templateOnly = []string{
 	".github/workflows/template.yml",
 	"internal/cli/project_init_cms",
 	"internal/cli/project_init_cms.go",
-	"internal/cli/project_init_cms_test.go",
+	"internal/cli/project_init_presets_test.go",
+	"internal/cli/project_init_standard.go",
 }
 
 func projectInitCmd(a *App) *cobra.Command {
@@ -59,7 +60,8 @@ func projectInitCmd(a *App) *cobra.Command {
 			"containers, so that two projects started from this one share none of them.\n" +
 			"Run it once, in the project's folder, straight after cloning.\n\n" +
 			"The full preset keeps everything, with the example feature. The cms preset leaves the\n" +
-			"example out: its code, its table, its settings and its sample data.",
+			"example out: its code, its table, its settings and its sample data. The standard\n" +
+			"preset leaves out the website too, so / leads to the app or to signing in.",
 		Example: "  app project:init github.com/you/shop \"Shop\"\n" +
 			"  app project:init --preset cms --dry-run github.com/you/shop \"Shop\"",
 		Args: cobra.ExactArgs(2),
@@ -112,7 +114,7 @@ func projectInitCmd(a *App) *cobra.Command {
 		&from,
 		"preset",
 		"full",
-		"what to start with: full, or cms for no example feature",
+		"what to start with: full, cms for no example feature, or standard for no website either",
 	)
 	c.Flags().BoolVar(&dryRun, "dry-run", false, "show what would change, and change nothing")
 	return c
@@ -261,6 +263,27 @@ func slugOf(name string) string {
 	return strings.Trim(notWord.ReplaceAllString(strings.ToLower(name), "-"), "-")
 }
 
+// withoutPresets is the README without how to choose a preset, which is done.
+func withoutPresets(readme string) string {
+	before, rest, found := strings.Cut(readme, "make init MODULE=")
+	line, after, _ := strings.Cut(rest, "\n")
+	note := strings.Index(line, "#")
+	if !found || note < 0 {
+		return readme
+	}
+	setup := fmt.Sprintf(
+		"%-*s# once, on each machine\n",
+		note+len("make init MODULE="),
+		"make setup",
+	)
+	start := strings.Index(after, "The preset determines")
+	end := strings.Index(after, "The application is available")
+	if start < 0 || end < start {
+		return readme
+	}
+	return before + setup + after[:start] + after[end:]
+}
+
 func projectInit(dir, module, name string) (renamed, error) {
 	if err := canInit(dir, module, name); err != nil {
 		return renamed{}, err
@@ -348,6 +371,9 @@ func projectInit(dir, module, name string) (renamed, error) {
 			text = imports.Replace(text)
 		} else {
 			text = everywhere.Replace(text)
+		}
+		if rel == "README.md" {
+			text = withoutPresets(text)
 		}
 		if text == string(raw) {
 			return nil

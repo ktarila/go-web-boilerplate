@@ -15,7 +15,7 @@ import (
 )
 
 // The templates are the code as it will be read, with the answers in [[ ]].
-// They follow internal/cms and docs/new-feature.md: change both together.
+// They follow docs/new-feature.md: change both together.
 //
 //go:embed templates
 var templateFS embed.FS

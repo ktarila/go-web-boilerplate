@@ -225,7 +225,7 @@ change. If an error is returned inside the transaction, the changes are not save
 
 - `CanDelete` is the answer of the voter. It is sent with the notice so that the page can hide the button.
 - If two users may change the same record at the same time, the record should be loaded with `FOR UPDATE`, as in
-  `GetCMSPageForUpdate`.
+  `LockRefreshToken`.
 - Work that can be done later, such as sending emails, is added with `jobs.Enqueue` inside the same transaction. `Ask` in
   `exports/actions.go` is an example.
 
@@ -485,7 +485,7 @@ function PostNotice() {
 notification. As the key of the query starts with the name of the table, the page is
 updated automatically when another user posts a notice.
 
-In `frontend/src/routes/index.tsx`, add the address of the page next to the website's:
+In `frontend/src/routes/index.tsx`, add the address of the page above the comment that marks the place:
 
 ```tsx
                   {
@@ -612,7 +612,8 @@ The generated code belongs to the project, and running the command again does no
 
 ## Removing the example
 
-A new project can be started without the tickets feature, with `make init … PRESET=cms`. In a project that was started
+A new project can be started without the tickets feature, with `make init … PRESET=cms`, or
+`PRESET=standard`, which leaves out the website too. In a project that was started
 with it, the feature can be deleted when it is no longer needed:
 
 ```sh

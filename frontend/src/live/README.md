@@ -6,7 +6,7 @@ This folder contains the code that updates open pages when data changes.
 name are requested again. A page is therefore updated automatically if its query keys follow this convention:
 
 ```ts
-queryKey: ['cms_pages', id]
+queryKey: ['users', id]
 ```
 
 A page that also shows rows of a second table needs a line in `collect`, in `live.ts`. For example, a change to `jobs` requests

@@ -11,7 +11,7 @@ import (
 // clone your own deletes this file, whichever preset it was made with.
 //
 // Each edit has to fit the file exactly, so changing a file named here can
-// break the preset. TestTheCMSPresetFits says so, and which edit it was.
+// break the preset. TestThePresetsFit says so, and which edit it was.
 
 func init() { presets["cms"] = withoutTickets }
 
@@ -254,6 +254,11 @@ var ticketsInWords = []scaffold.Edit{
 		New:  "The pattern is `internal/cms`.",
 	},
 	{File: "README.md", Old: "| `agent@example.com` | answering tickets |\n"},
+	{
+		File: "README.md",
+		Old:  "email, a website editor, and one example feature.",
+		New:  "email, and a website editor.",
+	},
 	{
 		File: "README.md",
 		Old:  "| opening tickets |",

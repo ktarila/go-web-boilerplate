@@ -24,7 +24,7 @@ func TestANotificationIsSavedForTheBellAndEmailed(t *testing.T) {
 				Kind:  "test",
 				Title: "Look at this",
 				Body:  "First.\n\nSecond.",
-				Link:  "/app/website/1",
+				Link:  "/admin/users/1",
 			})
 		})
 		if err != nil {
@@ -38,7 +38,7 @@ func TestANotificationIsSavedForTheBellAndEmailed(t *testing.T) {
 		in.Unread != 1 ||
 		len(in.Items) != 1 ||
 		in.Items[0].Title != "Look at this" ||
-		in.Items[0].Link != "/app/website/1" ||
+		in.Items[0].Link != "/admin/users/1" ||
 		in.Items[0].Read {
 		t.Fatalf("inbox: %+v, %v", in, err)
 	}

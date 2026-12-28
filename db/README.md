@@ -33,9 +33,10 @@ parameter that may be null. While `make dev` is running, sqlc runs whenever a `.
 saved.
 
 **The audit trigger.** Changes to a table that has this trigger are recorded in the audit
-log and announced to open pages. The argument lists the columns to leave out:
+log and announced to open pages. The first argument lists the columns to leave out, and
+the second those whose values are not recorded:
 
 ```sql
-CREATE TRIGGER cms_pages_audit AFTER INSERT OR UPDATE OR DELETE ON cms_pages
-    FOR EACH ROW EXECUTE FUNCTION app.audit('updated_at,published_files');
+CREATE TRIGGER users_audit AFTER INSERT OR UPDATE OR DELETE ON users
+    FOR EACH ROW EXECUTE FUNCTION app.audit('id,created_at,updated_at,last_sign_in_at', 'password_hash');
 ```

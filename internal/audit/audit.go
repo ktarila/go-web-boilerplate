@@ -68,8 +68,8 @@ var Tables = []domain.Table{
 
 // Subject is a kind of thing the log is about.
 type Subject struct {
-	Name  string `json:"name"`  // its table, such as cms_pages
-	Label string `json:"label"` // one of them, such as "Web page"
+	Name  string `json:"name"`  // its table, such as users
+	Label string `json:"label"` // one of them, such as "User"
 }
 
 // Log reads the audit log.

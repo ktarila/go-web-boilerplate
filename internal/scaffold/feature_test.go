@@ -219,9 +219,9 @@ func TestATakenNameIsRefused(t *testing.T) {
 	defer s.Close()
 	for want, change := range map[string]func(*Spec){
 		"internal/users is there already":      func(s *Spec) { s.Name = "users" },
-		"the table cms_pages is there already": func(s *Spec) { s.Name = "cms_pages" },
-		"operation called createPage": func(s *Spec) {
-			s.Singular, s.Verb = "page", "create"
+		"the table audit_log is there already": func(s *Spec) { s.Name = "audit_log" },
+		"operation called addUser": func(s *Spec) {
+			s.Singular, s.Verb = "user", "add"
 		},
 		"a type called Job": func(s *Spec) { s.Singular = "job" },
 		"a page at design":  func(s *Spec) { s.Name = "design" },

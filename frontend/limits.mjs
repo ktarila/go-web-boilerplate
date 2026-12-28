@@ -15,8 +15,7 @@ const limits = () => {
   return `// Generated from api/openapi.json by \`make openapi\`. Do not edit.
 
 /** The most a list may hold, by its type and field. */
-export const MOST = {
-${most.join('')}} as const
+export const MOST = {${most.length ? '\n' : ''}${most.join('')}} as const
 `
 }
 
