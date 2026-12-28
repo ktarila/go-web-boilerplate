@@ -30,6 +30,7 @@ func Routes(base core.Base) route.Table {
 		h.notificationRoutes(),
 		h.exportRoutes(),
 		h.ticketRoutes(),
+		// make feature adds routes above this line.
 	} {
 		t = append(t, list...)
 	}

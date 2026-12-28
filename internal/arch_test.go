@@ -13,7 +13,11 @@ import (
 const module = "github.com/ktarila/go-web-boilerplate/"
 
 // features may import only those to their left. Add a new one at the end.
-var features = []string{"users", "tickets"}
+var features = []string{
+	"users",
+	"tickets",
+	// make feature adds a name above this line.
+}
 
 // leaves are shared vocabulary: they import nothing of ours but each other.
 var leaves = []string{"domain", "reqctx", "config"}

@@ -196,24 +196,14 @@ func (a *App) applyPreset(
 			return fmt.Errorf("nothing was changed: %w", err)
 		}
 	}
+	if !dryRun {
+		return nil
+	}
 	changes, err := stage.Changes()
 	if err != nil {
 		return err
 	}
-	if dryRun {
-		return stage.Diff(a.Out, changes, a.coloured())
-	}
-	count := map[scaffold.Kind]int{}
-	for _, c := range changes {
-		count[c.Kind]++
-	}
-	a.Success(
-		"The example is left out: %d files removed, %d changed, %d new.",
-		count[scaffold.Removed],
-		count[scaffold.Changed],
-		count[scaffold.Added],
-	)
-	return nil
+	return stage.Diff(a.Out, changes, a.coloured())
 }
 
 // committed refuses a project with changes of its own: a preset is for a clone

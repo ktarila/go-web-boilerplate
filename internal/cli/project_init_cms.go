@@ -165,7 +165,7 @@ var ticketsInReact = []scaffold.Edit{
 }
 
 var ticketsInTests = []scaffold.Edit{
-	{File: "internal/arch_test.go", Old: `[]string{"users", "tickets"}`, New: `[]string{"users"}`},
+	{File: "internal/arch_test.go", Old: "\t\"tickets\",\n"},
 	{File: "internal/arch_test.go", Old: "\t\t{\"internal/tickets\", \"internal/users\", true},\n"},
 	{
 		File: "internal/arch_test.go",
@@ -274,16 +274,12 @@ var ticketsInWords = []scaffold.Edit{
 		Old:  "[`internal/tickets`](../internal/tickets) is a more suitable example to copy.",
 		New:  "[`internal/cms`](../internal/cms) is a more suitable example to copy.",
 	},
+	{File: "docs/new-feature.md", Old: "\t\"tickets\",\n"},
 	{File: "docs/new-feature.md", Old: "00010_notices.sql", New: "00009_notices.sql"},
 	{
 		File: "docs/new-feature.md",
 		Old:  "users.Tables, tickets.Tables, notices.Tables",
 		New:  "users.Tables, notices.Tables",
-	},
-	{
-		File: "docs/new-feature.md",
-		Old:  `{"users", "tickets", "notices"}`,
-		New:  `{"users", "notices"}`,
 	},
 	{
 		File: "docs/symfony-to-go.md",

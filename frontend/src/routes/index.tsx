@@ -100,6 +100,7 @@ export const routes: RouteObject[] = [
                     path: 'website/:id',
                     ...page(async () => (await import('@/features/website/PageEditor')).PageEditor),
                   },
+                  // make feature adds a page above this line.
                   {
                     path: 'design',
                     ...page(async () => (await import('@/features/app/DesignPage')).DesignPage),

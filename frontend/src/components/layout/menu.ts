@@ -42,6 +42,7 @@ const MENU: Section[] = [
         bar: true,
       },
       { to: '/app/website', needs: 'listPages', label: 'Website', icon: Globe, bar: true },
+      // make feature adds a page above this line.
     ],
   },
   {

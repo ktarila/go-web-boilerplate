@@ -51,6 +51,7 @@ type App struct {
 
 	// Features.
 	Tickets *tickets.Tickets
+	// make feature adds a field above this line.
 }
 
 // Tables is what each module says of its tables: who hears of a change as it
@@ -66,6 +67,7 @@ func Tables() []domain.Table {
 		notify.Tables,
 		exports.Tables,
 		audit.Tables,
+		// make feature adds tables above this line.
 	)
 }
 
@@ -119,6 +121,7 @@ func OpenWith(
 	a.CMS = cms.New(db, a.Files)
 	a.Exports = exports.New(db, a.Files, a.Notify, a.Users.ActorFor)
 	a.Tickets = tickets.New(db, a.Notify)
+	// make feature adds a module above this line.
 
 	a.Settings = settings.New(
 		db,

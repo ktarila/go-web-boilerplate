@@ -17,7 +17,10 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
+
+	"github.com/shopspring/decimal"
 
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
 )
@@ -87,6 +90,63 @@ func Matches(pattern *regexp.Regexp, message string) Rule {
 	}
 }
 
+// Decimal asks for an exact number, such as a price, with at most so many
+// decimal places and 15 digits before them. It is typed, sent and saved as
+// text, and never becomes a float.
+func Decimal(places int) Rule {
+	number := regexp.MustCompile(fmt.Sprintf(`^-?[0-9]{1,15}(\.[0-9]{1,%d})?$`, places))
+	example := decimal.New(123456789, -int32(places)).StringFixed(int32(places))
+	return Matches(number, fmt.Sprintf("Enter a number, such as %s.", example))
+}
+
+// Least asks for a number no smaller than n: GreaterThanOrEqual.
+func Least(n string) Rule {
+	least := decimal.RequireFromString(n)
+	return func(value string) string {
+		if d := DecimalOf(value); d != nil && d.LessThan(least) {
+			return fmt.Sprintf("This cannot be less than %s.", n)
+		}
+		return ""
+	}
+}
+
+// Most asks for a number no larger than n: LessThanOrEqual.
+func Most(n string) Rule {
+	most := decimal.RequireFromString(n)
+	return func(value string) string {
+		if d := DecimalOf(value); d != nil && d.GreaterThan(most) {
+			return fmt.Sprintf("This cannot be more than %s.", n)
+		}
+		return ""
+	}
+}
+
+// DecimalOf is the number in text that Decimal has passed; nil if it is empty.
+func DecimalOf(text string) *decimal.Decimal {
+	d, err := decimal.NewFromString(text)
+	if err != nil {
+		return nil
+	}
+	return &d
+}
+
+// Day asks for a date, as a date box sends it: 2026-12-31.
+func Day(value string) string {
+	if value != "" && DayOf(value) == nil {
+		return "Enter a date."
+	}
+	return ""
+}
+
+// DayOf is the date in text that Day has passed; nil if it is empty.
+func DayOf(text string) *time.Time {
+	day, err := time.Parse(time.DateOnly, text)
+	if err != nil || day.Year() < 1 {
+		return nil
+	}
+	return &day
+}
+
 // Validator gathers what is wrong with a form. The first message for a field
 // is the one kept.
 type Validator struct {
@@ -118,6 +178,24 @@ func (v *Validator) Text(field string, value *string, rules ...Rule) {
 			v.Add(field, message)
 			return
 		}
+	}
+}
+
+// Whole checks a whole number, which is nil when none was given.
+func (v *Validator) Whole(field string, n *int64, least, most int64) {
+	switch {
+	case n == nil:
+	case *n < least:
+		v.Add(field, fmt.Sprintf("This cannot be less than %d.", least))
+	case *n > most:
+		v.Add(field, fmt.Sprintf("This cannot be more than %d.", most))
+	}
+}
+
+// Given refuses a value that was left out, for one that is not text: NotNull.
+func (v *Validator) Given(field string, given bool) {
+	if !given {
+		v.Add(field, Required(""))
 	}
 }
 

@@ -260,7 +260,11 @@ In the same file, add its tables to the list in `Tables`:
 In `internal/arch_test.go`, add the module to the features:
 
 ```go
-var features = []string{"users", "tickets", "notices"}
+var features = []string{
+	"users",
+	"tickets",
+	"notices",
+}
 ```
 
 ## 6. The routes

@@ -31,6 +31,22 @@ func TestRules(t *testing.T) {
 		{"none of", "huge", validate.OneOf("low", "high"), false},
 		{"pattern", "abc", small, true},
 		{"not the pattern", "ABC", small, false},
+		{"decimal", "-12.50", validate.Decimal(2), true},
+		{"decimal without places", "12", validate.Decimal(2), true},
+		{"optional decimal", "", validate.Decimal(2), true},
+		{"too many places", "12.505", validate.Decimal(2), false},
+		{"decimal in words", "1e3", validate.Decimal(2), false},
+		{"decimal with a comma", "1,000", validate.Decimal(2), false},
+		{"more digits than the column", strings.Repeat("9", 16), validate.Decimal(2), false},
+		{"at least", "0.10", validate.Least("0.1"), true},
+		{"less than least", "0.09", validate.Least("0.1"), false},
+		{"at most", "10", validate.Most("10"), true},
+		{"more than most", "10.01", validate.Most("10"), false},
+		{"optional, with a least", "", validate.Least("1"), true},
+		{"date", "2028-02-29", validate.Day, true},
+		{"optional date", "", validate.Day, true},
+		{"no such date", "2026-02-29", validate.Day, false},
+		{"date the wrong way round", "31-12-2026", validate.Day, false},
 	} {
 		if got := c.rule(c.value); (got == "") != c.ok {
 			t.Errorf("%s: %q", c.name, got)
@@ -79,5 +95,24 @@ func TestAListSaysHowManyItMayHoldInItsTag(t *testing.T) {
 		if _, _, err := validate.Limits(tag); err == nil {
 			t.Errorf("the tag %q is taken", tag)
 		}
+	}
+}
+
+func TestNumbersThatAreNotText(t *testing.T) {
+	n := func(n int64) *int64 { return &n }
+	for _, c := range []struct {
+		value *int64
+		ok    bool
+	}{{nil, true}, {n(0), true}, {n(10), true}, {n(-1), false}, {n(11), false}} {
+		v := validate.New()
+		v.Whole("stock", c.value, 0, 10)
+		if (v.Err() == nil) != c.ok {
+			t.Errorf("%v: %v", c.value, v.Err())
+		}
+	}
+	v := validate.New()
+	v.Given("stock", false)
+	if !v.Has("stock") {
+		t.Error("a number that was left out was taken")
 	}
 }
