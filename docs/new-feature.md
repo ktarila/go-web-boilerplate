@@ -4,7 +4,8 @@ This guide describes how to build a small feature, **notices**, from the table t
 notice, signed-in users read it, and its author or an administrator removes it.
 
 A feature like this one can also be generated, as described in [Generating a feature](#generating-a-feature). The steps
-below explain what is generated, and how to write a feature that differs from it.
+below explain what is generated, and how to write a feature that differs from it. The guide also describes
+[importing a file](#importing-a-file) into a feature and [making a PDF](#making-a-pdf).
 
 The code below has been run and can be used as it is, or adapted for another feature. For a larger feature,
 [`internal/tickets`](../internal/tickets) is a more suitable example to copy.
@@ -598,6 +599,107 @@ They have to be added by hand, and the command stops if the file contains them.
 
 The generated code belongs to the project, and running the command again does not change it.
 
+## Importing a file
+
+```sh
+make import NAME=notices
+```
+
+This command adds an import to a feature that already exists. It asks for the fields of a row: the name, the heading in the
+file, the type, and the limits of each. It then shows the files that would be written, and writes them after confirmation.
+The answers can also be read from a file:
+
+```json
+{
+  "feature": "notices",
+  "fields": [
+    { "name": "title", "label": "Title", "type": "text", "required": true, "max": 120 },
+    { "name": "body", "label": "Message", "type": "long text", "required": true, "max": 2000 },
+    { "name": "author", "label": "Author email", "type": "text", "required": true, "max": 200 }
+  ]
+}
+```
+
+```sh
+make import SPEC=import.json           # shows what would change
+make import SPEC=import.json APPLY=1   # writes it
+```
+
+`label` is the heading in the file, and the types are those in the table above. An example of each is in
+[`import.json`](../internal/scaffold/testdata/import.json). The command writes `internal/notices/import.go`, its test, and a
+command that reads an Excel, CSV, or JSON file:
+
+```sh
+go run ./cmd/app import:notices notices.xlsx
+```
+
+If a row is not valid, the file is refused, and each problem is listed by row and heading. **Until it is changed, the import
+only logs each row.** To save the rows, replace the loop at the end of `Import`:
+
+```go
+	err = m.db.InTx(ctx, actor, func(q *store.Queries) error {
+		for _, row := range rows {
+			in := row.Value
+			author, err := q.GetUserByEmail(ctx, in.Author)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return domain.Rule(fmt.Sprintf("Row %d: no user has the email %s.", row.Number, in.Author))
+			}
+			if err != nil {
+				return err
+			}
+			err = q.InsertNotice(ctx, store.InsertNoticeParams{
+				ID:       domain.NewID(),
+				AuthorID: author.ID,
+				Title:    in.Title,
+				Body:     in.Body,
+			})
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return len(rows), nil
+```
+
+- The rows are saved in one transaction, so either all of them are saved or none.
+- The author is read from the file, as a command does not have a user account. In a route, `actor.UserID` can be used.
+- The generated test has to create the module with `apptest.New(t)` once rows are saved, as it then needs the database.
+- Only administrators and commands can import until the check at the start of `Import` is changed.
+
+[`internal/filereader`](../internal/filereader/README.md) can also be used directly, to read a file without generating code.
+
+## Making a PDF
+
+```sh
+make add-gotenberg
+```
+
+This command adds [Gotenberg](https://gotenberg.dev), a Docker service that prints HTML with Chromium, and `internal/pdf`,
+which uses it. It is not included from the start, as the image is about 1 GB. After it has run:
+
+1. Add `APP_GOTENBERG_URL=http://127.0.0.1:3040` to `.env`.
+2. Run `make up`, which downloads and starts the service, and `make doctor`, which checks it.
+
+A document is a template in `internal/pdf` with only the content of the body, such as `notice.html`:
+
+```html
+<p>{{.Body}}</p>
+<p>Posted by {{.Author}}</p>
+```
+
+```go
+err := a.PDF.Template(ctx, w, notice.Title, "notice.html", notice) // a template, whose data is escaped
+err := a.PDF.HTML(ctx, w, "Receipt 1042", "<p>Paid in full.</p>")  // HTML as it is
+```
+
+Both write the PDF to `w`, in the layout of `base.html`, which has the title, the date, and the styles. `HTML` does not escape
+its body, so text that was typed by a user should be passed to `Template`. The README in `internal/pdf` describes images,
+page breaks, and production.
+
 ## Common errors
 
 | Error | Cause |
@@ -608,6 +710,8 @@ The generated code belongs to the project, and running the command again does no
 | `cannot execute INSERT in a read-only transaction` | data was changed inside `db.Read`. `db.InTx` should be used |
 | `notices is announced, but no module's Tables says who hears of it` | the table has the audit trigger, and is missing from the module's `Tables`, or these from `Tables` in `app.go` |
 | `api/openapi.json` is out of date | `make openapi` has to be run |
+| `… was not imported`, with a list of rows | the rows are not valid. Nothing was imported, so the file can be corrected and imported again |
+| PDFs are off in `make doctor` | `APP_GOTENBERG_URL` is not in `.env` |
 | a page is not updated automatically | the query key does not start with the name of the table, or `Tables` gives it to other roles |
 
 ## Removing the example

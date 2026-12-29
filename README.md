@@ -67,7 +67,7 @@ AGENTS.md       the architecture and conventions, for AI assistants
 
 - **[From Symfony to Go](docs/symfony-to-go.md)** lists Symfony concepts and their equivalents in this project.
 - **[Build a feature](docs/new-feature.md)** describes how to build a feature, from the table to the page, and
-  how to remove the example.
+  how to remove the example. It also covers importing a file and making a PDF.
 - **[internal/](internal/README.md)** lists the packages.
 - **[AGENTS.md](AGENTS.md)** explains the architecture to AI assistants. `CLAUDE.md` imports it for Claude Code, so
   changes should be made in `AGENTS.md`.
@@ -92,6 +92,18 @@ All the commands are listed by `make`. The following are used frequently:
 | `make restore BACKUP=backups/….zip` | replaces the local database with the one in the zip, and adds its files |
 | `make admin EMAIL=you@example.com` | creates an administrator |
 | `go run ./cmd/app` | lists the commands of the application, as `bin/console` does |
+
+### Generating code
+
+Three of the commands write code that most applications need. Each asks for what it needs to know, shows the changes, and
+writes them only after confirmation. The result is ordinary code that belongs to the project.
+
+- **`make feature`** writes a list, a form, the rules for who may use them, and their tests.
+  [Guide](docs/new-feature.md#generating-a-feature)
+- **`make import`** writes `import.go` in a feature: a struct for a row, its validation, and an action that reads the file.
+  The action logs each row until it is changed to save them. [Guide](docs/new-feature.md#importing-a-file)
+- **`make add-gotenberg`** adds a Docker service of about 1 GB that prints PDFs, and `internal/pdf`, which has a base template
+  and accepts HTML. [Guide](docs/new-feature.md#making-a-pdf)
 
 ## Deployment
 

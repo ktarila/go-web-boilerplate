@@ -46,8 +46,7 @@ Commands (`internal/cli`) and jobs call the same actions, so rules belong in the
 | find where a Symfony concept lives | `docs/symfony-to-go.md` |
 | use or change a package | the README in its folder |
 | find an endpoint | `api/openapi.json`, by `operationId` |
-| import a file of rows | `internal/filereader/README.md`; `make import SPEC=<file>.json` writes `import.go` in the feature, which logs each row |
-| make a PDF | `internal/pdf/README.md`, once `make add-gotenberg` has added it |
+| import a file of rows, or make a PDF | "Generate it first", below, then `internal/filereader/README.md` or `internal/pdf/README.md` |
 | run something in the background | `internal/tickets/jobs.go` |
 | add states and transitions | `internal/tickets/workflow.go` |
 | find a shared component | `frontend/src/components/ui`; `/app/design` shows them |
@@ -60,11 +59,25 @@ Ask about every gap in this table. No code until the answers are agreed.
 | Step | Who does it | Who sees it | If "no" / rejected | Cancel, reopen, redo | Who is told |
 |---|---|---|---|---|---|
 
-## Adding a feature
+## Generate it first
 
-`make feature SPEC=<file>.json` writes a simple one: a list, a form that adds to it, and
-deleting. Its answers are the table above, so take them from the person, never from a guess.
-Look at the preview, then add `APPLY=1`. Extend the result by hand.
+When one of these fits, run it and extend the result. Do not write by hand what it writes.
+
+| For | Run | Then |
+|---|---|---|
+| a list, a form that adds to it, and deleting | `make feature SPEC=<file>.json` | read the migration, `make migrate`, and add what is missing |
+| reading an Excel, CSV or JSON file into a feature that exists | `make import SPEC=<file>.json` | finish the loop in `internal/<feature>/import.go`, which only logs each row |
+| PDFs, if there is no `internal/pdf` | `make add-gotenberg` | add `APP_GOTENBERG_URL` to `.env`, `make up`, and a template in `internal/pdf` |
+
+- **Use a spec, not `NAME=`,** which asks its questions in a terminal. Copy one from
+  `internal/scaffold/testdata`: `notices.json` and `products.json` for a feature, `import.json`
+  for an import. `docs/new-feature.md` lists the values.
+- **The answers come from the person,** never from a guess: who may do what, the headings of
+  the file, which fields are required, and their limits.
+- **Without `APPLY=1`** it only shows the changes. Read them, then run it again with it.
+- **Ask before `make add-gotenberg`:** it adds a service with an image of about 1 GB.
+
+## Adding a feature
 
 By hand, in this order; each step compiles before the next:
 
