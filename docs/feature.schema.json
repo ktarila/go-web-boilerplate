@@ -1,0 +1,448 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "The answers for make feature",
+  "description": "What make feature SPEC=<file>.json reads. The command checks these rules too, and some that a schema cannot express.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "singular",
+    "title",
+    "fields",
+    "view",
+    "create",
+    "verb",
+    "edit",
+    "delete",
+    "notify"
+  ],
+  "properties": {
+    "$schema": {
+      "description": "Where this schema is, for the editor. The command ignores it.",
+      "type": "string"
+    },
+    "name": {
+      "description": "The name of the table, such as purchase_orders.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/name"
+        }
+      ]
+    },
+    "singular": {
+      "description": "What one of them is called, such as purchase_order. It has to differ from the name.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/name"
+        }
+      ]
+    },
+    "title": {
+      "description": "What the menu calls them, such as Purchase orders.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/label"
+        }
+      ]
+    },
+    "fields": {
+      "description": "What a person fills in. The first is a required text, as it is the name of the record in the list.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/field"
+            },
+            {
+              "properties": {
+                "type": {
+                  "enum": ["text"]
+                },
+                "required": {
+                  "enum": [true]
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "additionalItems": {
+        "$ref": "#/definitions/field"
+      }
+    },
+    "view": {
+      "description": "Who sees the list: everyone who is signed in, or a role.",
+      "anyOf": [
+        {
+          "enum": ["everyone"]
+        },
+        {
+          "$ref": "#/definitions/role"
+        }
+      ]
+    },
+    "create": {
+      "description": "Which role adds one. It has to be a role that sees the list.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/role"
+        }
+      ]
+    },
+    "verb": {
+      "description": "One word for adding a record, such as post. It names the button and the operation of the API.",
+      "type": "string",
+      "pattern": "^[a-z]{2,20}$",
+      "not": {
+        "enum": ["list", "edit", "delete", "new", "vote", "tables", "search"]
+      }
+    },
+    "edit": {
+      "description": "Who edits one.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/who"
+        }
+      ]
+    },
+    "delete": {
+      "description": "Who deletes one.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/who"
+        }
+      ]
+    },
+    "notify": {
+      "description": "Who is told of a change. Only nobody is generated: open lists are updated automatically.",
+      "enum": ["nobody"]
+    }
+  },
+  "definitions": {
+    "role": {
+      "enum": ["admin", "editor", "agent", "member"]
+    },
+    "who": {
+      "enum": [
+        "nobody",
+        "author",
+        "admin",
+        "editor",
+        "agent",
+        "member",
+        "author or admin",
+        "author or editor",
+        "author or agent",
+        "author or member"
+      ]
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 40,
+      "pattern": "^[a-z][a-z0-9]*(_[a-z][a-z0-9]*)*$"
+    },
+    "label": {
+      "description": "Letters, numbers, spaces and , . ( ) / % -",
+      "type": "string",
+      "maxLength": 40,
+      "pattern": "^[^ -/:-@\\[-`{-~]([^!-$&'*+:-@\\[-`{-~]*[^ !-$&'*+:-@\\[-`{-~])?$"
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "label", "type"],
+      "properties": {
+        "name": {
+          "description": "The name of the column, such as due_on.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/name"
+            }
+          ]
+        },
+        "label": {
+          "description": "What the form and the list call it.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/label"
+            }
+          ]
+        },
+        "type": {
+          "enum": [
+            "text",
+            "long text",
+            "whole number",
+            "decimal",
+            "yes or no",
+            "date",
+            "choice",
+            "files"
+          ]
+        },
+        "required": {
+          "description": "Whether it has to be filled in. A yes or no always has an answer, so it needs none.",
+          "type": "boolean"
+        },
+        "max": {
+          "description": "Of a text: how many characters it may have.",
+          "type": "integer"
+        },
+        "places": {
+          "description": "Of a decimal: how many decimal places it has.",
+          "type": "integer"
+        },
+        "least": {
+          "description": "Of a number: the smallest allowed, as text, such as \"0\".",
+          "type": "string"
+        },
+        "most": {
+          "description": "Of a number: the largest allowed. Of files: how many a record may have. As text, such as \"100\".",
+          "type": "string"
+        },
+        "choices": {
+          "description": "Of a choice: its options.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value", "label"],
+            "properties": {
+              "value": {
+                "description": "What is saved, such as extra_large.",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]*(_[a-z][a-z0-9]*)*$"
+              },
+              "label": {
+                "$ref": "#/definitions/label"
+              }
+            }
+          }
+        },
+        "accept": {
+          "description": "Of files: what they may be.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["pictures", "PDFs", "spreadsheets"]
+          }
+        },
+        "megabytes": {
+          "description": "Of files: the size of one.",
+          "type": "integer"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["type"],
+            "properties": {
+              "type": {
+                "enum": ["text"]
+              }
+            }
+          },
+          "then": {
+            "required": ["required", "max"],
+            "properties": {
+              "max": {
+                "minimum": 1,
+                "maximum": 500
+              },
+              "places": false,
+              "least": false,
+              "most": false,
+              "choices": false,
+              "accept": false,
+              "megabytes": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["type"],
+            "properties": {
+              "type": {
+                "enum": ["long text"]
+              }
+            }
+          },
+          "then": {
+            "required": ["required", "max"],
+            "properties": {
+              "max": {
+                "minimum": 1,
+                "maximum": 20000
+              },
+              "places": false,
+              "least": false,
+              "most": false,
+              "choices": false,
+              "accept": false,
+              "megabytes": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["type"],
+            "properties": {
+              "type": {
+                "enum": ["whole number"]
+              }
+            }
+          },
+          "then": {
+            "required": ["required", "least", "most"],
+            "properties": {
+              "least": {
+                "pattern": "^-?(0|[1-9][0-9]{0,14})$"
+              },
+              "most": {
+                "pattern": "^-?(0|[1-9][0-9]{0,14})$"
+              },
+              "max": false,
+              "places": false,
+              "choices": false,
+              "accept": false,
+              "megabytes": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["type"],
+            "properties": {
+              "type": {
+                "enum": ["decimal"]
+              }
+            }
+          },
+          "then": {
+            "required": ["required", "places", "least", "most"],
+            "properties": {
+              "places": {
+                "minimum": 1,
+                "maximum": 6
+              },
+              "least": {
+                "pattern": "^-?(0|[1-9][0-9]{0,14})(\\.[0-9]{1,6})?$"
+              },
+              "most": {
+                "pattern": "^-?(0|[1-9][0-9]{0,14})(\\.[0-9]{1,6})?$"
+              },
+              "max": false,
+              "choices": false,
+              "accept": false,
+              "megabytes": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["type"],
+            "properties": {
+              "type": {
+                "enum": ["yes or no"]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "required": {
+                "enum": [true]
+              },
+              "max": false,
+              "places": false,
+              "least": false,
+              "most": false,
+              "choices": false,
+              "accept": false,
+              "megabytes": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["type"],
+            "properties": {
+              "type": {
+                "enum": ["date"]
+              }
+            }
+          },
+          "then": {
+            "required": ["required"],
+            "properties": {
+              "max": false,
+              "places": false,
+              "least": false,
+              "most": false,
+              "choices": false,
+              "accept": false,
+              "megabytes": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["type"],
+            "properties": {
+              "type": {
+                "enum": ["choice"]
+              }
+            }
+          },
+          "then": {
+            "required": ["required", "choices"],
+            "properties": {
+              "choices": {},
+              "max": false,
+              "places": false,
+              "least": false,
+              "most": false,
+              "accept": false,
+              "megabytes": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["type"],
+            "properties": {
+              "type": {
+                "enum": ["files"]
+              }
+            }
+          },
+          "then": {
+            "required": ["required", "accept", "most", "megabytes"],
+            "properties": {
+              "name": {
+                "pattern": "^[a-z_]+$"
+              },
+              "accept": {},
+              "most": {
+                "pattern": "^([1-9]|1[0-9]|20)$"
+              },
+              "megabytes": {
+                "minimum": 1,
+                "maximum": 25
+              },
+              "max": false,
+              "places": false,
+              "least": false,
+              "choices": false
+            }
+          }
+        }
+      ]
+    }
+  }
+}

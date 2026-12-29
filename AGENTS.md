@@ -71,7 +71,8 @@ When one of these fits, run it and extend the result. Do not write by hand what 
 
 - **Use a spec, not `NAME=`,** which asks its questions in a terminal. Copy one from
   `internal/scaffold/testdata`: `notices.json` and `products.json` for a feature, `import.json`
-  for an import. `docs/new-feature.md` lists the values.
+  for an import. `docs/new-feature.md` lists the values, and `docs/feature.schema.json` is the
+  schema of a feature's spec.
 - **The answers come from the person,** never from a guess: who may do what, the headings of
   the file, which fields are required, and their limits.
 - **Without `APPLY=1`** it only shows the changes. Read them, then run it again with it.

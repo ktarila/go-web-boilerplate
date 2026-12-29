@@ -120,13 +120,16 @@ func ReadSpec(r io.Reader) (Spec, error) {
 			return Spec{}, fmt.Errorf("%s: %s", name, why)
 		}
 	}
-	var s Spec
+	var s struct {
+		Spec
+		Schema string `json:"$schema"` // for the editor: docs/feature.schema.json
+	}
 	strict := json.NewDecoder(bytes.NewReader(text))
 	strict.DisallowUnknownFields()
 	if err := strict.Decode(&s); err != nil {
 		return Spec{}, fmt.Errorf("the spec cannot be used: %w", err)
 	}
-	return s, s.Check()
+	return s.Spec, s.Check()
 }
 
 var (

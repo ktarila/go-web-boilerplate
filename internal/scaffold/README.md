@@ -44,6 +44,9 @@ each that no code can be generated for. The templates follow the Notices example
 Each file that every feature changes, such as `internal/app/app.go`, has a comment that starts with
 `make feature adds`. The new line is added above it.
 
+[`docs/feature.schema.json`](../../docs/feature.schema.json) says the same rules to an editor. It is written by hand, and
+`schema_test.go` fails when a role, a type, or a limit differs from the code.
+
 To add a type of field, add it to `Types`, to `limits` in `spec.go`, to the questions in `ask.go`, and to the methods in
 `field.go`. Then use it in `testdata/products.json`, which has a field of each type. `rule` in `rules.go` is who may edit
 or delete a record: the voter, the route, and the tests are all written from it.

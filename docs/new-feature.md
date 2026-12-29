@@ -588,6 +588,19 @@ make feature SPEC=notices.json APPLY=1   # writes it
 | `notify` | `nobody`. Open lists are updated automatically |
 | `type` of a field | `text`, `long text`, `whole number`, `decimal`, `yes or no`, `date`, `choice`, or `files` |
 
+[`feature.schema.json`](feature.schema.json) is the JSON Schema of the file. With its address on the first line, an editor
+such as VS Code suggests the answers and marks those that are not allowed. The address is relative to the file, so this
+is for one in the root of the project:
+
+```json
+{
+  "$schema": "./docs/feature.schema.json",
+  "name": "notices"
+}
+```
+
+The command also checks what a schema cannot express, such as whether the role that adds a record also sees the list.
+
 Each field also requires its limits, such as the maximum length of a text. An example of each type is in
 [`products.json`](../internal/scaffold/testdata/products.json). The first field has to be a required text, as it is the
 name of the record in the list.
