@@ -46,6 +46,8 @@ Commands (`internal/cli`) and jobs call the same actions, so rules belong in the
 | find where a Symfony concept lives | `docs/symfony-to-go.md` |
 | use or change a package | the README in its folder |
 | find an endpoint | `api/openapi.json`, by `operationId` |
+| import a file of rows | `internal/filereader/README.md`; `make import SPEC=<file>.json` writes `import.go` in the feature, which logs each row |
+| make a PDF | `internal/pdf/README.md`, once `make add-gotenberg` has added it |
 | run something in the background | `internal/tickets/jobs.go` |
 | add states and transitions | `internal/tickets/workflow.go` |
 | find a shared component | `frontend/src/components/ui`; `/app/design` shows them |
@@ -175,5 +177,5 @@ return exports.List(
 
 ## Commands
 
-`make dev` · `make feature` · `make fmt` · `make check` · `make test-db` (not `go test`, which skips the database
+`make dev` · `make feature` · `make import` · `make add-gotenberg` · `make fmt` · `make check` · `make test-db` (not `go test`, which skips the database
 tests) · `make e2e` · `make backup` · `make restore BACKUP=…` · `make sqlc` · `make openapi` · `make migration NAME=…`

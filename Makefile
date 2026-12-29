@@ -54,6 +54,18 @@ feature: $(SQLC) web-deps
 	@test -n "$(NAME)$(SPEC)" || { echo 'usage: make feature NAME=notices, or make feature SPEC=notices.json [APPLY=1]'; exit 1; }
 	@$(WEB) cd .. && $(APP) feature:new $(if $(SPEC),--spec "$(SPEC)",$(NAME)) $(if $(APPLY),--apply)
 
+## import: write internal/<feature>/import.go, after asking for its fields: make import NAME=users
+# It reads an Excel, CSV or JSON file, and logs each row until you say what to do with it. SPEC and APPLY are as for feature.
+.PHONY: import
+import:
+	@test -n "$(NAME)$(SPEC)" || { echo 'usage: make import NAME=the_feature, or make import SPEC=import.json [APPLY=1]'; exit 1; }
+	@$(APP) import:new $(if $(SPEC),--spec "$(SPEC)",$(NAME)) $(if $(APPLY),--apply)
+
+## add-gotenberg: add PDFs from HTML: the Gotenberg service, and internal/pdf [APPLY=1]
+.PHONY: add-gotenberg
+add-gotenberg:
+	@$(APP) gotenberg:add $(if $(APPLY),--apply)
+
 # Air starts the server in a process group of its own, which `kill 0` does not
 # reach. The full path keeps this from stopping another project's server.
 STOP_SERVER := pkill -f "^$(CURDIR)/tmp/app serve" 2>/dev/null

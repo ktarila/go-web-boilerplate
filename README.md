@@ -80,6 +80,8 @@ All the commands are listed by `make`. The following are used frequently:
 |---|---|
 | `make dev` | runs the application and reloads it when a file is saved |
 | `make feature NAME=orders` | writes a new feature, after asking who may do what |
+| `make import NAME=orders` | writes an import of an Excel, CSV, or JSON file into a feature, after asking for its fields |
+| `make add-gotenberg` | adds PDFs made from HTML, with the Gotenberg service |
 | `make migration NAME=add_orders` | creates a migration |
 | `make sqlc` | generates Go code from the SQL. `make dev` also does this when a file is saved |
 | `make openapi` | generates the types of the React app from the Go routes |

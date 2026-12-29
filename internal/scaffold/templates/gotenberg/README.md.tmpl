@@ -1,0 +1,30 @@
+# pdf
+
+*In Symfony: GotenbergBundle, or KnpSnappyBundle.*
+
+This package makes PDF files from HTML. The HTML is printed by [Gotenberg](https://gotenberg.dev), a service that runs
+Chromium. It is started with the other services by `make up`, and its address is `APP_GOTENBERG_URL`.
+
+```go
+// HTML that you wrote, as the body of the document.
+err := a.PDF.HTML(ctx, w, "Receipt 1042", "<p>Paid in full.</p>")
+
+// A template in this folder, given data, which is escaped.
+err := a.PDF.Template(ctx, w, "Receipt 1042", "receipt.html", receipt)
+```
+
+| | |
+|---|---|
+| `base.html` | the layout of every document: the title, the date, and the styles. A logo is added here |
+| `footer.html` | the page numbers |
+| `pdf.go` | the size of the paper, and the request to Gotenberg |
+
+**To add a document:** add a template to this folder, such as `receipt.html`, with only the content of the body. The classes
+`number` and `new-page` are defined in `base.html`.
+
+- `HTML` does not escape its body. Text that was typed by a user has to be passed to `Template`, or to
+  [`richtext.Clean`](../richtext/README.md) if it is from the editor.
+- Gotenberg does not run scripts or load anything from the network, so an image has to be included as a `data:` address.
+- Printing takes about a second. It should be done in a [job](../jobs/README.md), with the result kept by
+  [`files`](../files/README.md), as [`exports`](../exports/README.md) does.
+- In production, Gotenberg should be on the private network only, as it does not ask for a password.

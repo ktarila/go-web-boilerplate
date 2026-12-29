@@ -16,8 +16,9 @@ in `users/`.
 | **Security** | `authz` (voters), `auth` (tokens and passwords), and `limit` |
 | **Forms and text** | `validate` and `richtext` |
 | **Background work** | `jobs`, `mail`, `notify`, and `exports` |
+| **Imports** | `filereader`, for Excel, CSV, and JSON files |
 | **Data** | `postgres`, `store` (generated), `files`, `storage`, `audit`, and `settings` |
-| **Changing the code** | `scaffold`, for `make init` and `make feature` |
+| **Changing the code** | `scaffold`, for `make init`, `make feature`, `make import`, and `make add-gotenberg` |
 | **Shared** | `domain`, `reqctx`, `workflow`, `live`, `xlsx`, `overview`, `doctor`, `web`, and `apptest` |
 
 The structure is enforced by `arch_test.go`, which fails if:

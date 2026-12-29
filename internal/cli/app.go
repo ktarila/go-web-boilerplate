@@ -34,6 +34,8 @@ func commands(a *App) []*cobra.Command {
 		openapiDumpCmd(a),
 		projectInitCmd(a),
 		featureNewCmd(a),
+		importNewCmd(a),
+		gotenbergAddCmd(a),
 		versionCmd(a),
 
 		dbMigrateCmd(a),
@@ -72,6 +74,8 @@ func commands(a *App) []*cobra.Command {
 
 		cmsSeedCmd(a),
 
+		// make import adds a command above this line.
+
 		auditSearchCmd(a),
 		auditExportCmd(a),
 		livePingCmd(a),
@@ -90,6 +94,7 @@ var groups = []cobra.Group{
 	{ID: "mail", Title: "Email"},
 	{ID: "storage", Title: "Files"},
 	{ID: "cms", Title: "Website"},
+	{ID: "import", Title: "Imports"},
 	{ID: "audit", Title: "Audit log"},
 	{ID: "live", Title: "Live updates"},
 }

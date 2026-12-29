@@ -31,6 +31,7 @@ This guide lists common Symfony concepts, their equivalents in this project, and
 | HtmlSanitizer | `internal/richtext` | [README](../internal/richtext/README.md) |
 | Mercure | `internal/live` | [README](../internal/live/README.md) |
 | VichUploader, Flysystem | `internal/files`, `internal/storage` | [README](../internal/files/README.md) |
+| Serializer's `CsvEncoder`, PhpSpreadsheet | `internal/filereader`, and a feature's `import.go` | [README](../internal/filereader/README.md) |
 | Loggable | a Postgres trigger, read by `internal/audit` | [README](../internal/audit/README.md) |
 | NelmioApiDoc | `internal/server/apidoc` | [README](../internal/server/apidoc/README.md) |
 | Twig, AssetMapper | React and Vite, in `frontend` | [README](../frontend/README.md) |

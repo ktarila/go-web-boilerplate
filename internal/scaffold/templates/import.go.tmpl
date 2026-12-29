@@ -1,0 +1,72 @@
+package [[.Package]]
+
+import (
+	"context"
+	"io"
+	"log/slog"
+
+	"[[.Module]]/internal/domain"
+	"[[.Module]]/internal/filereader"
+[[- if .Checked]]
+	"[[.Module]]/internal/validate"
+[[- end]]
+)
+
+// ImportRow is one row of an imported file. Each field is under the heading in its tag.
+[[- if or (.Has "decimal") (.Has "date")]] A
+// decimal and a date are text: validate.DecimalOf and validate.DayOf give their value.
+[[- end]]
+type ImportRow struct {
+[[- range .Fields]]
+	[[.Go]] [[.TypedInGo]] `head:"[[.Label]]"`
+[[- end]]
+}
+
+// check says what is wrong with a row, by heading.
+func (in *ImportRow) check() error {
+[[- if .Checked]]
+	v := validate.New()
+[[- range .Checked]]
+[[- if .Is "whole number"]]
+[[- if not .Optional]]
+	v.Given("[[.Label]]", in.[[.Go]] != nil)
+[[- end]]
+	v.Whole("[[.Label]]", in.[[.Go]], [[.Least]], [[.Most]])
+[[- else]]
+[[- if .Is "choice"]]
+	in.[[.Go]] = filereader.Choice(in.[[.Go]], [[.ChoicesInGo]])
+[[- end]]
+	v.Text("[[.Label]]", &in.[[.Go]], [[.CellRules]])
+[[- end]]
+[[- end]]
+	return v.Err()
+[[- else]]
+	return nil
+[[- end]]
+}
+
+// Import reads an Excel, CSV or JSON file, and answers with how many rows it has. If one
+// is wrong the error is filereader.Problems, and nothing is done with any. For an admin.
+func ([[.Receiver]] *[[.Type]]) Import(ctx context.Context, actor domain.Actor, file io.Reader) (int, error) {
+	if !actor.Is(domain.RoleAdmin) {
+		return 0, domain.ErrForbidden
+	}
+	rows, err := filereader.Checked(file, (*ImportRow).check)
+	if err != nil {
+		return 0, err
+	}
+	for _, row := range rows {
+		in := row.Value
+		// Yours to finish: do something with the row in place of logging it, such as
+		// saving it in a transaction. A log is no place to leave people's details.
+		slog.InfoContext(
+			ctx,
+			"imported row",
+			slog.Int("row", row.Number),
+[[- range .Fields]]
+			slog.Any("[[.Name]]", [[if .Is "whole number"]]filereader.Shown(in.[[.Go]])[[else]]in.[[.Go]][[end]]),
+[[- end]]
+		)
+	}
+	return len(rows), nil
+}

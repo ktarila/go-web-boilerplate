@@ -100,10 +100,11 @@ func (g Guide) text(question string, answer *string, check func() string) func()
 }
 
 func (g Guide) fields(s *Spec) error {
-	fmt.Fprintf(
-		g.Out,
-		"\nThe fields. The first is a required text, which names the record: a title, or a name.\n",
-	)
+	about := "The first is a required text, which names the record: a title, or a name."
+	if s.file {
+		about = "There is one for each column that is wanted from the file."
+	}
+	fmt.Fprintf(g.Out, "\nThe fields. %s\n", about)
 	for {
 		s.Fields = append(s.Fields, Field{})
 		i := len(s.Fields) - 1
@@ -133,10 +134,14 @@ func (g Guide) fields(s *Spec) error {
 }
 
 func (g Guide) field(s *Spec, i int) error {
-	f, first := &s.Fields[i], i == 0
+	f, first := &s.Fields[i], i == 0 && !s.file
+	label := "  Its label"
+	if s.file {
+		label = "  Its heading in the file"
+	}
 	kind, required := "", ""
 	err := g.all(
-		g.text("  Its label", &f.Label, func() string { return s.checkFieldLabel(i) }),
+		g.text(label, &f.Label, func() string { return s.checkFieldLabel(i) }),
 		g.text("  Its type: "+typeNames(), &kind, func() string {
 			f.Type = Type(kind)
 			if !slices.Contains(Types, f.Type) {

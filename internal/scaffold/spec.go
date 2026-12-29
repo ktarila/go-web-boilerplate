@@ -29,6 +29,10 @@ type Spec struct {
 	Verb   string `json:"verb"`   // what adding one is called: post
 	Delete string `json:"delete"` // who deletes one: see deleters
 	Notify string `json:"notify"` // who is told of a change: nobody
+
+	// file marks the fields of an import, which are headings and not columns: none
+	// has to come first, or to keep clear of what a table already has.
+	file bool
 }
 
 // Field is one thing a person fills in.
@@ -290,11 +294,15 @@ func checkNotify(who string) string {
 
 func (s Spec) checkFields(p *problems) {
 	if len(s.Fields) == 0 {
-		p.add("fields: add at least one, a required text that names the record")
+		p.add("fields: add at least one")
 		return
 	}
-	if len(s.Fields) > 20 {
-		p.add("fields: 20 at most")
+	most := 20
+	if s.file {
+		most = 100
+	}
+	if len(s.Fields) > most {
+		p.add("fields: %d at most", most)
 	}
 	for i, f := range s.Fields {
 		if why := s.checkFieldName(i); why != "" {
@@ -303,7 +311,7 @@ func (s Spec) checkFields(p *problems) {
 		if why := s.checkFieldLabel(i); why != "" {
 			p.add("fields.%d.label (%s): %s", i, f.Name, why)
 		}
-		f.check(p, i)
+		f.check(p, i, i == 0 && !s.file)
 	}
 }
 
@@ -320,7 +328,7 @@ func (s Spec) checkFieldName(i int) string {
 	if !snake.MatchString(name) || len(name) > 40 {
 		return "use small letters and numbers, with _ between words, such as due_on"
 	}
-	if slices.Contains(columnsOfAll, name) {
+	if !s.file && slices.Contains(columnsOfAll, name) {
 		return "every record has or uses that already; choose another"
 	}
 	for _, other := range s.Fields[:i] {
@@ -328,7 +336,7 @@ func (s Spec) checkFieldName(i int) string {
 			return "there are two with that name"
 		}
 	}
-	if sqlWords[name] {
+	if !s.file && sqlWords[name] {
 		return "that word is SQL's own; choose another"
 	}
 	return ""
@@ -345,7 +353,7 @@ func (s Spec) checkFieldLabel(i int) string {
 	return checkLabel(text)
 }
 
-func (f Field) check(p *problems, i int) {
+func (f Field) check(p *problems, i int, namesRecord bool) {
 	bad := func(what, format string, args ...any) {
 		p.add("fields.%d.%s (%s): %s", i, what, f.Name, fmt.Sprintf(format, args...))
 	}
@@ -359,7 +367,7 @@ func (f Field) check(p *problems, i int) {
 	case f.Type != YesNo && f.Required == nil:
 		bad("required", "say true or false")
 	}
-	if i == 0 {
+	if namesRecord {
 		if why := f.checkFirst(); why != "" {
 			bad("type", "%s", why)
 		}

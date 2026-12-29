@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{.Title}}</title>
+<!-- Gotenberg fetches nothing from outside: a picture has to be a data: address. -->
+<style>
+  body { margin: 0; color: #141B2B; font: 11pt/1.5 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+  header { display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 8mm; padding-bottom: 3mm; border-bottom: 1px solid #C9D1DC; }
+  header h1 { margin: 0; font-size: 18pt; }
+  header p { margin: 0; color: #566176; }
+  h2 { margin: 8mm 0 2mm; font-size: 13pt; break-after: avoid; }
+  table { width: 100%; border-collapse: collapse; }
+  thead { display: table-header-group; } /* again at the top of each page */
+  tr, img { break-inside: avoid; }
+  th, td { padding: 2mm; border-bottom: 1px solid #E1E6ED; text-align: left; vertical-align: top; }
+  .number { text-align: right; font-variant-numeric: tabular-nums; }
+  .new-page { break-before: page; }
+</style>
+</head>
+<body>
+<header><h1>{{.Title}}</h1><p>{{.Date}}</p></header>
+<main>{{.Body}}</main>
+</body>
+</html>

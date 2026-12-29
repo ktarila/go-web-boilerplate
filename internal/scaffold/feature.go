@@ -3,6 +3,7 @@ package scaffold
 import (
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"regexp"
@@ -163,7 +164,7 @@ func (f feature) files() map[string]string {
 	return out
 }
 
-func (s *Stage) render(f feature, files map[string]string) error {
+func (s *Stage) render(f any, files map[string]string) error {
 	for name, path := range files {
 		var out strings.Builder
 		if err := templates.ExecuteTemplate(&out, name+".tmpl", f); err != nil {
@@ -178,19 +179,12 @@ func (s *Stage) render(f feature, files map[string]string) error {
 
 func (s *Stage) feature(spec Spec) (feature, error) {
 	f := feature{names: newNames(spec), Spec: spec, Title: spec.Title}
-	mod, err := s.Read("go.mod")
+	module, err := s.module()
 	if err != nil {
 		return f, err
 	}
-	first, _, _ := strings.Cut(mod, "\n")
-	module, ok := strings.CutPrefix(strings.TrimSpace(first), "module ")
-	if !ok {
-		return f, fmt.Errorf("go.mod does not start with the module's name")
-	}
 	f.Module = module
-	for _, given := range spec.Fields {
-		f.Fields = append(f.Fields, field{given, goName(given.Name), jsonName(given.Name)})
-	}
+	f.addFields(spec.Fields)
 
 	seed, err := s.Read("internal/cli/db_seed.go")
 	if err != nil {
@@ -206,6 +200,26 @@ func (s *Stage) feature(spec Spec) (feature, error) {
 		f.People = append(f.People, p)
 	}
 	return f, nil
+}
+
+// module is the project's name, from go.mod.
+func (s *Stage) module() (string, error) {
+	mod, err := s.Read("go.mod")
+	if err != nil {
+		return "", err
+	}
+	first, _, _ := strings.Cut(mod, "\n")
+	module, ok := strings.CutPrefix(strings.TrimSpace(first), "module ")
+	if !ok {
+		return "", errors.New("go.mod does not start with the module's name")
+	}
+	return module, nil
+}
+
+func (f *feature) addFields(given []Field) {
+	for _, x := range given {
+		f.Fields = append(f.Fields, field{x, goName(x.Name), jsonName(x.Name)})
+	}
 }
 
 var (

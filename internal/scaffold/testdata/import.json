@@ -1,0 +1,22 @@
+{
+  "feature": "users",
+  "fields": [
+    { "name": "id", "label": "Staff no", "type": "whole number", "required": true, "least": "1", "most": "999999" },
+    { "name": "name", "label": "Name", "type": "text", "required": true, "max": 120 },
+    { "name": "notes", "label": "Notes", "type": "long text", "required": false, "max": 2000 },
+    { "name": "allowance", "label": "Allowance", "type": "decimal", "required": false, "places": 2, "least": "0", "most": "1000000" },
+    { "name": "days_off", "label": "Days off", "type": "whole number", "required": false, "least": "0", "most": "100000" },
+    { "name": "joined", "label": "Joined", "type": "date", "required": true },
+    { "name": "active", "label": "Active", "type": "yes or no" },
+    {
+      "name": "shirt",
+      "label": "Shirt",
+      "type": "choice",
+      "required": false,
+      "choices": [
+        { "value": "small", "label": "Small" },
+        { "value": "extra_large", "label": "Extra large" }
+      ]
+    }
+  ]
+}

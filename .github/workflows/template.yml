@@ -38,6 +38,8 @@ jobs:
         run: |
           make feature SPEC=internal/scaffold/testdata/notices.json APPLY=1
           make feature SPEC=internal/scaffold/testdata/products.json APPLY=1
+          make import SPEC=internal/scaffold/testdata/import.json APPLY=1
+          make add-gotenberg APPLY=1
       - run: make setup
       - run: make db-seed
       - run: make check

@@ -1,0 +1,23 @@
+package cli
+
+import (
+	"io"
+
+	"github.com/spf13/cobra"
+
+	"[[.Module]]/internal/app"
+)
+
+func import[[.Plural]]Cmd(a *App) *cobra.Command {
+	return &cobra.Command{
+		Use: "import:[[.Path]] FILE",
+		Short: "Read [[.Words]] from an Excel, CSV or JSON file",
+		Example: "  app import:[[.Path]] [[.Path]].xlsx",
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return a.readFile(cmd.Context(), args[0], func(p *app.App, file io.Reader) (int, error) {
+				return p.[[.AppField]].Import(cmd.Context(), a.Actor(), file)
+			})
+		},
+	}
+}

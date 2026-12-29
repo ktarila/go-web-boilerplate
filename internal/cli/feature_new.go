@@ -53,21 +53,33 @@ func (a *App) featureSpec(file string, args []string) (scaffold.Spec, error) {
 }
 
 func (a *App) newFeature(ctx context.Context, spec scaffold.Spec, apply bool) error {
+	written, err := a.generate(apply, func(s *scaffold.Stage) error { return s.Feature(ctx, spec) })
+	if err != nil || !written {
+		return err
+	}
+	a.Success("The %s are written. Nothing has been done to the database.", spec.Title)
+	fmt.Fprintln(a.Out, "Next: read the migration, then make migrate, make check and make e2e")
+	return nil
+}
+
+// generate makes a change in a copy of the project, shows it, and writes it to the
+// project if the person agrees. It reports whether it was written.
+func (a *App) generate(apply bool, change func(*scaffold.Stage) error) (bool, error) {
 	stage, err := scaffold.NewStage(".")
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer stage.Close()
 	fmt.Fprintln(a.Err, "Writing and checking the code, in a copy…")
-	if err := stage.Feature(ctx, spec); err != nil {
-		return fmt.Errorf("nothing was changed: %w", err)
+	if err := change(stage); err != nil {
+		return false, fmt.Errorf("nothing was changed: %w", err)
 	}
 	changes, err := stage.Changes()
 	if err != nil {
-		return err
+		return false, err
 	}
 	if err := stage.Diff(a.Out, changes, a.coloured()); err != nil {
-		return err
+		return false, err
 	}
 	rows := make([][]string, len(changes))
 	for i, c := range changes {
@@ -79,16 +91,11 @@ func (a *App) newFeature(ctx context.Context, spec scaffold.Spec, apply bool) er
 	if !apply {
 		if f, ok := a.In.(*os.File); ok && !term.IsTerminal(int(f.Fd())) && !a.yes {
 			a.Success("This is only what would change. Add APPLY=1, or --apply, to write it.")
-			return nil
+			return false, nil
 		}
 		if err := a.Confirm(fmt.Sprintf("Write these %d files?", len(changes))); err != nil {
-			return err
+			return false, err
 		}
 	}
-	if err := stage.Apply(changes); err != nil {
-		return err
-	}
-	a.Success("The %s are written. Nothing has been done to the database.", spec.Title)
-	fmt.Fprintln(a.Out, "Next: read the migration, then make migrate, make check and make e2e")
-	return nil
+	return true, stage.Apply(changes)
 }

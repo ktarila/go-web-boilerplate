@@ -1,0 +1,41 @@
+package [[.Package]]_test
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"[[.Module]]/internal/domain"
+[[- if .HasRules]]
+	"[[.Module]]/internal/filereader"
+[[- end]]
+	"[[.Module]]/internal/[[.Package]]"
+)
+
+// Once Import saves its rows, it needs a database: make the module with apptest.New(t).
+func TestImport(t *testing.T) {
+	m, ctx := new([[.Package]].[[.Type]]), t.Context()
+	const good = `[{
+[[- range $n, $x := .Fields]][[if $n]],[[end]]
+		"[[$x.Label]]": [[$x.ExampleInJSON 1]]
+[[- end]]
+	}]`
+	n, err := m.Import(ctx, domain.Command("test"), strings.NewReader(good))
+	if n != 1 || err != nil {
+		t.Errorf("a good row: %d, %v", n, err)
+	}
+[[- if .HasRules]]
+
+	var problems filereader.Problems
+	const bad = `[{"another column": "x"}]`
+	n, err = m.Import(ctx, domain.Command("test"), strings.NewReader(bad))
+	if n != 0 || !errors.As(err, &problems) {
+		t.Errorf("a row with nothing in it: %d, %v", n, err)
+	}
+[[- end]]
+
+	member := domain.Web("someone", []domain.Role{domain.RoleMember})
+	if _, err := m.Import(ctx, member, strings.NewReader(good)); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("a member: %v", err)
+	}
+}

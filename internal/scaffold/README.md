@@ -2,7 +2,7 @@
 
 *In Symfony: MakerBundle.*
 
-This package changes the source code of the project, for `make init` and `make feature`. The result is ordinary code,
+This package changes the source code of the project, for `make init`, `make feature`, `make import`, and `make add-gotenberg`. The result is ordinary code,
 which does not use this package.
 
 | | |
@@ -13,6 +13,8 @@ which does not use this package.
 | `names.go` | what a feature is called in each place, and which names are taken |
 | `feature.go` | writes a feature into the copy, from `templates/` |
 | `rules.go`, `field.go` | what the templates ask about the feature and its fields |
+| `import.go` | writes an [import](../filereader/README.md) into a feature |
+| `gotenberg.go` | adds the Gotenberg service and `internal/pdf`, from `templates/gotenberg/` |
 | `apply.go` | shows the differences, and writes them to the project |
 
 A change is made in the copy first. It can therefore be compiled and shown before a file of the project is written:
