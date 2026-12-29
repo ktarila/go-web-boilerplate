@@ -1,0 +1,412 @@
+package social_test
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+
+	"[[.Module]]/internal/apptest"
+	"[[.Module]]/internal/domain"
+	"[[.Module]]/internal/social"
+)
+
+const (
+	tenant = "6f1ed002-ab5c-4d1c-9a5e-0c1b2a3d4e5f"
+	secret = "the-client-secret"
+)
+
+// elsewhere stands in for every provider: it answers whatever is asked of one.
+type elsewhere struct {
+	t      *testing.T
+	claims jwt.MapClaims // what the next token says, over what a good one does
+	sent   url.Values    // with the last code
+}
+
+func (e *elsewhere) RoundTrip(r *http.Request) (*http.Response, error) {
+	issuer := "https://accounts.google.com"
+	if r.URL.Host == "login.microsoftonline.com" {
+		issuer = "https://login.microsoftonline.com/" + tenant + "/v2.0"
+	}
+	answer := map[string]string{
+		"issuer":                 issuer,
+		"authorization_endpoint": issuer + "/authorize?theirs=1",
+		"token_endpoint":         issuer + "/token",
+	}
+	if r.Method == http.MethodPost {
+		b, _ := io.ReadAll(r.Body)
+		e.sent, _ = url.ParseQuery(string(b))
+		claims := jwt.MapClaims{
+			"iss": issuer,
+			"aud": "client",
+			"exp": time.Now().Add(time.Hour).Unix(),
+		}
+		for name, v := range e.claims {
+			claims[name] = v
+		}
+		token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte("x"))
+		if err != nil {
+			e.t.Error(err)
+		}
+		answer = map[string]string{"id_token": token}
+	} else if r.URL.String() != issuer+"/.well-known/openid-configuration" {
+		e.t.Errorf("asked for %s", r.URL)
+	}
+	b, _ := json.Marshal(answer)
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Body:       io.NopCloser(strings.NewReader(string(b))),
+		Request:    r,
+	}, nil
+}
+
+func start(t *testing.T) (*apptest.App, *elsewhere) {
+	t.Helper()
+	a, e := apptest.New(t), &elsewhere{t: t}
+	a.Social.HTTP = &http.Client{Transport: e}
+	return a, e
+}
+
+func setUp(t *testing.T, a *apptest.App, provider string, create bool) {
+	t.Helper()
+	in := social.Setup{
+		Enabled:        true,
+		ClientID:       "client",
+		Secret:         secret,
+		CreateAccounts: create,
+	}
+	if provider == "microsoft" {
+		in.Tenant = tenant
+	}
+	if err := a.Social.Save(t.Context(), apptest.Admin, provider, in); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// visit goes to the provider and comes back as whoever claims says. It returns the
+// id of the account signed in to.
+func visit(a *apptest.App, e *elsewhere, provider string, claims jwt.MapClaims) (string, error) {
+	e.t.Helper()
+	ctx := e.t.Context()
+	_, attempt, err := a.Social.Begin(ctx, provider, "/app")
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.claims = jwt.MapClaims{"nonce": attempt.Nonce}
+	for name, v := range claims {
+		e.claims[name] = v
+	}
+	g, err := a.Social.Finish(
+		ctx,
+		"192.0.2.1",
+		provider,
+		attempt,
+		url.Values{"code": {"the-code"}, "state": {attempt.State}},
+	)
+	if err != nil {
+		return "", err
+	}
+	return a.Actor(g).UserID, nil
+}
+
+func googles(sub, email string) jwt.MapClaims {
+	return jwt.MapClaims{"sub": sub, "email": email, "email_verified": true, "name": "Aisha Bello"}
+}
+
+func microsofts(oid, email string) jwt.MapClaims {
+	return jwt.MapClaims{"oid": oid, "email": email, "name": "Aisha Bello"}
+}
+
+func TestSomeoneWithAnAccountIsLinkedByEmailOnceAndThenByID(t *testing.T) {
+	a, e := start(t)
+	aisha := a.User("aisha@example.com", domain.RoleAgent)
+	setUp(t, a, "google", false)
+
+	got, err := visit(a, e, "google", googles("g-1", "Aisha@Example.com"))
+	if err != nil || got != aisha {
+		t.Fatalf("the first time: %q %v", got, err)
+	}
+	if e.sent.Get("client_secret") != secret || e.sent.Get("code") != "the-code" ||
+		e.sent.Get("code_verifier") == "" ||
+		e.sent.Get("redirect_uri") != "http://localhost/api/v1/auth/social/google/callback" {
+		t.Errorf("sent %v", e.sent)
+	}
+	if n := apptest.One[int](
+		a,
+		`SELECT count(*) FROM emails WHERE to_address = 'aisha@example.com' AND subject LIKE '%Google%'`,
+	); n != 1 {
+		t.Errorf("%d emails say it was linked", n)
+	}
+	// Their address there has changed: they are the same person.
+	if got, err := visit(a, e, "google", googles("g-1", "new@example.com")); err != nil || got != aisha {
+		t.Errorf("after their address changed: %q %v", got, err)
+	}
+	// Someone else has the address now: they are not.
+	if _, err := visit(a, e, "google", googles("g-2", "aisha@example.com")); !errors.Is(err, social.Another) {
+		t.Errorf("somebody else with their address: %v", err)
+	}
+	if n := apptest.One[int](a, `SELECT count(*) FROM social_links`); n != 1 {
+		t.Errorf("%d links", n)
+	}
+	if n := apptest.One[int](a, `SELECT count(*) FROM audit_log WHERE subject = 'social_links'
+		AND actor_id = $1 AND changes ->> 'subject' LIKE '%hidden%'`, aisha); n != 1 {
+		t.Errorf("the audit log has it %d times", n)
+	}
+}
+
+func TestAnAccountIsMadeOnlyWhenTheAdminHasSaidSo(t *testing.T) {
+	a, e := start(t)
+	for provider, claims := range map[string]jwt.MapClaims{
+		"google":    googles("g-1", "new-google@example.com"),
+		"microsoft": microsofts("m-1", "new-microsoft@example.com"),
+	} {
+		setUp(t, a, provider, false)
+		if _, err := visit(a, e, provider, claims); !errors.Is(err, social.NoAccount) {
+			t.Errorf("%s, turned off: %v", provider, err)
+		}
+		setUp(t, a, provider, true)
+		id, err := visit(a, e, provider, claims)
+		if err != nil {
+			t.Fatalf("%s, turned on: %v", provider, err)
+		}
+		if who := apptest.One[string](a, `SELECT name || ' ' || email || ' ' || roles::text || ' ' ||
+			(password_hash IS NULL)::text FROM users WHERE id = $1`, id); who !=
+			"Aisha Bello new-"+provider+"@example.com {member} true" {
+			t.Errorf("%s made %q", provider, who)
+		}
+		if again, err := visit(a, e, provider, claims); err != nil || again != id {
+			t.Errorf("%s, the second time: %q %v", provider, again, err)
+		}
+	}
+}
+
+func TestADeactivatedAccountStaysOut(t *testing.T) {
+	a, e := start(t)
+	setUp(t, a, "google", true)
+	before, after := a.User("before@example.com"), a.User("after@example.com")
+	if _, err := visit(a, e, "google", googles("g-1", "after@example.com")); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{before, after} {
+		if _, err := a.Users.SetActive(t.Context(), apptest.Admin, id, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for sub, email := range map[string]string{
+		"g-1": "after@example.com",
+		"g-2": "before@example.com",
+	} {
+		if _, err := visit(a, e, "google", googles(sub, email)); !errors.Is(err, social.Inactive) {
+			t.Errorf("%s: %v", email, err)
+		}
+	}
+	if n := apptest.One[int](a, `SELECT count(*) FROM social_links WHERE user_id = $1`, before); n != 0 {
+		t.Error("a deactivated account was linked")
+	}
+}
+
+func TestWhoAProviderVouchesFor(t *testing.T) {
+	a, e := start(t)
+	a.User("aisha@example.com")
+	setUp(t, a, "google", true)
+	setUp(t, a, "microsoft", true)
+	with := func(c jwt.MapClaims, name string, v any) jwt.MapClaims {
+		c[name] = v
+		return c
+	}
+	for what, c := range map[string]struct {
+		provider string
+		claims   jwt.MapClaims
+		want     error // nil for a failure that is nobody's choice
+	}{
+		"an address that is not verified": {
+			"google",
+			with(googles("g-1", "aisha@example.com"), "email_verified", false),
+			social.NoEmail,
+		},
+		"no address":          {"google", googles("g-1", ""), social.NoEmail},
+		"nobody":              {"google", googles("", "aisha@example.com"), nil},
+		"a token for another": {"google", with(googles("g-1", "a@example.com"), "aud", "x"), nil},
+		"from another": {
+			"google",
+			with(googles("g-1", "a@example.com"), "iss", "https://evil.example"),
+			nil,
+		},
+		"an old token":     {"google", with(googles("g-1", "a@example.com"), "exp", 1), nil},
+		"another sign-in":  {"google", with(googles("g-1", "a@example.com"), "nonce", "x"), nil},
+		"no address at MS": {"microsoft", microsofts("m-1", ""), social.NoEmail},
+		"a guest": {
+			"microsoft",
+			with(microsofts("m-1", "aisha@example.com"), "idp", "https://sts.windows.net/x/"),
+			social.Guest,
+		},
+	} {
+		_, err := visit(a, e, c.provider, c.claims)
+		var refusal social.Refusal
+		if err == nil || (c.want != nil && !errors.Is(err, c.want)) ||
+			(c.want == nil && errors.As(err, &refusal)) {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+	// Someone without a mailbox, and Google's other way of writing its name.
+	mailless := with(microsofts("m-2", ""), "preferred_username", "Musa@Example.com")
+	if _, err := visit(a, e, "microsoft", mailless); err != nil {
+		t.Errorf("no mailbox: %v", err)
+	}
+	short := with(googles("g-3", "chidi@example.com"), "iss", "accounts.google.com")
+	if _, err := visit(a, e, "google", short); err != nil {
+		t.Errorf("a short issuer: %v", err)
+	}
+}
+
+func TestComingBackWithoutHavingLeft(t *testing.T) {
+	a, _ := start(t)
+	ctx := t.Context()
+	setUp(t, a, "google", true)
+	setUp(t, a, "microsoft", true)
+	_, attempt, err := a.Social.Begin(ctx, "google", "/app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for what, c := range map[string]struct {
+		provider string
+		attempt  social.Attempt
+		answer   url.Values
+		want     error
+	}{
+		"no cookie":        {"google", social.Attempt{}, url.Values{}, social.Expired},
+		"another state":    {"google", attempt, url.Values{"state": {"x"}}, social.Expired},
+		"another provider": {"microsoft", attempt, url.Values{"state": {attempt.State}}, social.Expired},
+		"changed mind": {
+			"google",
+			attempt,
+			url.Values{"state": {attempt.State}, "error": {"access_denied"}},
+			social.Cancelled,
+		},
+		"no such provider": {"nobody", attempt, url.Values{}, domain.ErrNotFound},
+	} {
+		if _, err := a.Social.Finish(ctx, "192.0.2.1", c.provider, c.attempt, c.answer); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+}
+
+func TestSettingUpAProvider(t *testing.T) {
+	a, _ := start(t)
+	ctx := t.Context()
+	list := func() map[string]social.SocialProvider {
+		all, err := a.Social.List(ctx, apptest.Admin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]social.SocialProvider{}
+		for _, p := range all {
+			out[p.ID] = p
+		}
+		return out
+	}
+	for field, c := range map[string]struct {
+		provider string
+		in       social.Setup
+	}{
+		"clientId": {"google", social.Setup{Enabled: true, Secret: "s"}},
+		"secret":   {"google", social.Setup{Enabled: true, ClientID: "c"}},
+		"tenant":   {"microsoft", social.Setup{Enabled: true, ClientID: "c", Secret: "s"}},
+	} {
+		var fields domain.FieldErrors
+		err := a.Social.Save(ctx, apptest.Admin, c.provider, c.in)
+		if !errors.As(err, &fields) || len(fields) != 1 || fields[field] == "" {
+			t.Errorf("without %s: %v", field, err)
+		}
+	}
+	// Every tenant but one organisation's own.
+	for _, id := range []string{"common", "contoso.com", "9188040d-6c67-4c5b-b112-36a304b66dad"} {
+		if err := a.Social.Save(ctx, apptest.Admin, "microsoft", social.Setup{Tenant: id}); err == nil {
+			t.Errorf("the tenant %s was accepted", id)
+		}
+	}
+
+	setUp(t, a, "google", false)
+	p := list()["google"]
+	if !p.Enabled || p.ClientID != "client" || p.Secret != "saved" ||
+		p.CallbackURL != "http://localhost/api/v1/auth/social/google/callback" {
+		t.Errorf("%+v", p)
+	}
+	kept := apptest.One[string](a, `SELECT secret FROM social_providers`)
+	log := apptest.One[string](a, `SELECT string_agg(changes::text, '') FROM audit_log
+		WHERE subject = 'social_providers'`)
+	if strings.Contains(kept, secret) || strings.Contains(log, kept) || strings.Contains(log, secret) {
+		t.Errorf("the secret can be read: %s\n%s", kept, log)
+	}
+
+	// Without a secret, the one there is stays; turned off, so does everything.
+	if err := a.Social.Save(ctx, apptest.Admin, "google", social.Setup{ClientID: "client"}); err != nil {
+		t.Fatal(err)
+	}
+	if on, err := a.Social.Enabled(ctx); err != nil || len(on) != 0 {
+		t.Errorf("%v %v", on, err)
+	}
+	if _, _, err := a.Social.Begin(ctx, "google", "/app"); !errors.Is(err, social.Off) {
+		t.Errorf("signing in with one that is off: %v", err)
+	}
+	again := social.Setup{Enabled: true, ClientID: "client"}
+	if err := a.Social.Save(ctx, apptest.Admin, "google", again); err != nil {
+		t.Errorf("turning it on again: %v", err)
+	}
+
+	// APP_ENCRYPTION_KEY has changed.
+	a.SQL(`UPDATE social_providers SET secret = 'v1:AAAA'`)
+	if got := list()["google"].Secret; got != "unreadable" {
+		t.Errorf("a secret that cannot be read is %q", got)
+	}
+	if err := a.Social.Save(ctx, apptest.Admin, "google", again); err == nil {
+		t.Error("it was turned on with a secret that cannot be read")
+	}
+}
+
+func TestWhoMayDoWhat(t *testing.T) {
+	a, e := start(t)
+	ctx := t.Context()
+	aisha := a.User("aisha@example.com", domain.RoleMember)
+	setUp(t, a, "google", false)
+	if _, err := visit(a, e, "google", googles("g-1", "aisha@example.com")); err != nil {
+		t.Fatal(err)
+	}
+	hers := domain.Web(aisha, []domain.Role{domain.RoleMember})
+
+	for _, role := range []domain.Role{domain.RoleEditor, domain.RoleAgent, domain.RoleMember} {
+		who := domain.Web(aisha, []domain.Role{role})
+		if _, err := a.Social.List(ctx, who); !errors.Is(err, domain.ErrForbidden) {
+			t.Errorf("%s sees the providers: %v", role, err)
+		}
+		if err := a.Social.Save(ctx, who, "google", social.Setup{}); !errors.Is(err, domain.ErrForbidden) {
+			t.Errorf("%s sets one up: %v", role, err)
+		}
+	}
+
+	links, err := a.Social.Links(ctx, hers)
+	if err != nil || len(links) != 1 || links[0].Provider != "Google" || !links[0].Can.Unlink {
+		t.Fatalf("%+v %v", links, err)
+	}
+	admin := domain.Web(a.User("admin@example.com", domain.RoleAdmin), []domain.Role{domain.RoleAdmin})
+	if err := a.Social.Remove(ctx, admin, links[0].ID); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("an admin unlinks somebody else's: %v", err)
+	}
+	acting := hers
+	acting.ImpersonatorID = admin.UserID
+	if err := a.Social.Remove(ctx, acting, links[0].ID); err == nil {
+		t.Error("an admin unlinks it while impersonating")
+	}
+	if err := a.Social.Remove(ctx, hers, links[0].ID); err != nil {
+		t.Error(err)
+	}
+	if links, err := a.Social.Links(ctx, hers); err != nil || len(links) != 0 {
+		t.Errorf("%v %v", links, err)
+	}
+}

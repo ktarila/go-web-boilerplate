@@ -50,24 +50,25 @@ func gotenbergEdits(module string) []Edit {
 		compose = "deploy/compose.yml"
 	)
 	pkg := func(name string) string { return "\t\"" + module + "/internal/" + name + "\"\n" }
+	// The ends of lines: gofmt moves what comes before, when a longer name joins them.
 	after := func(file, old, add string) Edit { return Edit{file, old, old + add} }
 	return []Edit{
 		after(app, pkg("notify"), pkg("pdf")),
-		after(app, "\tNotify   *notify.Notifier\n", "\tPDF *pdf.Printer\n"),
+		after(app, " *notify.Notifier\n", "\tPDF *pdf.Printer\n"),
 		after(
 			app,
-			"\t\tNotify: notify.New(db, cfg.BaseURL),\n",
+			" notify.New(db, cfg.BaseURL),\n",
 			"\t\tPDF: pdf.New(cfg.GotenbergURL),\n",
 		),
 
 		after(
 			conf,
-			"\tSecret      string // signs access tokens\n",
+			" string // signs access tokens\n",
 			"\tGotenbergURL string // prints PDFs; no trailing slash, and empty to go without\n",
 		),
 		after(
 			conf,
-			"\t\tSecret: env(\"APP_SECRET\", \"\"),\n",
+			" env(\"APP_SECRET\", \"\"),\n",
 			"\t\tGotenbergURL: strings.TrimRight(env(\"APP_GOTENBERG_URL\", \"\"), \"/\"),\n",
 		),
 

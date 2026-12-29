@@ -1,0 +1,205 @@
+import { useState } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Copy, ExternalLink, KeyRound } from 'lucide-react'
+import { api, body, type Schema } from '@/api/client'
+import { fieldError } from '@/api/query-client'
+import { Alert } from '@/components/ui/Alert'
+import { Button, buttonClass } from '@/components/ui/Button'
+import { Card } from '@/components/ui/Card'
+import { SwitchField, TextField } from '@/components/ui/Field'
+import { Loaded } from '@/components/ui/Loaded'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { toast } from '@/components/ui/toast'
+
+type Provider = Schema['SocialProvider']
+type Setup = Schema['Setup']
+
+/** A card for each provider the server knows, so a new one needs nothing here. */
+export function SocialPage() {
+  const providers = useQuery({
+    queryKey: ['social_providers', 'all'],
+    queryFn: () => body(api.GET('/api/v1/admin/social')),
+  })
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Social logins"
+        description="Let people sign in with an account they already have. Passwords go on working."
+      />
+      <Loaded query={providers}>
+        {(list) => (
+          <div className="grid items-start gap-5 xl:grid-cols-2">
+            {list.map((p) => (
+              <ProviderCard key={p.id} provider={p} />
+            ))}
+          </div>
+        )}
+      </Loaded>
+    </div>
+  )
+}
+
+function ProviderCard({ provider }: { provider: Provider }) {
+  // Only what has been typed, so that a live update neither loses it nor is lost.
+  const [edits, setEdits] = useState<Partial<Setup>>({})
+  const now: Setup = {
+    enabled: provider.enabled,
+    clientId: provider.clientId,
+    secret: '', // never sent here: an empty one leaves what is saved
+    tenant: provider.tenant,
+    createAccounts: provider.createAccounts,
+    ...edits,
+  }
+  const save = useMutation({
+    mutationFn: () =>
+      api.PUT('/api/v1/admin/social/{provider}', {
+        params: { path: { provider: provider.id } },
+        body: now,
+      }),
+    onSuccess: () => {
+      setEdits({})
+      toast('Saved.')
+    },
+  })
+  const edit = (change: Partial<Setup>): void => {
+    setEdits({ ...edits, ...change })
+  }
+  const { name } = provider
+  return (
+    <Card
+      icon={KeyRound}
+      title={name}
+      description={provider.enabled ? 'On: its button is on the sign-in page.' : 'Off.'}
+      actions={
+        <a
+          href={provider.console}
+          target="_blank"
+          rel="noreferrer"
+          className={buttonClass('outline')}
+        >
+          Get the keys
+          <span className="sr-only"> from {name}, in a new tab</span>
+          <ExternalLink className="size-4" aria-hidden />
+        </a>
+      }
+    >
+      <form
+        noValidate
+        aria-label={name}
+        className="flex flex-col gap-5"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save.mutate()
+        }}
+      >
+        <CallbackUrl name={name} url={provider.callbackUrl} />
+        <TextField
+          label="Client ID"
+          autoComplete="off"
+          spellCheck={false}
+          value={now.clientId}
+          error={fieldError(save.error, 'clientId')}
+          onChange={(e) => {
+            edit({ clientId: e.target.value })
+          }}
+        />
+        {provider.secret === 'unreadable' && (
+          <Alert tone="error">
+            The saved secret can no longer be read, as the server’s encryption key has changed. Enter
+            it again.
+          </Alert>
+        )}
+        <TextField
+          label="Client secret"
+          type="password"
+          autoComplete="new-password"
+          hint={
+            provider.secret === 'saved'
+              ? 'One is saved, and cannot be shown. Leave this empty to keep it.'
+              : 'Encrypted when it is saved, and never shown again.'
+          }
+          value={now.secret}
+          error={fieldError(save.error, 'secret')}
+          onChange={(e) => {
+            edit({ secret: e.target.value })
+          }}
+        />
+        {provider.tenantLabel && (
+          <TextField
+            label={provider.tenantLabel}
+            hint={provider.tenantHint}
+            autoComplete="off"
+            spellCheck={false}
+            value={now.tenant}
+            error={fieldError(save.error, 'tenant')}
+            onChange={(e) => {
+              edit({ tenant: e.target.value })
+            }}
+          />
+        )}
+        <SwitchField
+          label="Create accounts on first sign-in"
+          hint={
+            now.createAccounts
+              ? provider.letsIn
+              : 'Off: only people who already have an account here can sign in.'
+          }
+          checked={now.createAccounts}
+          onChange={(e) => {
+            edit({ createAccounts: e.target.checked })
+          }}
+        />
+        <SwitchField
+          label={`Sign in with ${name}`}
+          hint="Turning this off hides the button and keeps the keys. Nobody is signed out."
+          checked={now.enabled}
+          onChange={(e) => {
+            edit({ enabled: e.target.checked })
+          }}
+        />
+        <div className="flex items-center justify-end gap-4">
+          {Object.keys(edits).length > 0 && (
+            <span className="text-[13px] text-fg-3">You have changes to save</span>
+          )}
+          <Button type="submit" disabled={Object.keys(edits).length === 0 || save.isPending}>
+            Save
+          </Button>
+        </div>
+      </form>
+    </Card>
+  )
+}
+
+function CallbackUrl({ name, url }: { name: string; url: string }) {
+  return (
+    <div className="flex items-end gap-2">
+      <div className="min-w-0 flex-1">
+        <TextField
+          label="Callback URL"
+          readOnly
+          value={url}
+          onFocus={(e) => {
+            e.target.select()
+          }}
+        />
+      </div>
+      <Button
+        variant="secondary"
+        aria-label={`Copy the callback URL of ${name}`}
+        onClick={() => {
+          navigator.clipboard.writeText(url).then(
+            () => {
+              toast('Copied.')
+            },
+            () => {
+              toast('The browser did not allow it. Select the address and copy it.', 'error')
+            },
+          )
+        }}
+      >
+        <Copy className="size-4" aria-hidden />
+        Copy
+      </Button>
+    </div>
+  )
+}

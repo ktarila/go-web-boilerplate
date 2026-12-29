@@ -14,6 +14,7 @@ Symfony Console. Each command has its own file, which is named after the command
 | `project_init.go` | `make init`, which renames a new clone. It can be deleted afterwards, with its line in `app.go` |
 | `import_new.go` | `make import`, which writes an [import](../filereader/README.md) into a feature |
 | `gotenberg_add.go` | `make add-gotenberg`, which adds PDFs |
+| `social_add.go` | `make social-logins`, which adds signing in with Google and Microsoft |
 | `feature_new.go` | `make feature`, which writes a new feature with [`scaffold`](../scaffold/README.md) |
 
 Commands call the same modules as the API. Thus, the same rules apply, and the audit log records

@@ -1,0 +1,20 @@
+package social
+
+// https://developers.google.com/identity/openid-connect/openid-connect
+var google = Provider{
+	ID:      "google",
+	Name:    "Google",
+	Console: "https://console.cloud.google.com/auth/clients",
+	LetsIn:  "Anyone with a Google account, whoever they are, gets an account here as a member.",
+	Issuer:  func(string) string { return "https://accounts.google.com" },
+	Person: func(c Claims) (Person, error) {
+		if !c.Yes("email_verified") {
+			return Person{}, NoEmail
+		}
+		return Person{
+			Subject: c.Text("sub"),
+			Email:   c.Text("email"),
+			Name:    c.Text("name"),
+		}, nil
+	},
+}

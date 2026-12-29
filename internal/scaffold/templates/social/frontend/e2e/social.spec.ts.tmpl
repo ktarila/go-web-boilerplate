@@ -1,0 +1,77 @@
+import { expect, test } from '@playwright/test'
+import { checkPage, complaints, openMenu, signIn } from './helpers'
+
+// Nothing here goes to a provider: internal/social tests what happens there and back.
+
+test('an admin sets up a provider, and its button is on the sign-in page', async ({
+  page,
+  browser,
+}, info) => {
+  // The two projects share a database, so each has a provider to itself.
+  const phone = info.project.name === 'phone'
+  const [id, name] = phone ? ['microsoft', 'Microsoft'] : ['google', 'Google']
+  const wrong = complaints(page)
+  await signIn(page, 'admin@example.com', '/admin/social')
+  await checkPage(page)
+  expect(wrong).toEqual([])
+
+  const form = page.getByRole('form', { name })
+  const save = form.getByRole('button', { name: 'Save' })
+  await expect(form.getByLabel('Callback URL', { exact: true })).toHaveValue(
+    `${new URL(page.url()).origin}/api/v1/auth/social/${id}/callback`,
+  )
+
+  // It cannot be turned on without its keys.
+  await form.getByLabel(`Sign in with ${name}`).check()
+  await save.click()
+  await expect(form.getByLabel('Client ID')).toHaveAttribute('aria-invalid', 'true')
+  await expect(form.getByLabel('Client secret')).toHaveAttribute('aria-invalid', 'true')
+
+  await form.getByLabel('Client ID').fill('the-client-id')
+  await form.getByLabel('Client secret').fill('the-secret')
+  if (phone)
+    await form
+      .getByLabel('Directory (tenant) ID')
+      .fill('6f1ed002-ab5c-4d1c-9a5e-0c1b2a3d4e5f')
+  await form.getByLabel('Create accounts on first sign-in').check()
+  await expect(form.getByText('gets an account here as a member')).toBeVisible()
+  await checkPage(page)
+  await save.click()
+  await expect(form.getByText('One is saved, and cannot be shown.')).toBeVisible()
+  await expect(form.getByLabel('Client secret')).toHaveValue('')
+  await page.reload()
+  await expect(form.getByLabel('Client ID')).toHaveValue('the-client-id')
+
+  const visitor = await (await browser.newContext()).newPage()
+  await visitor.goto('/login?to=%2Fapp%2Faccount')
+  await expect(visitor.getByRole('link', { name: `Continue with ${name}` })).toHaveAttribute(
+    'href',
+    `/api/v1/auth/social/${id}/start?to=%2Fapp%2Faccount`,
+  )
+  await checkPage(visitor)
+
+  await form.getByLabel(`Sign in with ${name}`).uncheck()
+  await save.click()
+  await expect(save).toBeDisabled()
+  await visitor.reload()
+  await expect(visitor.getByRole('button', { name: 'Sign in' })).toBeVisible()
+  await expect(visitor.getByRole('link', { name: `Continue with ${name}` })).toHaveCount(0)
+  await visitor.context().close()
+})
+
+test('someone who was refused is told why', async ({ page }) => {
+  await page.goto('/login?refused=no-account')
+  await expect(page.getByRole('alert')).toContainText('Ask an administrator to add you')
+  await checkPage(page)
+  await page.goto('/login?refused=anything-else')
+  await expect(page.getByRole('alert')).toContainText('did not work')
+})
+
+test('a member has no page for it', async ({ page }) => {
+  await signIn(page, 'member@example.com')
+  await openMenu(page)
+  const menu = page.getByRole('navigation', { name: 'Main' })
+  await expect(menu.getByRole('link', { name: 'Social logins' })).toHaveCount(0)
+  await page.goto('/admin/social')
+  await expect(page.getByRole('heading', { name: 'Not allowed' })).toBeVisible()
+})

@@ -66,6 +66,11 @@ import:
 add-gotenberg:
 	@$(APP) gotenberg:add $(if $(APPLY),--apply)
 
+## social-logins: add signing in with Google and Microsoft, which an admin turns on [APPLY=1]
+.PHONY: social-logins
+social-logins: $(SQLC) web-deps
+	@$(WEB) cd .. && $(APP) social:add $(if $(APPLY),--apply)
+
 # Air starts the server in a process group of its own, which `kill 0` does not
 # reach. The full path keeps this from stopping another project's server.
 STOP_SERVER := pkill -f "^$(CURDIR)/tmp/app serve" 2>/dev/null

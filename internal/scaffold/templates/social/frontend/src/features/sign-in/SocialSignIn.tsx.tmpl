@@ -1,0 +1,59 @@
+import { useQuery } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router'
+import { api, body } from '@/api/client'
+import { Alert } from '@/components/ui/Alert'
+import { buttonClass } from '@/components/ui/Button'
+
+/** Why the server sent someone back here: each Refusal in internal/social, in words. */
+const REFUSED: Record<string, string> = {
+  cancelled: 'You did not finish signing in. Try again, or use your password.',
+  expired: 'That took too long, or was started in another browser. Try again.',
+  off: 'That way of signing in is turned off. Use your password.',
+  'no-account': 'Nobody here has that email address. Ask an administrator to add you.',
+  inactive: 'Your account is deactivated. Ask an administrator.',
+  'no-email': 'That account has no verified email address, so it cannot be used here.',
+  guest: 'That account is a guest of the organisation. Use one of its own.',
+  'other-account':
+    'Your account here is linked to a different account there. Sign in with that one, or with your password, and unlink it in My account.',
+  'too-many': 'Too many tries. Wait a few minutes, then try again.',
+}
+
+/** Says why signing in with a provider did not work, to someone it sent back. */
+export function SocialRefusal() {
+  const [params] = useSearchParams()
+  const why = params.get('refused')
+  if (!why) return null
+  return (
+    <div className="mt-6">
+      <Alert tone="error">
+        {REFUSED[why] ?? 'Signing in that way did not work. Try again, or use your password.'}
+      </Alert>
+    </div>
+  )
+}
+
+/** A button for each provider an admin has turned on, and nothing if there is none. */
+export function SocialSignIn({ to }: { to: string }) {
+  const { data } = useQuery({
+    queryKey: ['social_providers', 'on'],
+    queryFn: () => body(api.GET('/api/v1/auth/social')),
+  })
+  if (!data?.length) return null
+  return (
+    <div className="mt-6 flex flex-col gap-3">
+      <p className="flex items-center gap-3 text-[13px] text-fg-3 before:h-px before:flex-1 before:bg-line-strong after:h-px after:flex-1 after:bg-line-strong">
+        or
+      </p>
+      {data.map(({ id, name }) => (
+        // A link, not a request: the browser itself has to go there.
+        <a
+          key={id}
+          href={`/api/v1/auth/social/${id}/start?to=${encodeURIComponent(to)}`}
+          className={buttonClass('outline', 'w-full sm:h-11')}
+        >
+          Continue with {name}
+        </a>
+      ))}
+    </div>
+  )
+}

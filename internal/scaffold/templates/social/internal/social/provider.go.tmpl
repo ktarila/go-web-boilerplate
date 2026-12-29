@@ -1,0 +1,66 @@
+package social
+
+import (
+	"slices"
+
+	"[[.Module]]/internal/validate"
+)
+
+// Providers is everyone that people can sign in with, in the order they are
+// shown. To add one: README.md.
+var Providers = []Provider{google, microsoft}
+
+// Provider is somebody who can say who a person is, with OpenID Connect.
+type Provider struct {
+	ID      string // in addresses and the database, so it is never changed
+	Name    string
+	Console string // the page on which an admin makes the client ID and secret
+	// LetsIn is who gets an account when the admin turns on creating them. It is
+	// shown beside the switch, so say how wide it is.
+	LetsIn string
+	// Tenant is for a provider that has organisations: only one is let in.
+	Tenant *Tenant
+	// Issuer is the provider's address, as its tokens give it. Everything else is
+	// read from /.well-known/openid-configuration beneath it.
+	Issuer func(tenant string) string
+	// Person reads who has signed in from a token that has been checked. It
+	// returns a Refusal for someone who may not be matched by their email address:
+	// that is how they are given an account the first time.
+	Person func(Claims) (Person, error)
+}
+
+// Tenant is the id of an organisation.
+type Tenant struct {
+	Label, Hint string
+	Check       validate.Rule
+}
+
+// Person is someone who has signed in elsewhere.
+type Person struct {
+	Subject string // the provider's id for them, which must never change
+	Email   string // verified, by the provider
+	Name    string
+}
+
+// Claims is what a token says.
+type Claims map[string]any
+
+// Text is a claim that is text, or "".
+func (c Claims) Text(name string) string {
+	s, _ := c[name].(string)
+	return s
+}
+
+// Yes reports whether a claim is true.
+func (c Claims) Yes(name string) bool {
+	yes, _ := c[name].(bool)
+	return yes
+}
+
+func find(id string) (Provider, bool) {
+	i := slices.IndexFunc(Providers, func(p Provider) bool { return p.ID == id })
+	if i < 0 {
+		return Provider{}, false
+	}
+	return Providers[i], true
+}

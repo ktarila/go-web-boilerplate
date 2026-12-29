@@ -1,0 +1,141 @@
+// Package social lets people sign in with an account they have elsewhere, such
+// as Google. An admin sets up each provider while the app runs; provider.go says
+// what a provider is, and README.md how to add one.
+package social
+
+import (
+	"net/http"
+	"sync"
+	"time"
+
+	"[[.Module]]/internal/domain"
+	"[[.Module]]/internal/postgres"
+	"[[.Module]]/internal/store"
+	"[[.Module]]/internal/users"
+	"[[.Module]]/internal/vault"
+)
+
+// Deps is what the module needs.
+type Deps struct {
+	DB      *postgres.DB
+	Users   *users.Users
+	Vault   *vault.Vault
+	BaseURL string // for the addresses that providers send people back to
+}
+
+// Social is the module.
+type Social struct {
+	Deps
+	// HTTP calls the providers. A test gives its own.
+	HTTP *http.Client
+
+	mu    sync.Mutex
+	found map[string]endpoints // by issuer
+}
+
+// New makes the module.
+func New(d Deps) *Social {
+	return &Social{
+		Deps:  d,
+		HTTP:  &http.Client{Timeout: 10 * time.Second},
+		found: map[string]endpoints{},
+	}
+}
+
+// Tables are the module's: who hears of a change, and their names in the audit log.
+var Tables = []domain.Table{
+	{
+		Name:  "social_providers",
+		Label: "Social login provider",
+		Heard: domain.HeardBy(domain.RoleAdmin),
+	},
+	{Name: "social_links", Label: "Linked social login", Heard: domain.Nobody},
+}
+
+// SocialLogin is a provider that people can sign in with now.
+type SocialLogin struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// SocialProvider is how a provider is set up, for an admin. The secret is not in
+// it: only whether there is one.
+type SocialProvider struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Console     string `json:"console"`     // where the client ID and secret are made
+	CallbackURL string `json:"callbackUrl"` // to be copied there
+
+	Enabled  bool   `json:"enabled"`
+	ClientID string `json:"clientId"`
+	// Secret is unreadable once APP_ENCRYPTION_KEY has changed.
+	Secret string `json:"secret" enum:"none,saved,unreadable"`
+	// TenantLabel is what one organisation's id is called there; "" if the
+	// provider has none.
+	TenantLabel    string `json:"tenantLabel"`
+	TenantHint     string `json:"tenantHint"`
+	Tenant         string `json:"tenant"`
+	CreateAccounts bool   `json:"createAccounts"`
+	// LetsIn is who CreateAccounts would give an account.
+	LetsIn string `json:"letsIn"`
+}
+
+// Setup is what an admin saves. An empty Secret leaves the one there is.
+type Setup struct {
+	Enabled        bool   `json:"enabled"`
+	ClientID       string `json:"clientId"`
+	Secret         string `json:"secret"`
+	Tenant         string `json:"tenant"`
+	CreateAccounts bool   `json:"createAccounts"`
+}
+
+// SocialLink is one of a person's accounts elsewhere.
+type SocialLink struct {
+	ID       string        `json:"id"`
+	Provider string        `json:"provider"` // its name, such as Google
+	Email    string        `json:"email"`
+	LinkedAt time.Time     `json:"linkedAt"`
+	Can      SocialLinkCan `json:"can"`
+}
+
+// SocialLinkCan is what the person looking may do to a link.
+type SocialLinkCan struct {
+	Unlink bool `json:"unlink"`
+}
+
+const (
+	noSecret         = "none"
+	savedSecret      = "saved"
+	unreadableSecret = "unreadable"
+)
+
+func (s *Social) present(p Provider, row store.SocialProvider) SocialProvider {
+	out := SocialProvider{
+		ID:             p.ID,
+		Name:           p.Name,
+		Console:        p.Console,
+		CallbackURL:    s.callback(p),
+		Enabled:        row.Enabled,
+		ClientID:       row.ClientID,
+		Secret:         savedSecret,
+		Tenant:         row.Tenant,
+		CreateAccounts: row.CreateAccounts,
+		LetsIn:         p.LetsIn,
+	}
+	if p.Tenant != nil {
+		out.TenantLabel, out.TenantHint = p.Tenant.Label, p.Tenant.Hint
+	}
+	if row.Secret == "" {
+		out.Secret = noSecret
+	} else if _, err := s.Vault.Open(row.Secret, place(p)); err != nil {
+		out.Secret = unreadableSecret
+	}
+	return out
+}
+
+func (s *Social) callback(p Provider) string {
+	return s.BaseURL + "/api/v1/auth/social/" + p.ID + "/callback"
+}
+
+// place is where a provider's secret is kept, for the vault.
+func place(p Provider) string { return "social_providers/" + p.ID }

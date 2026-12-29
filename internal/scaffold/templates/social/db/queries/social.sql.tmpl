@@ -1,0 +1,28 @@
+-- name: ListSocialProviders :many
+SELECT * FROM social_providers;
+
+-- name: GetSocialProvider :one
+SELECT * FROM social_providers WHERE id = @id;
+
+-- name: SaveSocialProvider :exec
+INSERT INTO social_providers (id, enabled, client_id, secret, tenant, create_accounts)
+VALUES (@id, @enabled, @client_id, @secret, @tenant, @create_accounts)
+ON CONFLICT (id) DO UPDATE
+SET enabled = excluded.enabled, client_id = excluded.client_id, secret = excluded.secret,
+    tenant = excluded.tenant, create_accounts = excluded.create_accounts, updated_at = now();
+
+-- name: FindSocialLink :one
+SELECT * FROM social_links WHERE provider = @provider AND subject = @subject;
+
+-- name: GetSocialLink :one
+SELECT * FROM social_links WHERE id = @id;
+
+-- name: ListSocialLinks :many
+SELECT * FROM social_links WHERE user_id = @user_id ORDER BY created_at, id;
+
+-- name: InsertSocialLink :exec
+INSERT INTO social_links (id, user_id, provider, subject, email)
+VALUES (@id, @user_id, @provider, @subject, @email);
+
+-- name: DeleteSocialLink :exec
+DELETE FROM social_links WHERE id = @id;

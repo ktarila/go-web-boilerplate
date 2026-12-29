@@ -1,0 +1,439 @@
+package social
+
+// The module's actions: what the web server, the command line and the
+// app ask of it.
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"[[.Module]]/internal/auth"
+	"[[.Module]]/internal/domain"
+	"[[.Module]]/internal/mail"
+	"[[.Module]]/internal/settings"
+	"[[.Module]]/internal/store"
+	"[[.Module]]/internal/users"
+	"[[.Module]]/internal/validate"
+)
+
+// Refusal is why someone could not sign in, which the sign-in page puts in words:
+// frontend/src/features/sign-in/SocialSignIn.tsx.
+type Refusal string
+
+const (
+	Cancelled Refusal = "cancelled"     // they changed their mind at the provider
+	Expired   Refusal = "expired"       // they took too long, or did not start here
+	Off       Refusal = "off"           // an admin has turned the provider off
+	NoAccount Refusal = "no-account"    // and none is created
+	Inactive  Refusal = "inactive"      // their account is deactivated
+	NoEmail   Refusal = "no-email"      // the provider gives none that is verified
+	Guest     Refusal = "guest"         // a guest of the organisation, not one of its own
+	Another   Refusal = "other-account" // their account is linked to another one there
+)
+
+func (r Refusal) Error() string { return "social sign-in refused: " + string(r) }
+
+// Enabled is what people can sign in with now. Anyone may know.
+func (s *Social) Enabled(ctx context.Context) ([]SocialLogin, error) {
+	out := []SocialLogin{}
+	rows, err := s.rows(ctx)
+	for _, p := range Providers {
+		if rows[p.ID].Enabled {
+			out = append(out, SocialLogin{p.ID, p.Name})
+		}
+	}
+	return out, err
+}
+
+// List is every provider and how it is set up. Admins only.
+func (s *Social) List(ctx context.Context, actor domain.Actor) ([]SocialProvider, error) {
+	if !actor.Is(domain.RoleAdmin) {
+		return nil, domain.ErrForbidden
+	}
+	rows, err := s.rows(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []SocialProvider
+	for _, p := range Providers {
+		out = append(out, s.present(p, rows[p.ID]))
+	}
+	return out, nil
+}
+
+func (s *Social) rows(ctx context.Context) (map[string]store.SocialProvider, error) {
+	out := map[string]store.SocialProvider{}
+	err := s.DB.Read(ctx, func(q *store.Queries) error {
+		rows, err := q.ListSocialProviders(ctx)
+		for _, r := range rows {
+			out[r.ID] = r
+		}
+		return err
+	})
+	return out, err
+}
+
+// Save sets up a provider, and turns it on or off. Turning it off keeps what was
+// saved, and nobody is signed out. Admins only.
+func (s *Social) Save(ctx context.Context, actor domain.Actor, id string, in Setup) error {
+	if !actor.Is(domain.RoleAdmin) {
+		return domain.ErrForbidden
+	}
+	p, ok := find(id)
+	if !ok {
+		return domain.ErrNotFound
+	}
+	v := validate.New()
+	v.Text("clientId", &in.ClientID, validate.Max(300))
+	v.Text("secret", &in.Secret, validate.Max(1000))
+	if p.Tenant == nil {
+		in.Tenant = ""
+	} else {
+		v.Text("tenant", &in.Tenant, validate.Max(300), p.Tenant.Check)
+	}
+	return s.DB.InTx(ctx, actor, func(q *store.Queries) error {
+		row, err := q.GetSocialProvider(ctx, p.ID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		sealed := row.Secret
+		if in.Secret != "" {
+			sealed = s.Vault.Seal(in.Secret, place(p))
+		}
+		if in.Enabled {
+			s.ready(v, p, in, sealed)
+		}
+		if err := v.Err(); err != nil {
+			return err
+		}
+		return q.SaveSocialProvider(ctx, store.SaveSocialProviderParams{
+			ID:             p.ID,
+			Enabled:        in.Enabled,
+			ClientID:       in.ClientID,
+			Secret:         sealed,
+			Tenant:         in.Tenant,
+			CreateAccounts: in.CreateAccounts,
+		})
+	})
+}
+
+// ready says what is missing before a provider can be turned on.
+func (s *Social) ready(v *validate.Validator, p Provider, in Setup, sealed string) {
+	const missing = "This is needed before it can be turned on."
+	if in.ClientID == "" {
+		v.Add("clientId", missing)
+	}
+	if p.Tenant != nil && in.Tenant == "" {
+		v.Add("tenant", missing)
+	}
+	if sealed == "" {
+		v.Add("secret", missing)
+	} else if _, err := s.Vault.Open(sealed, place(p)); err != nil {
+		v.Add("secret", "The saved secret can no longer be read. Enter it again.")
+	}
+}
+
+// AttemptFor is how long someone has to sign in at the provider.
+const AttemptFor = 10 * time.Minute
+
+// Attempt is one try at signing in. The browser keeps it in a cookie while the
+// person is at the provider, which proves that whoever comes back is who left.
+type Attempt struct {
+	Provider string `json:"provider"`
+	State    string `json:"state"`
+	Nonce    string `json:"nonce"`
+	Verifier string `json:"verifier"`
+	To       string `json:"to"` // the page to go on to
+}
+
+// Begin is where to send someone to sign in, and what to remember of it.
+func (s *Social) Begin(ctx context.Context, id, to string) (string, Attempt, error) {
+	p, row, err := s.enabled(ctx, id)
+	if err != nil {
+		return "", Attempt{}, err
+	}
+	at, err := s.discover(ctx, p.Issuer(row.Tenant))
+	if err != nil {
+		return "", Attempt{}, err
+	}
+	address, err := url.Parse(at.Authorize)
+	if err != nil {
+		return "", Attempt{}, err
+	}
+	a := Attempt{p.ID, auth.NewSecret(), auth.NewSecret(), auth.NewSecret(), to}
+	challenge := sha256.Sum256([]byte(a.Verifier))
+	ask := address.Query()
+	for name, value := range map[string]string{
+		"response_type":         "code",
+		"client_id":             row.ClientID,
+		"redirect_uri":          s.callback(p),
+		"scope":                 "openid email profile",
+		"state":                 a.State,
+		"nonce":                 a.Nonce,
+		"code_challenge":        base64.RawURLEncoding.EncodeToString(challenge[:]),
+		"code_challenge_method": "S256",
+		"prompt":                "select_account", // on a shared computer, not whoever was last
+	} {
+		ask.Set(name, value)
+	}
+	address.RawQuery = ask.Encode()
+	return address.String(), a, nil
+}
+
+func (s *Social) enabled(ctx context.Context, id string) (Provider, store.SocialProvider, error) {
+	p, ok := find(id)
+	if !ok {
+		return p, store.SocialProvider{}, domain.ErrNotFound
+	}
+	rows, err := s.rows(ctx)
+	if err == nil && !rows[p.ID].Enabled {
+		err = Off
+	}
+	return p, rows[p.ID], err
+}
+
+// Finish signs in someone who has come back from a provider with answer, the query
+// of the address they came back to. It returns a Refusal if they may not. The
+// first time, their account here is found by their email address, or made if the
+// admin has said so; from then on by the provider's own id for them. where is
+// their address on the internet.
+func (s *Social) Finish(
+	ctx context.Context,
+	where, id string,
+	a Attempt,
+	answer url.Values,
+) (users.Grant, error) {
+	p, row, err := s.enabled(ctx, id)
+	if err != nil {
+		return users.Grant{}, err
+	}
+	same := subtle.ConstantTimeCompare([]byte(a.State), []byte(answer.Get("state"))) == 1
+	if a.State == "" || a.Provider != p.ID || !same {
+		return users.Grant{}, Expired
+	}
+	switch problem := answer.Get("error"); problem {
+	case "":
+	case "access_denied":
+		return users.Grant{}, Cancelled
+	default:
+		return users.Grant{}, fmt.Errorf(
+			"%s answered %q: %q",
+			p.Name,
+			problem,
+			answer.Get("error_description"),
+		)
+	}
+	who, err := s.identify(ctx, p, row, a, answer.Get("code"))
+	if err != nil {
+		return users.Grant{}, err
+	}
+	userID, err := s.account(ctx, p, row, who)
+	if err != nil {
+		return users.Grant{}, err
+	}
+	g, err := s.Users.SignInAs(ctx, where, userID)
+	if errors.Is(err, domain.ErrForbidden) {
+		return g, Inactive
+	}
+	return g, err
+}
+
+// identify asks the provider who came back.
+func (s *Social) identify(
+	ctx context.Context,
+	p Provider,
+	row store.SocialProvider,
+	a Attempt,
+	code string,
+) (Person, error) {
+	secret, err := s.Vault.Open(row.Secret, place(p))
+	if err != nil {
+		return Person{}, fmt.Errorf("the secret of %s: %w", p.Name, err)
+	}
+	at, err := s.discover(ctx, p.Issuer(row.Tenant))
+	if err != nil {
+		return Person{}, err
+	}
+	claims, err := s.exchange(
+		ctx,
+		at,
+		url.Values{
+			"grant_type":    {"authorization_code"},
+			"code":          {code},
+			"redirect_uri":  {s.callback(p)},
+			"client_id":     {row.ClientID},
+			"client_secret": {secret},
+			"code_verifier": {a.Verifier},
+		},
+		a.Nonce,
+	)
+	if err != nil {
+		return Person{}, err
+	}
+	who, err := p.Person(claims)
+	if err != nil {
+		return Person{}, err
+	}
+	if who.Subject == "" {
+		return Person{}, fmt.Errorf("%s does not say who signed in", p.Name)
+	}
+	who.Email = strings.ToLower(strings.TrimSpace(who.Email))
+	return who, nil
+}
+
+// account is the id of the person's account here.
+func (s *Social) account(
+	ctx context.Context,
+	p Provider,
+	row store.SocialProvider,
+	who Person,
+) (string, error) {
+	var linked store.SocialLink
+	var u store.User
+	err := s.DB.Read(ctx, func(q *store.Queries) (err error) {
+		linked, err = q.FindSocialLink(ctx, store.FindSocialLinkParams{
+			Provider: p.ID,
+			Subject:  who.Subject,
+		})
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return err // found, or something is wrong
+		}
+		if who.Email == "" || validate.Email(who.Email) != "" {
+			return NoEmail
+		}
+		u, err = q.GetUserByEmail(ctx, who.Email)
+		return err
+	})
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		return s.create(ctx, p, row, who)
+	case err != nil:
+		return "", err
+	case linked.UserID != "":
+		return linked.UserID, nil
+	case !u.Active:
+		return "", Inactive
+	}
+	// The provider has vouched for the address, so it is them.
+	err = s.DB.InTx(ctx, domain.Web(u.ID, nil), func(q *store.Queries) error {
+		return s.link(ctx, q, p, who, u.ID, false)
+	})
+	if errors.Is(err, domain.ErrConflict) {
+		// Whoever has the address now is not who had it when it was linked.
+		return "", Another
+	}
+	return u.ID, err
+}
+
+func (s *Social) create(
+	ctx context.Context,
+	p Provider,
+	row store.SocialProvider,
+	who Person,
+) (id string, err error) {
+	if !row.CreateAccounts {
+		return "", NoAccount
+	}
+	err = s.DB.InTx(ctx, domain.Visitor, func(q *store.Queries) error {
+		if id, err = users.Join(ctx, q, who.Email, who.Name); err != nil {
+			return err
+		}
+		return s.link(ctx, q, p, who, id, true)
+	})
+	return id, err
+}
+
+// link remembers whose account it is, and tells them.
+func (s *Social) link(
+	ctx context.Context,
+	q *store.Queries,
+	p Provider,
+	who Person,
+	userID string,
+	isNew bool,
+) error {
+	err := q.InsertSocialLink(ctx, store.InsertSocialLinkParams{
+		ID:       domain.NewID(),
+		UserID:   userID,
+		Provider: p.ID,
+		Subject:  who.Subject,
+		Email:    who.Email,
+	})
+	if err != nil {
+		return err
+	}
+	app, err := settings.AppName.Get(ctx, q)
+	if err != nil {
+		return err
+	}
+	content := mail.Content{
+		Subject: "You can now sign in with " + p.Name,
+		Heading: "You can now sign in with " + p.Name,
+		Paragraphs: []string{
+			"Your " + p.Name + " account, " + who.Email + ", was used to sign in to " + app +
+				", and is now linked to your account there.",
+		},
+		Action:  &mail.Action{Label: "My account", URL: s.BaseURL + "/app/account"},
+		Closing: []string{"If this was not you, unlink it there, and tell an administrator."},
+	}
+	if isNew {
+		content.Subject = "Your " + app + " account"
+		content.Heading = "You have an account"
+		content.Paragraphs = []string{
+			"You signed in to " + app + " with your " + p.Name + " account, " + who.Email +
+				", so an account was made for you.",
+		}
+		content.Closing = []string{"If this was not you, tell an administrator."}
+	}
+	return mail.Enqueue(ctx, q, who.Email, content)
+}
+
+// Links are the actor's own accounts elsewhere.
+func (s *Social) Links(ctx context.Context, actor domain.Actor) ([]SocialLink, error) {
+	out := []SocialLink{}
+	if actor.UserID == "" {
+		return out, nil
+	}
+	err := s.DB.Read(ctx, func(q *store.Queries) error {
+		rows, err := q.ListSocialLinks(ctx, actor.UserID)
+		for _, r := range rows {
+			name := r.Provider
+			if p, ok := find(r.Provider); ok {
+				name = p.Name
+			}
+			out = append(out, SocialLink{
+				ID:       r.ID,
+				Provider: name,
+				Email:    r.Email,
+				LinkedAt: r.CreatedAt,
+				Can:      SocialLinkCan{Unlink: may.Can(actor, Unlink, r)},
+			})
+		}
+		return err
+	})
+	return out, err
+}
+
+// Remove unlinks one of the actor's own accounts elsewhere. Signing in with it
+// again links it again.
+func (s *Social) Remove(ctx context.Context, actor domain.Actor, id string) error {
+	return s.DB.InTx(ctx, actor, func(q *store.Queries) error {
+		link, err := q.GetSocialLink(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := may.Check(actor, Unlink, link); err != nil {
+			return err
+		}
+		return q.DeleteSocialLink(ctx, link.ID)
+	})
+}

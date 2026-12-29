@@ -68,6 +68,7 @@ When one of these fits, run it and extend the result. Do not write by hand what 
 | a list, a form that adds and edits, deleting, and files on a record | `make feature SPEC=<file>.json` | read the migration, `make migrate`, and add what is missing |
 | reading an Excel, CSV or JSON file into a feature that exists | `make import SPEC=<file>.json` | finish the loop in `internal/<feature>/import.go`, which only logs each row |
 | PDFs, if there is no `internal/pdf` | `make add-gotenberg` | add `APP_GOTENBERG_URL` to `.env`, `make up`, and a template in `internal/pdf` |
+| signing in with Google, Microsoft or another provider, if there is no `internal/social` | `make social-logins` | add `APP_ENCRYPTION_KEY` to `.env`, `make migrate`, and see `internal/social/README.md` |
 
 - **Use a spec, not `NAME=`,** which asks its questions in a terminal. Copy one from
   `internal/scaffold/testdata`: `notices.json` and `products.json` for a feature, `import.json`
@@ -191,5 +192,5 @@ return exports.List(
 
 ## Commands
 
-`make dev` · `make feature` · `make import` · `make add-gotenberg` · `make fmt` · `make check` · `make test-db` (not `go test`, which skips the database
+`make dev` · `make feature` · `make import` · `make add-gotenberg` · `make social-logins` · `make fmt` · `make check` · `make test-db` (not `go test`, which skips the database
 tests) · `make e2e` · `make backup` · `make restore BACKUP=…` · `make sqlc` · `make openapi` · `make migration NAME=…`

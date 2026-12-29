@@ -772,6 +772,25 @@ Both write the PDF to `w`, in the layout of `base.html`, which has the title, th
 its body, so text that was typed by a user should be passed to `Template`. The README in `internal/pdf` describes images,
 page breaks, and production.
 
+## Signing in with Google or Microsoft
+
+```sh
+make social-logins
+```
+
+This command adds `internal/social`, which signs people in with an account that they have elsewhere, and `internal/vault`,
+which encrypts the secrets of the providers in the database. After it has run:
+
+1. Add the line of `APP_ENCRYPTION_KEY` in `.env.example` to `.env`. The application does not start without it. In
+   production, use a key of its own, made with `openssl rand -base64 48`, and keep a copy.
+2. Run `make migrate`.
+3. As an administrator, open *Social logins* (`/admin/social`). For each provider, the page has the callback URL to copy, a link to
+   where the client ID and secret are made, and a switch.
+
+Someone who already has an account is linked to it by email address. Someone without one is refused, unless
+*Create accounts on first sign-in* is on for that provider: they then receive an account with only the member role. The README
+in `internal/social` describes the rules, and how to add another provider, which takes one Go file and a line in a list.
+
 ## Common errors
 
 | Error | Cause |
@@ -783,6 +802,7 @@ page breaks, and production.
 | `notices is announced, but no module's Tables says who hears of it` | the table has the audit trigger, and is missing from the module's `Tables`, or these from `Tables` in `app.go` |
 | `api/openapi.json` is out of date | `make openapi` has to be run |
 | `… was not imported`, with a list of rows | the rows are not valid. Nothing was imported, so the file can be corrected and imported again |
+| `APP_ENCRYPTION_KEY must be at least 32 random characters` | the line in `.env.example` is not in `.env`, after `make social-logins` |
 | PDFs are off in `make doctor` | `APP_GOTENBERG_URL` is not in `.env` |
 | a page is not updated automatically | the query key does not start with the name of the table, or `Tables` gives it to other roles |
 

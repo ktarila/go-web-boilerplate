@@ -1,0 +1,20 @@
+# vault
+
+*In Symfony: the secrets vault, but for values that are kept in the database.*
+
+This package encrypts a secret before it is saved, with AES-256-GCM and the key in `APP_ENCRYPTION_KEY`. A copy of the
+database, such as a backup, therefore does not contain the secret in a form that can be read.
+
+```go
+sealed := v.Seal(secret, "social_providers/"+id)      // save this
+secret, err := v.Open(sealed, "social_providers/"+id) // vault.ErrUnreadable if the key has changed
+```
+
+The second argument is the place in which the secret is kept. A value that is copied to another row cannot be opened there.
+
+- Hide the column from the audit log, with the second argument of `app.audit`: `app.audit('id,updated_at', 'secret')`.
+- Do not send the secret to the browser. The page can be told whether there is one.
+- Make a key for production with `openssl rand -base64 48`, and keep a copy outside the database. If the key is lost or
+  changed, each secret has to be entered again.
+
+Passwords are hashed instead, by [`auth`](../auth/README.md), as nobody needs to read them.

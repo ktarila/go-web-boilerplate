@@ -1,0 +1,58 @@
+package users
+
+import (
+	"context"
+	"strings"
+
+	"[[.Module]]/internal/domain"
+	"[[.Module]]/internal/store"
+	"[[.Module]]/internal/validate"
+)
+
+// Signing in without a password, for a module that has found out who someone is
+// by other means, such as social.
+
+// Join makes an account, with the member role alone and no password, for someone
+// whose email address has been verified. It is part of the caller's transaction,
+// and the caller decides whether they may have one.
+func Join(ctx context.Context, q *store.Queries, email, name string) (id string, err error) {
+	email, name = normal(email), strings.TrimSpace(name)
+	if name == "" {
+		name, _, _ = strings.Cut(email, "@")
+	}
+	if letters := []rune(name); len(letters) > 120 {
+		name = string(letters[:120])
+	}
+	v := validate.New()
+	v.Text("email", &email, validate.Required, validate.Email)
+	if err := v.Err(); err != nil {
+		return "", err
+	}
+	id = domain.NewID()
+	return id, q.InsertUser(ctx, store.InsertUserParams{
+		ID:    id,
+		Email: email,
+		Name:  name,
+		Roles: []string{string(domain.RoleMember)},
+	})
+}
+
+// SignInAs starts a session for an account. The caller has made sure that it is
+// theirs. Refused, as forbidden, if the account is not active.
+func (s *Users) SignInAs(ctx context.Context, place, id string) (Grant, error) {
+	if !s.perPlace.Take(place) {
+		return Grant{}, domain.ErrTooMany
+	}
+	var u store.User
+	err := s.DB.Read(ctx, func(q *store.Queries) (err error) {
+		u, err = q.GetUser(ctx, id)
+		return err
+	})
+	if err != nil {
+		return Grant{}, err
+	}
+	if !u.Active {
+		return Grant{}, domain.ErrForbidden
+	}
+	return s.open(ctx, u)
+}

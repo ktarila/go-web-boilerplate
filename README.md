@@ -82,6 +82,7 @@ All the commands are listed by `make`. The following are used frequently:
 | `make feature NAME=orders` | writes a new feature, after asking who may do what |
 | `make import NAME=orders` | writes an import of an Excel, CSV, or JSON file into a feature, after asking for its fields |
 | `make add-gotenberg` | adds PDFs made from HTML, with the Gotenberg service |
+| `make social-logins` | adds signing in with Google and Microsoft, which an administrator sets up |
 | `make migration NAME=add_orders` | creates a migration |
 | `make sqlc` | generates Go code from the SQL. `make dev` also does this when a file is saved |
 | `make openapi` | generates the types of the React app from the Go routes |
@@ -95,8 +96,8 @@ All the commands are listed by `make`. The following are used frequently:
 
 ### Generating code
 
-Three of the commands write code that most applications need. Each asks for what it needs to know, shows the changes, and
-writes them only after confirmation. The result is ordinary code that belongs to the project.
+Four of the commands write code that most applications need. Each asks for what it needs to know, if anything, shows the
+changes, and writes them only after confirmation. The result is ordinary code that belongs to the project.
 
 - **`make feature`** writes a list, a form that adds and edits, files on a record, the rules for who may do what, and tests.
   [Guide](docs/new-feature.md#generating-a-feature)
@@ -104,6 +105,8 @@ writes them only after confirmation. The result is ordinary code that belongs to
   The action logs each row until it is changed to save them. [Guide](docs/new-feature.md#importing-a-file)
 - **`make add-gotenberg`** adds a Docker service of about 1 GB that prints PDFs, and `internal/pdf`, which has a base template
   and accepts HTML. [Guide](docs/new-feature.md#making-a-pdf)
+- **`make social-logins`** adds signing in with Google and Microsoft, and a page on which an administrator turns each one on.
+  Their secrets are encrypted in the database. [Guide](docs/new-feature.md#signing-in-with-google-or-microsoft)
 
 ## Deployment
 

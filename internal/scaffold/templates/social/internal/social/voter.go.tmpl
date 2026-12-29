@@ -1,0 +1,24 @@
+package social
+
+import (
+	"[[.Module]]/internal/authz"
+	"[[.Module]]/internal/domain"
+	"[[.Module]]/internal/store"
+)
+
+// Unlink is what can be done to a link.
+const Unlink authz.Action = "social_link.unlink"
+
+// may asks Vote: may.Check to enforce its answer, may.Can to show it.
+var may = authz.NewVoter(Vote)
+
+// Vote answers for a link: it is the person's own to take away.
+func Vote(actor domain.Actor, action authz.Action, link store.SocialLink) authz.Answer {
+	if action != Unlink || actor.UserID == "" || link.UserID != actor.UserID {
+		return authz.Deny("")
+	}
+	if actor.ImpersonatorID != "" {
+		return authz.Deny("Only they can do this. Stop impersonating first.")
+	}
+	return authz.Grant
+}

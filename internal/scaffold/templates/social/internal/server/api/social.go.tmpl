@@ -1,0 +1,204 @@
+package api
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
+
+	"[[.Module]]/internal/domain"
+	"[[.Module]]/internal/reqctx"
+	"[[.Module]]/internal/server/core"
+	"[[.Module]]/internal/server/route"
+	"[[.Module]]/internal/social"
+)
+
+func (h *Handlers) socialRoutes() route.Table {
+	admins := []domain.Role{domain.RoleAdmin}
+	return route.Table{
+		{
+			Method:  http.MethodGet,
+			Path:    "/api/v1/auth/social",
+			Auth:    route.AuthPublic,
+			Handler: h.listSocialLogins,
+			Doc: route.Doc{
+				OperationID: "listSocialLogins",
+				Summary:     "Who else people can sign in with.",
+				Response:    []social.SocialLogin{},
+			},
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/api/v1/auth/social/{provider}/start",
+			Auth:    route.AuthPublic,
+			Handler: h.startSocialLogin,
+			Doc: route.Doc{
+				OperationID: "startSocialLogin",
+				Summary:     "Go to a provider to sign in. A page to visit, not to fetch.",
+				Status:      http.StatusSeeOther,
+				Query: []route.Param{
+					{Name: "to", Type: "string", Description: "The page to go on to."},
+				},
+			},
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/api/v1/auth/social/{provider}/callback",
+			Auth:    route.AuthPublic,
+			Handler: h.finishSocialLogin,
+			Doc: route.Doc{
+				OperationID: "finishSocialLogin",
+				Summary:     "Where a provider sends people back to.",
+				Status:      http.StatusSeeOther,
+			},
+		},
+		signedIn(http.MethodGet, "/me/social", h.listMySocialLinks, route.Doc{
+			OperationID: "listMySocialLinks",
+			Summary:     "Your accounts elsewhere that sign you in here.",
+			Response:    []social.SocialLink{},
+		}),
+		signedIn(http.MethodDelete, "/me/social/{id}", h.unlinkMySocial, route.Doc{
+			OperationID: "unlinkMySocial",
+			Summary:     "Unlink one of them.",
+			Status:      http.StatusNoContent,
+		}),
+		{
+			Method:  http.MethodGet,
+			Path:    "/api/v1/admin/social",
+			Auth:    route.AuthRequired,
+			Access:  admins,
+			Handler: h.listSocialProviders,
+			Doc: route.Doc{
+				OperationID: "listSocialProviders",
+				Summary:     "Every provider, and how it is set up.",
+				Response:    []social.SocialProvider{},
+			},
+		},
+		{
+			Method:  http.MethodPut,
+			Path:    "/api/v1/admin/social/{provider}",
+			Auth:    route.AuthRequired,
+			Access:  admins,
+			Handler: h.saveSocialProvider,
+			Doc: route.Doc{
+				OperationID: "saveSocialProvider",
+				Summary:     "Set up a provider, and turn it on or off.",
+				Request:     social.Setup{},
+				Status:      http.StatusNoContent,
+			},
+		},
+	}
+}
+
+func (h *Handlers) listSocialLogins(w http.ResponseWriter, r *http.Request) {
+	list, err := h.App.Social.Enabled(r.Context())
+	h.answer(w, r, list, err)
+}
+
+func (h *Handlers) listMySocialLinks(w http.ResponseWriter, r *http.Request) {
+	list, err := h.App.Social.Links(r.Context(), core.Actor(r))
+	h.answer(w, r, list, err)
+}
+
+func (h *Handlers) unlinkMySocial(w http.ResponseWriter, r *http.Request) {
+	h.done(w, r, h.App.Social.Remove(r.Context(), core.Actor(r), r.PathValue("id")))
+}
+
+func (h *Handlers) listSocialProviders(w http.ResponseWriter, r *http.Request) {
+	list, err := h.App.Social.List(r.Context(), core.Actor(r))
+	h.answer(w, r, list, err)
+}
+
+func (h *Handlers) saveSocialProvider(w http.ResponseWriter, r *http.Request) {
+	in, ok := core.Read[social.Setup](w, r)
+	if ok {
+		h.done(
+			w,
+			r,
+			h.App.Social.Save(r.Context(), core.Actor(r), r.PathValue("provider"), in),
+		)
+	}
+}
+
+// attemptCookie remembers a sign-in while the person is at the provider. It is
+// Lax, unlike the session's: a Strict one is not sent when another site leads back
+// here. An empty value removes it.
+func (h *Handlers) attemptCookie(value string) *http.Cookie {
+	c := h.sessionCookie(value, social.AttemptFor)
+	c.Name = strings.Replace(c.Name, "session", "social", 1)
+	c.SameSite = http.SameSiteLaxMode
+	return c
+}
+
+// ourPage is safePath in frontend/src/auth/session.ts: anyone may write the address.
+var ourPage = regexp.MustCompile(`^/(app|admin)(/|\?|$)`)
+
+func (h *Handlers) startSocialLogin(w http.ResponseWriter, r *http.Request) {
+	to := r.URL.Query().Get("to")
+	if !ourPage.MatchString(to) {
+		to = "/app"
+	}
+	address, attempt, err := h.App.Social.Begin(r.Context(), r.PathValue("provider"), to)
+	if err != nil {
+		h.refuseSocialLogin(w, r, to, err)
+		return
+	}
+	b, err := json.Marshal(attempt)
+	if err != nil {
+		h.Fail(w, r, err)
+		return
+	}
+	http.SetCookie(w, h.attemptCookie(base64.RawURLEncoding.EncodeToString(b)))
+	http.Redirect(w, r, address, http.StatusSeeOther)
+}
+
+func (h *Handlers) finishSocialLogin(w http.ResponseWriter, r *http.Request) {
+	var attempt social.Attempt
+	b, _ := base64.RawURLEncoding.DecodeString(sent(r, h.attemptCookie("")))
+	_ = json.Unmarshal(b, &attempt) // without one, Finish refuses
+	http.SetCookie(w, h.attemptCookie(""))
+	to := attempt.To
+	if !ourPage.MatchString(to) {
+		to = "/app"
+	}
+	g, err := h.App.Social.Finish(
+		r.Context(),
+		core.Place(r),
+		r.PathValue("provider"),
+		attempt,
+		r.URL.Query(),
+	)
+	if err != nil {
+		h.refuseSocialLogin(w, r, to, err)
+		return
+	}
+	http.SetCookie(w, h.sessionCookie(g.Cookie, g.CookieFor))
+	http.Redirect(w, r, to, http.StatusSeeOther)
+}
+
+// refuseSocialLogin goes back to the sign-in page, which says why. The person is
+// between two sites, so there is no page here to answer with an error.
+func (h *Handlers) refuseSocialLogin(w http.ResponseWriter, r *http.Request, to string, err error) {
+	why := "failed"
+	var refusal social.Refusal
+	switch {
+	case errors.As(err, &refusal):
+		why = string(refusal)
+	case errors.Is(err, domain.ErrTooMany):
+		why = "too-many"
+	case errors.Is(err, domain.ErrNotFound):
+		why = string(social.Off)
+	default:
+		h.Logger.Error(
+			"social sign-in",
+			"request_id", reqctx.RequestID(r.Context()),
+			"provider", r.PathValue("provider"),
+			"error", err,
+		)
+	}
+	back := url.Values{"refused": {why}, "to": {to}}
+	http.Redirect(w, r, "/login?"+back.Encode(), http.StatusSeeOther)
+}

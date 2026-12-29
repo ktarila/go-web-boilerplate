@@ -36,6 +36,7 @@ func commands(a *App) []*cobra.Command {
 		featureNewCmd(a),
 		importNewCmd(a),
 		gotenbergAddCmd(a),
+		socialAddCmd(a),
 		versionCmd(a),
 
 		dbMigrateCmd(a),

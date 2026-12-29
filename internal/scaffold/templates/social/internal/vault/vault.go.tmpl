@@ -1,0 +1,62 @@
+// Package vault encrypts the secrets that are kept in the database, such as the
+// key of another service, so that a copy of the database does not give them away.
+package vault
+
+import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/hkdf"
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
+	"strings"
+)
+
+// version starts what Seal returns, so that the method can change one day.
+const version = "v1:"
+
+// ErrUnreadable means the key has changed, or the text has.
+var ErrUnreadable = errors.New("this was encrypted with another APP_ENCRYPTION_KEY, or altered")
+
+// Vault encrypts with one key.
+type Vault struct{ aead cipher.AEAD }
+
+// New takes the key from the configuration, which insists it is long enough.
+func New(key string) (*Vault, error) {
+	b, err := hkdf.Key(sha256.New, []byte(key), nil, "vault", 32)
+	if err != nil {
+		return nil, err
+	}
+	block, err := aes.NewCipher(b)
+	if err != nil {
+		return nil, err
+	}
+	aead, err := cipher.NewGCMWithRandomNonce(block)
+	return &Vault{aead}, err
+}
+
+// Seal encrypts a secret. place says where it is kept, such as
+// "social_providers/google": it can be opened only as the secret of that place, so
+// one row's cannot be copied to another.
+func (v *Vault) Seal(secret, place string) string {
+	return version + base64.RawStdEncoding.EncodeToString(
+		v.aead.Seal(nil, nil, []byte(secret), []byte(place)),
+	)
+}
+
+// Open is the secret that Seal was given for the same place.
+func (v *Vault) Open(sealed, place string) (string, error) {
+	text, ok := strings.CutPrefix(sealed, version)
+	if !ok {
+		return "", ErrUnreadable
+	}
+	b, err := base64.RawStdEncoding.DecodeString(text)
+	if err != nil {
+		return "", ErrUnreadable
+	}
+	secret, err := v.aead.Open(nil, nil, b, []byte(place))
+	if err != nil {
+		return "", ErrUnreadable
+	}
+	return string(secret), nil
+}

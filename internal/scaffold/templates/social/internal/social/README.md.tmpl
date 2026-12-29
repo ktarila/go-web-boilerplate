@@ -1,0 +1,70 @@
+# social
+
+*In Symfony: HWIOAuthBundle or KnpUOAuth2ClientBundle, with an authenticator.*
+
+This package signs people in with an account that they have elsewhere, with OpenID Connect. Google and Microsoft are
+included. An administrator enters their keys at `/admin/social` and turns them on; both are off until then.
+
+| | |
+|---|---|
+| `provider.go` | what a provider is, and the list of them |
+| `google.go`, `microsoft.go` | the providers |
+| `actions.go` | the actions: setting up a provider, signing in, and unlinking |
+| `openid.go` | the requests to a provider, and checking its token |
+| `voter.go` | the permissions for a link |
+
+## Turning on a provider
+
+1. At `/admin/social`, copy the callback URL of the provider. It starts with `APP_BASE_URL`, so production has its own.
+2. Create an application at the provider:
+   - **Google:** in the [Google Cloud console](https://console.cloud.google.com/auth/clients), create a client of the type
+     *Web application*, and add the callback URL under *Authorized redirect URIs*.
+   - **Microsoft:** in the [Entra admin center](https://entra.microsoft.com), register an application for *this
+     organizational directory only*, with the callback URL as a redirect URI of the type *Web*. Then create a client secret,
+     and copy its *Value*. Its *Overview* has the client ID and the directory (tenant) ID. The secret expires, so note the date.
+3. Enter the client ID and the secret, turn on *Sign in with …*, and save.
+
+The secret is encrypted by [`vault`](../vault/README.md) with `APP_ENCRYPTION_KEY`, is hidden in the audit log, and is
+never sent to the browser. If a sign-in fails with "did not work", the log of the server states the reason, such as
+`invalid_client` for a wrong secret.
+
+## Whose account it is
+
+- **The first time**, the account is found by the email address that the provider has verified. The person is linked to it, and
+  is told by email.
+- **After that**, only the provider's own ID for the person is used, as an email address can change or be given to someone else.
+- **Without an account**, the person is refused, unless *Create accounts on first sign-in* is on. The new account has only the
+  member role. For Google, this lets in anyone with a Google account.
+- **Microsoft** does not verify email addresses. Therefore, only the accounts of one organisation can sign in, and not its guests.
+- A deactivated account stays out. Turning a provider off does not sign anyone out.
+- Passwords go on working, so a wrong key does not lock out the administrators.
+
+## Adding a provider
+
+The provider has to support OpenID Connect: its address followed by `/.well-known/openid-configuration` returns JSON. Okta,
+Auth0, Keycloak, and GitLab do. GitHub does not, for signing people in, and would need a different `exchange`.
+
+1. Copy `google.go`, and change what it says. For example, `gitlab.go`:
+
+   ```go
+   var gitlab = Provider{
+   	ID:      "gitlab", // in the callback URL and the database, so never change it
+   	Name:    "GitLab",
+   	Console: "https://gitlab.com/-/user_settings/applications",
+   	LetsIn:  "Anyone with a GitLab account, whoever they are, gets an account here as a member.",
+   	Issuer:  func(string) string { return "https://gitlab.com" }, // exactly as the JSON above has it
+   	Person: func(c Claims) (Person, error) {
+   		if !c.Yes("email_verified") {
+   			return Person{}, NoEmail
+   		}
+   		return Person{Subject: c.Text("sub"), Email: c.Text("email"), Name: c.Text("name")}, nil
+   	},
+   }
+   ```
+
+2. Add it to `Providers` in `provider.go`. The administration page and the sign-in page show it without other changes.
+3. Add it to the test `TestAnAccountIsMadeOnlyWhenTheAdminHasSaidSo`, and its address to `elsewhere`, which answers in its place.
+
+`Subject` has to be an ID that never changes, and `Email` an address that the provider has verified. Otherwise, a person
+could write the address of somebody else at the provider, and be signed in to their account. If each organisation has its own
+address, as with Okta, add a `Tenant`, as in `microsoft.go`.

@@ -1,0 +1,53 @@
+package social
+
+import (
+	"regexp"
+	"strings"
+
+	"[[.Module]]/internal/validate"
+)
+
+// personal is the tenant of every personal Microsoft account: not an organisation.
+const personal = "9188040d-6c67-4c5b-b112-36a304b66dad"
+
+var directoryID = regexp.MustCompile(`(?i)^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+
+// Microsoft does not promise that an email address is really the person's: an
+// administrator writes it. So only the accounts of one organisation are let in, whose
+// administrator is trusted, and not its guests, whose address someone else wrote.
+//
+// https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference
+var microsoft = Provider{
+	ID:      "microsoft",
+	Name:    "Microsoft",
+	Console: "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
+	LetsIn:  "Anyone in your Microsoft 365 organisation, except its guests, gets an account here as a member.",
+	Tenant: &Tenant{
+		Label: "Directory (tenant) ID",
+		Hint:  "Only accounts of this organisation can sign in.",
+		Check: func(id string) string {
+			if strings.EqualFold(id, personal) {
+				return "This is the ID of personal accounts. Enter your organisation's."
+			}
+			return validate.Matches(
+				directoryID,
+				"Enter the ID, such as 00000000-0000-0000-0000-000000000000.",
+			)(id)
+		},
+	},
+	Issuer: func(tenant string) string {
+		return "https://login.microsoftonline.com/" + strings.ToLower(tenant) + "/v2.0"
+	},
+	Person: func(c Claims) (Person, error) {
+		// idp is who vouched for the person, if that was not the organisation itself.
+		if by := c.Text("idp"); by != "" && by != c.Text("iss") {
+			return Person{}, Guest
+		}
+		email := c.Text("email")
+		if email == "" {
+			// Someone without a mailbox: the name they sign in with looks like an address.
+			email = c.Text("preferred_username")
+		}
+		return Person{Subject: c.Text("oid"), Email: email, Name: c.Text("name")}, nil
+	},
+}

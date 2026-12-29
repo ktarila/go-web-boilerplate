@@ -1,0 +1,53 @@
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { KeyRound } from 'lucide-react'
+import { api, body } from '@/api/client'
+import { Button } from '@/components/ui/Button'
+import { Card } from '@/components/ui/Card'
+import { When } from '@/components/ui/When'
+import { toast } from '@/components/ui/toast'
+
+/** The accounts elsewhere that sign the person in, once there is one. */
+export function SocialLinks() {
+  const { data } = useQuery({
+    queryKey: ['social_links'],
+    queryFn: () => body(api.GET('/api/v1/me/social')),
+  })
+  const unlink = useMutation({
+    mutationFn: (id: string) => api.DELETE('/api/v1/me/social/{id}', { params: { path: { id } } }),
+    onSuccess: () => {
+      toast('Unlinked.')
+    },
+  })
+  if (!data?.length) return null
+  return (
+    <Card
+      icon={KeyRound}
+      title="Linked accounts"
+      description="You can sign in with these. Signing in with one again links it again."
+    >
+      <ul className="flex flex-col gap-3">
+        {data.map((link) => (
+          <li key={link.id} className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-medium">{link.provider}</p>
+              <p className="text-[13px] text-fg-3 wrap-anywhere">
+                {link.email}, since <When at={link.linkedAt} />
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              aria-label={`Unlink ${link.provider}`}
+              title={link.can.unlink ? undefined : 'Only they can do this'}
+              disabled={!link.can.unlink || unlink.isPending}
+              onClick={() => {
+                unlink.mutate(link.id)
+              }}
+            >
+              Unlink
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}

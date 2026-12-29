@@ -1,0 +1,158 @@
+package server
+
+import (
+	"io"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+
+	"[[.Module]]/internal/apptest"
+	"[[.Module]]/internal/domain"
+	"[[.Module]]/internal/social"
+)
+
+func TestSocialLoginsOverHTTP(t *testing.T) {
+	const path, setup = "/api/v1/admin/social", `{"enabled":false,"clientId":"c","secret":"hunter2",` +
+		`"tenant":"","createAccounts":false}`
+	a, b := start(t)
+	for _, c := range []struct {
+		role      domain.Role
+		see, save int
+	}{
+		{"", http.StatusUnauthorized, http.StatusUnauthorized},
+		{domain.RoleMember, http.StatusForbidden, http.StatusForbidden},
+		{domain.RoleAgent, http.StatusForbidden, http.StatusForbidden},
+		{domain.RoleEditor, http.StatusForbidden, http.StatusForbidden},
+		{domain.RoleAdmin, http.StatusOK, http.StatusNoContent},
+	} {
+		if c.role != "" {
+			email := string(c.role) + "@example.com"
+			a.User(email, c.role)
+			b.signIn(email)
+		}
+		if resp, v := b.do("GET", path, ""); resp.StatusCode != c.see {
+			t.Errorf("%q sees them: %s %v", c.role, resp.Status, v)
+		}
+		if resp, v := b.do("PUT", path+"/google", setup); resp.StatusCode != c.save {
+			t.Errorf("%q saves one: %s %v", c.role, resp.Status, v)
+		}
+	}
+	if resp, _ := b.do("PUT", path+"/nobody", setup); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("no such provider: %s", resp.Status)
+	}
+	if resp, _ := b.do("GET", "/api/v1/auth/social", ""); resp.StatusCode != http.StatusOK {
+		t.Errorf("the sign-in page: %s", resp.Status)
+	}
+}
+
+// A sign-in that goes wrong ends on the sign-in page, and never on another site.
+func TestASocialLoginThatIsRefused(t *testing.T) {
+	_, b := start(t)
+	for path, want := range map[string]string{
+		"google/start?to=/app/account":               "/login?refused=off&to=%2Fapp%2Faccount",
+		"google/start?to=https://evil.example":       "/login?refused=off&to=%2Fapp",
+		"google/start?to=" + url.QueryEscape("//x"):  "/login?refused=off&to=%2Fapp",
+		"google/callback?code=x&state=y":             "/login?refused=off&to=%2Fapp",
+		"nobody/start":                               "/login?refused=off&to=%2Fapp",
+	} {
+		resp, _ := b.do("GET", "/api/v1/auth/social/"+path, "")
+		if got := resp.Header.Get("Location"); resp.StatusCode != http.StatusSeeOther || got != want {
+			t.Errorf("%s: %s %s", path, resp.Status, got)
+		}
+		for _, c := range resp.Cookies() {
+			if strings.Contains(c.Name, "session") {
+				t.Errorf("%s signed someone in", path)
+			}
+		}
+	}
+}
+
+// google answers as Google would, about aisha@example.com.
+type google struct{ nonce string }
+
+func (g *google) RoundTrip(r *http.Request) (*http.Response, error) {
+	const issuer = "https://accounts.google.com"
+	answer := `{"issuer":"` + issuer + `","authorization_endpoint":"` + issuer +
+		`/auth","token_endpoint":"` + issuer + `/token"}`
+	if r.Method == http.MethodPost {
+		token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+			"iss":            issuer,
+			"aud":            "client",
+			"exp":            time.Now().Add(time.Hour).Unix(),
+			"nonce":          g.nonce,
+			"sub":            "g-1",
+			"email":          "aisha@example.com",
+			"email_verified": true,
+		}).SignedString([]byte("x"))
+		if err != nil {
+			return nil, err
+		}
+		answer = `{"id_token":"` + token + `"}`
+	}
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Body:       io.NopCloser(strings.NewReader(answer)),
+		Request:    r,
+	}, nil
+}
+
+func TestASocialLoginThereAndBack(t *testing.T) {
+	a, b := start(t)
+	a.User("aisha@example.com")
+	there := &google{}
+	a.Social.HTTP = &http.Client{Transport: there}
+	err := a.Social.Save(t.Context(), apptest.Admin, "google", social.Setup{
+		Enabled:  true,
+		ClientID: "client",
+		Secret:   "secret",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const path = "/api/v1/auth/social/google/"
+
+	resp, _ := b.do("GET", path+"start?to=/app/account", "")
+	away, err := resp.Location()
+	if err != nil || away.Host != "accounts.google.com" {
+		t.Fatalf("%s %v", away, err)
+	}
+	there.nonce = away.Query().Get("nonce")
+	i := slices.IndexFunc(resp.Cookies(), func(c *http.Cookie) bool { return c.Name == "social" })
+	if i < 0 {
+		t.Fatal("nothing remembers who left")
+	}
+	left := resp.Cookies()[i]
+	// A Strict one would not come back from another site.
+	if left.SameSite != http.SameSiteLaxMode || !left.HttpOnly {
+		t.Errorf("the cookie is %s", left)
+	}
+	back := path + "callback?code=x&state=" + url.QueryEscape(away.Query().Get("state"))
+
+	b.cookie = "" // another browser, sent the address by whoever left from this one
+	resp, _ = b.do("GET", back, "")
+	if got := resp.Header.Get("Location"); !strings.Contains(got, "refused=expired") {
+		t.Errorf("without the cookie: %s", got)
+	}
+
+	b.cookie = "social=" + left.Value
+	resp, _ = b.do("GET", back, "")
+	if got := resp.Header.Get("Location"); got != "/app/account" {
+		t.Fatalf("back again: %s %s", resp.Status, got)
+	}
+	for _, c := range resp.Cookies() {
+		if c.Name == "session" {
+			b.cookie = "session=" + c.Value
+		}
+	}
+	_, v := b.do("POST", "/api/v1/auth/refresh", "")
+	session, _ := v["session"].(map[string]any)
+	b.token, _ = session["token"].(string)
+	if _, me := b.do("GET", "/api/v1/me", ""); me["email"] != "aisha@example.com" {
+		t.Errorf("signed in as %v", me)
+	}
+}

@@ -1,0 +1,33 @@
+-- Signing in with an account elsewhere, such as Google: internal/social.
+
+-- +goose Up
+-- How each provider is set up. One that an admin has not saved has no row.
+CREATE TABLE social_providers (
+    id              text PRIMARY KEY, -- of a Provider in internal/social, such as google
+    enabled         boolean NOT NULL DEFAULT false,
+    client_id       text NOT NULL DEFAULT '',
+    secret          text NOT NULL DEFAULT '', -- encrypted by internal/vault
+    tenant          text NOT NULL DEFAULT '', -- the one organisation let in, for a provider that has them
+    create_accounts boolean NOT NULL DEFAULT false, -- for someone who has none, on their first sign-in
+    updated_at      timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT social_providers_ready CHECK (NOT enabled OR (client_id <> '' AND secret <> ''))
+);
+CREATE TRIGGER social_providers_audit AFTER INSERT OR UPDATE OR DELETE ON social_providers
+    FOR EACH ROW EXECUTE FUNCTION app.audit('id,updated_at', 'secret');
+
+-- Whose account elsewhere is whose here. A person has at most one with each provider.
+CREATE TABLE social_links (
+    id         uuid PRIMARY KEY,
+    user_id    uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    provider   text NOT NULL,
+    subject    text NOT NULL, -- the provider's own id for them, which never changes, as an email may
+    email      text NOT NULL, -- as it was when they were linked, to show them
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (provider, subject),
+    UNIQUE (user_id, provider)
+);
+CREATE TRIGGER social_links_audit AFTER INSERT OR UPDATE OR DELETE ON social_links
+    FOR EACH ROW EXECUTE FUNCTION app.audit('id,created_at', 'subject');
+
+-- +goose Down
+DROP TABLE social_links, social_providers;

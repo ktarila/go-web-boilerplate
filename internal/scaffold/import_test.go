@@ -114,6 +114,34 @@ func TestAnImportOfAnyOneFieldIsGo(t *testing.T) {
 	}
 }
 
+func TestSocialLoginsFitTheProject(t *testing.T) {
+	s, err := NewStage("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if s.Has("internal/social") {
+		t.Skip("they have been added")
+	}
+	if err := s.writeSocialLogins(); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range changes(t, s) {
+		text, err := s.Read(c.Name)
+		if err != nil || strings.Contains(text, "[[.Module]]") {
+			t.Errorf("%s: %v, or the module's name is missing", c.Name, err)
+		}
+		if strings.HasSuffix(c.Name, ".go") {
+			if err := s.gofmt(c.Name); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	if err := s.writeSocialLogins(); err == nil {
+		t.Error("they could be added a second time")
+	}
+}
+
 func TestGotenbergFitsTheProject(t *testing.T) {
 	s, err := NewStage("../..")
 	if err != nil {
@@ -135,5 +163,35 @@ func TestGotenbergFitsTheProject(t *testing.T) {
 	}
 	if err := s.writeGotenberg(); err == nil {
 		t.Error("it could be added a second time")
+	}
+}
+
+// Each adds lines beside the other's, which gofmt then lines up.
+func TestGotenbergAndSocialLoginsFitInEitherOrder(t *testing.T) {
+	for _, names := range [][]string{{"pdf", "social"}, {"social", "pdf"}} {
+		s, err := NewStage("../..")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.Close()
+		if s.Has("internal/pdf") || s.Has("internal/social") {
+			t.Skip("one has been added")
+		}
+		for _, name := range names {
+			write := s.writeGotenberg
+			if name == "social" {
+				write = s.writeSocialLogins
+			}
+			if err := write(); err != nil {
+				t.Fatalf("%v: %v", names, err)
+			}
+			for _, c := range changes(t, s) {
+				if strings.HasSuffix(c.Name, ".go") {
+					if err := s.gofmt(c.Name); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+		}
 	}
 }

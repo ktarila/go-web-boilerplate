@@ -1,0 +1,141 @@
+package social
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+)
+
+// OpenID Connect, as far as signing in needs it: the authorization code flow,
+// with PKCE.
+
+// endpoints is what a provider publishes about itself.
+type endpoints struct {
+	Issuer    string `json:"issuer"`
+	Authorize string `json:"authorization_endpoint"`
+	Token     string `json:"token_endpoint"`
+
+	until time.Time
+}
+
+// discover reads the provider's own description, and keeps it for an hour.
+func (s *Social) discover(ctx context.Context, issuer string) (endpoints, error) {
+	s.mu.Lock()
+	e, ok := s.found[issuer]
+	s.mu.Unlock()
+	if ok && time.Now().Before(e.until) {
+		return e, nil
+	}
+	e = endpoints{}
+	at := strings.TrimRight(issuer, "/") + "/.well-known/openid-configuration"
+	r, err := http.NewRequestWithContext(ctx, http.MethodGet, at, nil)
+	if err != nil {
+		return e, err
+	}
+	if err := s.call(r, &e); err != nil {
+		return e, err
+	}
+	if e.Issuer != issuer {
+		return e, fmt.Errorf("%s says it is %q", at, e.Issuer)
+	}
+	// The secret, and the answer to who someone is, only travel encrypted.
+	for _, address := range []string{e.Authorize, e.Token} {
+		if !strings.HasPrefix(address, "https://") {
+			return e, fmt.Errorf("%s gives an address that is not https: %q", at, address)
+		}
+	}
+	e.until = time.Now().Add(time.Hour)
+	s.mu.Lock()
+	s.found[issuer] = e
+	s.mu.Unlock()
+	return e, nil
+}
+
+// exchange swaps the code that a person came back with for what the provider
+// says of them.
+func (s *Social) exchange(
+	ctx context.Context,
+	to endpoints,
+	form url.Values,
+	nonce string,
+) (Claims, error) {
+	r, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		to.Token,
+		strings.NewReader(form.Encode()),
+	)
+	if err != nil {
+		return nil, err
+	}
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	var answer struct {
+		IDToken string `json:"id_token"`
+	}
+	if err := s.call(r, &answer); err != nil {
+		return nil, err
+	}
+	return check(answer.IDToken, to.Issuer, form.Get("client_id"), nonce)
+}
+
+// check reads a token. Its signature is not checked, as it came straight from the
+// provider over https, which already proves who sent it (OpenID Connect Core,
+// 3.1.3.7). Never use this for a token that anyone else has handled.
+func check(token, issuer, clientID, nonce string) (Claims, error) {
+	c := jwt.MapClaims{}
+	if _, _, err := jwt.NewParser().ParseUnverified(token, c); err != nil {
+		return nil, fmt.Errorf("the token cannot be read: %w", err)
+	}
+	err := jwt.NewValidator(
+		jwt.WithAudience(clientID),
+		jwt.WithExpirationRequired(),
+		jwt.WithLeeway(time.Minute),
+	).Validate(c)
+	if err != nil {
+		return nil, fmt.Errorf("the token is not valid: %w", err)
+	}
+	claims := Claims(c)
+	// Google may leave out the https://.
+	if by := claims.Text("iss"); by != issuer && "https://"+by != issuer {
+		return nil, fmt.Errorf("the token is from %q, not %q", by, issuer)
+	}
+	if nonce == "" || claims.Text("nonce") != nonce {
+		return nil, errors.New("the token is for another sign-in")
+	}
+	return claims, nil
+}
+
+// call sends a request and reads the JSON in the answer.
+func (s *Social) call(r *http.Request, into any) error {
+	r.Header.Set("Accept", "application/json")
+	resp, err := s.HTTP.Do(r)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return err
+	}
+	if resp.StatusCode != http.StatusOK {
+		// Such as invalid_client, for a wrong secret: it goes to the log.
+		var why struct {
+			Error       string `json:"error"`
+			Description string `json:"error_description"`
+		}
+		_ = json.Unmarshal(body, &why)
+		return fmt.Errorf("%s: %s %s %s", r.URL.Host, resp.Status, why.Error, why.Description)
+	}
+	if err := json.Unmarshal(body, into); err != nil {
+		return fmt.Errorf("%s: %w", r.URL.Host, err)
+	}
+	return nil
+}
