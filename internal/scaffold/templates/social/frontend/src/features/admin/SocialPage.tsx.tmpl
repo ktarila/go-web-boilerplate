@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { notifyManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, ExternalLink, KeyRound } from 'lucide-react'
 import { api, body, type Schema } from '@/api/client'
 import { fieldError } from '@/api/query-client'
@@ -42,6 +42,7 @@ export function SocialPage() {
 function ProviderCard({ provider }: { provider: Provider }) {
   // Only what has been typed, so that a live update neither loses it nor is lost.
   const [edits, setEdits] = useState<Partial<Setup>>({})
+  const queryClient = useQueryClient()
   const now: Setup = {
     enabled: provider.enabled,
     clientId: provider.clientId,
@@ -51,18 +52,32 @@ function ProviderCard({ provider }: { provider: Provider }) {
     ...edits,
   }
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: (setup: Setup) =>
       api.PUT('/api/v1/admin/social/{provider}', {
         params: { path: { provider: provider.id } },
-        body: now,
+        body: setup,
       }),
-    onSuccess: () => {
-      setEdits({})
+    onSuccess: (_, saved) => {
+      // Shown at once: until it is asked for again, the form would have what was there before.
+      const { secret, ...shown } = saved
+      queryClient.setQueryData<Provider[]>(['social_providers', 'all'], (list) =>
+        list?.map((p) =>
+          p.id === provider.id ? { ...p, ...shown, secret: secret ? 'saved' : p.secret } : p,
+        ),
+      )
+      // Once the page has them. What was typed in the meantime is still to be saved.
+      notifyManager.schedule(() => {
+        setEdits((typed) =>
+          Object.fromEntries(
+            Object.entries(typed).filter(([field, value]) => value !== saved[field as keyof Setup]),
+          ),
+        )
+      })
       toast('Saved.')
     },
   })
   const edit = (change: Partial<Setup>): void => {
-    setEdits({ ...edits, ...change })
+    setEdits((typed) => ({ ...typed, ...change }))
   }
   const { name } = provider
   return (
@@ -89,7 +104,7 @@ function ProviderCard({ provider }: { provider: Provider }) {
         className="flex flex-col gap-5"
         onSubmit={(e) => {
           e.preventDefault()
-          save.mutate()
+          save.mutate(now)
         }}
       >
         <CallbackUrl name={name} url={provider.callbackUrl} />
@@ -105,8 +120,8 @@ function ProviderCard({ provider }: { provider: Provider }) {
         />
         {provider.secret === 'unreadable' && (
           <Alert tone="error">
-            The saved secret can no longer be read, as the server’s encryption key has changed. Enter
-            it again.
+            The saved secret can no longer be read, as the server’s encryption key has changed.
+            Enter it again.
           </Alert>
         )}
         <TextField

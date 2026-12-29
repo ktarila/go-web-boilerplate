@@ -68,6 +68,7 @@ func socialEdits(module string) []Edit {
 		menu    = "frontend/src/components/layout/menu.ts"
 		signIn  = "frontend/src/features/sign-in/SignInPage.tsx"
 		account = "frontend/src/features/account/AccountPage.tsx"
+		theme   = "frontend/src/styles/theme.css"
 		dev     = "development-only-not-an-encryption-key-development-only"
 	)
 	pkg := func(name string) string { return "\t\"" + module + "/internal/" + name + "\"\n" }
@@ -166,12 +167,57 @@ func socialEdits(module string) []Edit {
 			"      { to: '/admin/jobs',",
 			"      { to: '/admin/social', needs: 'listSocialProviders', label: 'Social logins', icon: KeyRound },\n",
 		),
+		// What Google and Microsoft say their buttons look like. No line that is looked for
+		// has a colour or a size in it, as those are changed when a project is rebranded.
+		before(theme, "@theme inline {\n", `/* The buttons of Google and Microsoft, whose rules these are: not to be rebranded. */
+:root {
+  --c-google: #ffffff;
+  --c-google-line: #747775;
+  --c-google-text: #1f1f1f;
+  --c-microsoft: #ffffff;
+  --c-microsoft-line: #8c8c8c;
+  --c-microsoft-text: #5e5e5e;
+}
+
+.dark {
+  --c-google: #131314;
+  --c-google-line: #8e918f;
+  --c-google-text: #e3e3e3;
+  --c-microsoft: #2f2f2f;
+  --c-microsoft-line: #2f2f2f;
+  --c-microsoft-text: #ffffff;
+}
+
+`),
+		after(theme, "  --color-on-ink: var(--c-on-ink);\n", `
+  --color-google: var(--c-google);
+  --color-google-line: var(--c-google-line);
+  --color-google-text: var(--c-google-text);
+  --color-microsoft: var(--c-microsoft);
+  --color-microsoft-line: var(--c-microsoft-line);
+  --color-microsoft-text: var(--c-microsoft-text);
+  --font-google: 'Google Sans', 'Instrument Sans Variable', sans-serif;
+  --font-microsoft: 'Segoe UI', 'Instrument Sans Variable', sans-serif;
+`),
+		before(theme, "@layer base {\n", `/* Downloaded only where a button is in it. */
+@font-face {
+  font-family: 'Google Sans';
+  font-weight: 500;
+  font-display: swap;
+  src: url('../features/sign-in/brands/google-sans.woff2') format('woff2');
+}
+
+`),
 		after(
 			signIn,
 			"import { SignInTitle } from './SignInLayout'\n",
 			"import { SocialRefusal, SocialSignIn } from './SocialSignIn'\n",
 		),
-		after(signIn, "      <SignInTitle title=\"Sign in\" />\n", "      <SocialRefusal />\n"),
+		after(
+			signIn,
+			"      <SignInTitle title=\"Sign in\" />\n",
+			"      {!signIn.error && <SocialRefusal />}\n",
+		),
 		after(signIn, "      </form>\n", "      <SocialSignIn to={to} />\n"),
 		after(
 			account,

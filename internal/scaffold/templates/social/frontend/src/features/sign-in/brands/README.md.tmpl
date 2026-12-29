@@ -1,0 +1,20 @@
+# brands
+
+The marks that a provider requires on its sign-in button. They are used by `SocialSignIn.tsx`, and are not to be changed: neither
+company allows its logo to be recoloured, redrawn, or stretched.
+
+|                    |                                                                                                                  |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `google.png`       | the G of Google's own button, at four times its size of 20 px                                                    |
+| `google-sans.woff2` | Google Sans Medium, the font that Google requires, under the SIL Open Font License in `google-sans-OFL.txt`      |
+| `microsoft.svg`    | Microsoft's symbol, as published. Its font, Segoe UI, is part of Windows and may not be copied to other systems |
+
+The rules, which should be read again before the application is published:
+
+- [Google](https://developers.google.com/identity/branding-guidelines): a white, or in the dark theme a black, button with a border,
+  at least as prominent as the others.
+- [Microsoft](https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-branding-in-apps): the symbol with "Sign in with
+  Microsoft".
+
+The colours are in `styles/theme.css`, with `google` and `microsoft` in their names. They belong to the companies, so they stay as they
+are when the application is rebranded.

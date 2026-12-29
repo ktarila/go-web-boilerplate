@@ -54,11 +54,11 @@ func TestSocialLoginsOverHTTP(t *testing.T) {
 func TestASocialLoginThatIsRefused(t *testing.T) {
 	_, b := start(t)
 	for path, want := range map[string]string{
-		"google/start?to=/app/account":               "/login?refused=off&to=%2Fapp%2Faccount",
-		"google/start?to=https://evil.example":       "/login?refused=off&to=%2Fapp",
-		"google/start?to=" + url.QueryEscape("//x"):  "/login?refused=off&to=%2Fapp",
-		"google/callback?code=x&state=y":             "/login?refused=off&to=%2Fapp",
-		"nobody/start":                               "/login?refused=off&to=%2Fapp",
+		"google/start?to=/app/account":              "/login?refused=off&to=%2Fapp%2Faccount",
+		"google/start?to=https://evil.example":      "/login?refused=off&to=%2Fapp",
+		"google/start?to=" + url.QueryEscape("//x"): "/login?refused=off&to=%2Fapp",
+		"google/callback?code=x&state=y":            "/login?refused=off&to=%2Fapp",
+		"nobody/start":                              "/login?refused=off&to=%2Fapp",
 	} {
 		resp, _ := b.do("GET", "/api/v1/auth/social/"+path, "")
 		if got := resp.Header.Get("Location"); resp.StatusCode != http.StatusSeeOther || got != want {
@@ -132,6 +132,21 @@ func TestASocialLoginThereAndBack(t *testing.T) {
 		t.Errorf("the cookie is %s", left)
 	}
 	back := path + "callback?code=x&state=" + url.QueryEscape(away.Query().Get("state"))
+
+	// A browser drops a cookie of more than 4096 bytes, and an & is the longest to write.
+	long, _ := b.do(
+		"GET",
+		path+"start?to="+url.QueryEscape("/app?"+strings.Repeat("a=1&", 900)),
+		"",
+	)
+	for _, c := range long.Cookies() {
+		if len(c.Name+c.Value) > 4096 || c.Value == "" {
+			t.Errorf("after a long address, %s has %d bytes", c.Name, len(c.Value))
+		}
+	}
+	if len(long.Cookies()) != 1 {
+		t.Errorf("after a long address, there are %d cookies", len(long.Cookies()))
+	}
 
 	b.cookie = "" // another browser, sent the address by whoever left from this one
 	resp, _ = b.do("GET", back, "")

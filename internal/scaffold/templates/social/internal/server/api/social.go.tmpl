@@ -133,6 +133,24 @@ func (h *Handlers) attemptCookie(value string) *http.Cookie {
 	return c
 }
 
+// longestAttempt is what every browser keeps: 4096 bytes, with the cookie's name.
+const longestAttempt = 4000
+
+// remembered is an attempt as its cookie has it. A browser drops a cookie that is too
+// long, and nobody could sign in, so it is the page to go on to that is dropped.
+func remembered(a social.Attempt) (string, error) {
+	b, err := json.Marshal(a)
+	if err != nil {
+		return "", err
+	}
+	value := base64.RawURLEncoding.EncodeToString(b)
+	if len(value) > longestAttempt && a.To != "/app" {
+		a.To = "/app"
+		return remembered(a)
+	}
+	return value, nil
+}
+
 // ourPage is safePath in frontend/src/auth/session.ts: anyone may write the address.
 var ourPage = regexp.MustCompile(`^/(app|admin)(/|\?|$)`)
 
@@ -146,12 +164,12 @@ func (h *Handlers) startSocialLogin(w http.ResponseWriter, r *http.Request) {
 		h.refuseSocialLogin(w, r, to, err)
 		return
 	}
-	b, err := json.Marshal(attempt)
+	value, err := remembered(attempt)
 	if err != nil {
 		h.Fail(w, r, err)
 		return
 	}
-	http.SetCookie(w, h.attemptCookie(base64.RawURLEncoding.EncodeToString(b)))
+	http.SetCookie(w, h.attemptCookie(value))
 	http.Redirect(w, r, address, http.StatusSeeOther)
 }
 

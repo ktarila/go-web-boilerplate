@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router'
 import { api, body } from '@/api/client'
 import { Alert } from '@/components/ui/Alert'
 import { buttonClass } from '@/components/ui/Button'
+import google from './brands/google.png'
+import microsoft from './brands/microsoft.svg'
 
 /** Why the server sent someone back here: each Refusal in internal/social, in words. */
 const REFUSED: Record<string, string> = {
@@ -32,6 +34,44 @@ export function SocialRefusal() {
   )
 }
 
+/**
+ * How a provider wants its button to look, by its id: brands/README.md. The sizes are
+ * those of its own artwork. One that is not here has a plain button.
+ */
+const BRANDS: Record<string, { logo: string; size: number; look: string }> = {
+  google: {
+    logo: google,
+    size: 20,
+    look: 'gap-2.5 rounded-[4px] border-google-line bg-google font-google text-sm leading-5 font-medium text-google-text',
+  },
+  microsoft: {
+    logo: microsoft,
+    size: 21,
+    look: 'gap-3 border-microsoft-line bg-microsoft font-microsoft text-[15px] font-semibold text-microsoft-text',
+  },
+}
+
+/** A link, not a request: the browser itself has to go to the provider. */
+function ProviderButton({ id, name, to }: { id: string; name: string; to: string }) {
+  const brand = BRANDS[id]
+  return (
+    <a
+      href={`/api/v1/auth/social/${id}/start?to=${encodeURIComponent(to)}`}
+      className={
+        brand
+          ? `flex h-11 w-full items-center justify-center border px-3 ${brand.look}`
+          : buttonClass('outline', 'w-full sm:h-11')
+      }
+    >
+      {brand && (
+        <img src={brand.logo} alt="" width={brand.size} height={brand.size} className="shrink-0" />
+      )}
+      {/* The words that both Google and Microsoft ask for. */}
+      Sign in with {name}
+    </a>
+  )
+}
+
 /** A button for each provider an admin has turned on, and nothing if there is none. */
 export function SocialSignIn({ to }: { to: string }) {
   const { data } = useQuery({
@@ -45,14 +85,7 @@ export function SocialSignIn({ to }: { to: string }) {
         or
       </p>
       {data.map(({ id, name }) => (
-        // A link, not a request: the browser itself has to go there.
-        <a
-          key={id}
-          href={`/api/v1/auth/social/${id}/start?to=${encodeURIComponent(to)}`}
-          className={buttonClass('outline', 'w-full sm:h-11')}
-        >
-          Continue with {name}
-        </a>
+        <ProviderButton key={id} id={id} name={name} to={to} />
       ))}
     </div>
   )

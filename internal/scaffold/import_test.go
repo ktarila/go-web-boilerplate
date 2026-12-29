@@ -3,7 +3,9 @@ package scaffold
 import (
 	"go/format"
 	"os"
+	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -139,6 +141,31 @@ func TestSocialLoginsFitTheProject(t *testing.T) {
 	}
 	if err := s.writeSocialLogins(); err == nil {
 		t.Error("they could be added a second time")
+	}
+}
+
+// The colours and corners in theme.css are there to be changed.
+func TestSocialLoginsFitARebrandedProject(t *testing.T) {
+	s, err := NewStage("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if s.Has("internal/social") {
+		t.Skip("they have been added")
+	}
+	const theme = "frontend/src/styles/theme.css"
+	text, err := s.Read(theme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text = regexp.MustCompile(`#[0-9a-f]{6}`).ReplaceAllString(text, "#123456")
+	text = regexp.MustCompile(`\b\dpx;`).ReplaceAllString(text, "9px;")
+	if err := os.WriteFile(filepath.Join(s.Dir, theme), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.writeSocialLogins(); err != nil {
+		t.Fatal(err)
 	}
 }
 

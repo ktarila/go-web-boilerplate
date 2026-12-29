@@ -63,6 +63,8 @@ Auth0, Keycloak, and GitLab do. GitHub does not, for signing people in, and woul
    ```
 
 2. Add it to `Providers` in `provider.go`. The administration page and the sign-in page show it without other changes.
+   Its button is plain. If the provider has rules for its button, as Google and Microsoft do, add its logo and colours to
+   `BRANDS` in `frontend/src/features/sign-in/SocialSignIn.tsx`.
 3. Add it to the test `TestAnAccountIsMadeOnlyWhenTheAdminHasSaidSo`, and its address to `elsewhere`, which answers in its place.
 
 `Subject` has to be an ID that never changes, and `Email` an address that the provider has verified. Otherwise, a person
