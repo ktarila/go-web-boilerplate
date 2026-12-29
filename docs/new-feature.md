@@ -5,7 +5,7 @@ notice, signed-in users read it, and its author or an administrator removes it.
 
 A feature like this one can also be generated, as described in [Generating a feature](#generating-a-feature). The steps
 below explain what is generated, and how to write a feature that differs from it. The guide also describes
-[importing a file](#importing-a-file) into a feature and [making a PDF](#making-a-pdf).
+[adding a field](#changing-a-feature) later, [importing a file](#importing-a-file), and [making a PDF](#making-a-pdf).
 
 The code below has been run and can be used as it is, or adapted for another feature. For a larger feature,
 [`internal/tickets`](../internal/tickets) is a more suitable example to copy.
@@ -611,6 +611,7 @@ a record while it was being edited, the edit is refused, so that their change is
 They have to be added by hand, and the command stops if the file contains them.
 
 The generated code belongs to the project, and running the command again does not change it.
+To add a field later, see [Changing a feature](#changing-a-feature).
 
 ### Files on a record
 
@@ -631,6 +632,44 @@ day. Everyone who sees the list can download the files, and whoever may add or e
 are taken off a record, and the files of a deleted record, are removed, and the audit log shows the change.
 
 To add files to a feature that already exists, follow [`internal/files`](../internal/files/README.md).
+
+## Changing a feature
+
+`make feature` and `make import` only write a new feature or import. If the name is already in use, `make feature` lists
+what exists and changes nothing. A field is therefore added by hand. This example adds an optional `place` to the notices.
+
+**1. The migration.** If the table's own migration has not been applied anywhere, add the column there. Otherwise, write a
+new one with `make migration NAME=add_place_to_notices`, as a migration that has been applied is not run again:
+
+```sql
+-- +goose Up
+ALTER TABLE notices ADD COLUMN place text NOT NULL DEFAULT '';
+
+-- +goose Down
+ALTER TABLE notices DROP COLUMN place;
+```
+
+A required column needs a value for the records that already exist. Then run `make migrate`.
+
+**2. The queries.** In `db/queries/notices.sql`, add the column to `InsertNotice` and `UpdateNotice`, and to the search or
+sorting of `ListNotices` if it is needed there. Then run `make sqlc`.
+
+**3. The module.**
+
+- `internal/notices/notices.go`: add the field to `Notice`, `NewNotice`, and `shown`. `EditNotice` contains `NewNotice`, so
+  it needs no change.
+- `internal/notices/actions.go`: add the rule to `check`, and the value to the parameters of **both** `Post` and `Edit`.
+
+Then run `make openapi`. The handlers do not change.
+
+**4. The page.** Add the field to `EMPTY`, `typed`, and the form in `NoticeForm.tsx`, and to the columns in
+`NoticesPage.tsx`.
+
+**5. The tests.** In `internal/notices/notices_test.go`, add the field to `example` and `changed`, and check it where the
+other fields are checked, after adding and after editing. Then run `make check` and `make e2e`.
+
+The TypeScript compiler reports a field that is missing from `EMPTY` or `typed`. **The Go compiler does not report one that
+is missing from `Post`, `Edit`, or `shown`:** the form is accepted, and the field is empty. Only the test finds this.
 
 ## Importing a file
 
