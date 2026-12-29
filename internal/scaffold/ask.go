@@ -56,6 +56,11 @@ func (g Guide) Spec(name string) (Spec, error) {
 			},
 		),
 		g.text(
+			"Who edits one: nobody, author, a role, or for example: author or admin",
+			&s.Edit,
+			func() string { return s.checkEdit() },
+		),
+		g.text(
 			"Who deletes one, for good: nobody, author, a role, or for example: author or admin",
 			&s.Delete,
 			func() string { return s.checkDelete() },
@@ -142,10 +147,13 @@ func (g Guide) field(s *Spec, i int) error {
 	kind, required := "", ""
 	err := g.all(
 		g.text(label, &f.Label, func() string { return s.checkFieldLabel(i) }),
-		g.text("  Its type: "+typeNames(), &kind, func() string {
+		g.text("  Its type: "+s.typeNames(), &kind, func() string {
 			f.Type = Type(kind)
-			if !slices.Contains(Types, f.Type) {
+			if !slices.Contains(s.types(), f.Type) {
 				return "choose one of those"
+			}
+			if why := s.checkFieldType(i); why != "" {
+				return why
 			}
 			if first && f.Type != Text {
 				return "the first field has to be a text"
@@ -209,6 +217,21 @@ func (g Guide) limits(f *Field) error {
 				return checkBound(*f, f.Least)
 			}),
 			g.text("  The most it may be", &f.Most, func() string { return bad("most") }),
+		)
+	case Files:
+		return g.all(
+			g.text(
+				"  What they may be, with commas between: pictures, PDFs, spreadsheets",
+				&typed,
+				func() string {
+					f.Accept = strings.Split(strings.ReplaceAll(typed, ", ", ","), ",")
+					return checkAccept(f.Accept)
+				},
+			),
+			g.text("  How many one record may have", &f.Most, func() string {
+				return checkMostFiles(f.Most)
+			}),
+			count("  How large one may be, in megabytes", "megabytes", &f.Megabytes),
 		)
 	case Chosen:
 		return g.text(

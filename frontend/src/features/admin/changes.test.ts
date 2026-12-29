@@ -7,6 +7,13 @@ it('puts changes in words', () => {
       active: [true, false],
       designation: ['Manager', ''],
       name: [null, 'Aisha'],
+      photos: [
+        [],
+        [
+          { id: '1', name: 'a.png' },
+          { id: '2', name: 'b.png' },
+        ],
+      ],
       password_hash: ['(hidden)', '(hidden)'],
       with: 'a password',
       reason: '',
@@ -16,6 +23,7 @@ it('puts changes in words', () => {
     { name: 'active', before: 'yes', after: 'no' },
     { name: 'designation', before: 'Manager', after: 'nothing' },
     { name: 'name', before: null, after: 'Aisha' },
+    { name: 'photos', before: 'nothing', after: 'a.png, b.png' },
     { name: 'password hash', before: 'hidden', after: 'changed' },
     { name: 'with', before: null, after: 'a password' },
   ])

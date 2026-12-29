@@ -7,12 +7,13 @@ CREATE TABLE [[.Table]] (
 [[- range .Fields]]
     [[.Name]] [[.Column]],
 [[- end]]
-    created_at timestamptz NOT NULL DEFAULT now()
+    created_at timestamptz NOT NULL DEFAULT now()[[if .Edits.Can]],
+    updated_at timestamptz NOT NULL DEFAULT now()[[end]]
 );
 CREATE INDEX [[.Table]]_created_idx ON [[.Table]] (created_at DESC);
 -- Every change goes to the audit log, and open pages hear of it.
 CREATE TRIGGER [[.Table]]_audit AFTER INSERT OR UPDATE OR DELETE ON [[.Table]]
-    FOR EACH ROW EXECUTE FUNCTION app.audit('id,created_at');
+    FOR EACH ROW EXECUTE FUNCTION app.audit('id,created_at[[if .Edits.Can]],updated_at[[end]]');
 
 -- +goose Down
 DROP TABLE [[.Table]];

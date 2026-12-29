@@ -65,7 +65,7 @@ When one of these fits, run it and extend the result. Do not write by hand what 
 
 | For | Run | Then |
 |---|---|---|
-| a list, a form that adds to it, and deleting | `make feature SPEC=<file>.json` | read the migration, `make migrate`, and add what is missing |
+| a list, a form that adds and edits, deleting, and files on a record | `make feature SPEC=<file>.json` | read the migration, `make migrate`, and add what is missing |
 | reading an Excel, CSV or JSON file into a feature that exists | `make import SPEC=<file>.json` | finish the loop in `internal/<feature>/import.go`, which only logs each row |
 | PDFs, if there is no `internal/pdf` | `make add-gotenberg` | add `APP_GOTENBERG_URL` to `.env`, `make up`, and a template in `internal/pdf` |
 

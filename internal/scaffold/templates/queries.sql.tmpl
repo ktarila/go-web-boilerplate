@@ -15,11 +15,20 @@ LIMIT @lim OFFSET @off;
 -- name: Insert[[.One]] :exec
 INSERT INTO [[.Table]] (id, author_id[[range .Fields]], [[.Name]][[end]])
 VALUES (@id, @author_id[[range .Fields]], @[[.Name]][[end]]);
-[[- if .CanDelete]]
+[[- if .CanChange]]
 
 -- name: Lock[[.One]] :one
 -- For a change: nobody else can change it until this transaction ends.
 SELECT * FROM [[.Table]] WHERE id = @id FOR UPDATE;
+[[- end]]
+[[- if .Edits.Can]]
+
+-- name: Update[[.One]] :exec
+UPDATE [[.Table]]
+SET [[range .Fields]][[.Name]] = @[[.Name]], [[end]]updated_at = now()
+WHERE id = @id;
+[[- end]]
+[[- if .Deletes.Can]]
 
 -- name: Delete[[.One]] :exec
 DELETE FROM [[.Table]] WHERE id = @id;

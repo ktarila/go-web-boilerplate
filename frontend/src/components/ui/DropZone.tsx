@@ -101,6 +101,7 @@ export function DropZone({
             accept={accept}
             aria-label={label}
             aria-describedby={hint}
+            aria-invalid={problem ? true : undefined}
             disabled={disabled}
             className="sr-only"
             onChange={(e) => {

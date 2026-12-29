@@ -98,7 +98,7 @@ All the commands are listed by `make`. The following are used frequently:
 Three of the commands write code that most applications need. Each asks for what it needs to know, shows the changes, and
 writes them only after confirmation. The result is ordinary code that belongs to the project.
 
-- **`make feature`** writes a list, a form, the rules for who may use them, and their tests.
+- **`make feature`** writes a list, a form that adds and edits, files on a record, the rules for who may do what, and tests.
   [Guide](docs/new-feature.md#generating-a-feature)
 - **`make import`** writes `import.go` in a feature: a struct for a row, its validation, and an action that reads the file.
   The action logs each row until it is changed to save them. [Guide](docs/new-feature.md#importing-a-file)

@@ -4,6 +4,9 @@ import (
 	"net/http"
 
 	"[[.Module]]/internal/domain"
+[[- if .Has "files"]]
+	"[[.Module]]/internal/files"
+[[- end]]
 	"[[.Module]]/internal/[[.Package]]"
 	"[[.Module]]/internal/server/core"
 	"[[.Module]]/internal/server/route"
@@ -37,17 +40,61 @@ func (h *Handlers) [[.Routes]]() route.Table {
 				Status: http.StatusNoContent,
 			},
 		},
-[[- if .CanDelete]]
+[[- if .Edits.Can]]
+		{
+			Method: http.MethodPut,
+			Path: "/api/v1/[[.Path]]/{id}",
+			Auth: route.AuthRequired,
+			Access: []domain.Role{[[range $i, $r := .Edits.Access]][[if $i]], [[end]][[$r]][[end]]},
+			Handler: h.[[.EditOp]],
+			Doc: route.Doc{
+				OperationID: "[[.EditOp]]",
+				Summary: "Edit [[.A .OneWords]]: [[.Edits.Words]].",
+				Request: [[.Package]].Edit[[.One]]{},
+				Status: http.StatusNoContent,
+			},
+		},
+[[- end]]
+[[- if .Deletes.Can]]
 		{
 			Method: http.MethodDelete,
 			Path: "/api/v1/[[.Path]]/{id}",
 			Auth: route.AuthRequired,
-			Access: []domain.Role{[[range $i, $r := .DeleteAccess]][[if $i]], [[end]][[$r]][[end]]},
+			Access: []domain.Role{[[range $i, $r := .Deletes.Access]][[if $i]], [[end]][[$r]][[end]]},
 			Handler: h.[[.DeleteOp]],
 			Doc: route.Doc{
 				OperationID: "[[.DeleteOp]]",
-				Summary: "Delete [[.A .OneWords]]: [[.WhoDeletes]].",
+				Summary: "Delete [[.A .OneWords]]: [[.Deletes.Words]].",
 				Status: http.StatusNoContent,
+			},
+		},
+[[- end]]
+[[- range .OfType "files"]]
+		{
+			Method: http.MethodPost,
+			Path: "/api/v1/[[$.Path]]/[[.Path]]",
+			Auth: route.AuthRequired,
+			Access: []domain.Role{[[range $i, $r := $.UploadAccess]][[if $i]], [[end]][[$r]][[end]]},
+			Handler: h.upload[[$.One]][[.Go]],
+			Doc: route.Doc{
+				OperationID: "upload[[$.One]][[.Go]]",
+				Summary: "Upload [[.AcceptWords]] of at most [[.Megabytes]] MB, to give by id when [[$.A $.OneWords]] is saved.",
+				Upload: true,
+				Response: files.File{},
+			},
+		},
+[[- end]]
+[[- if .Has "files"]]
+		{
+			Method: http.MethodGet,
+			Path: "/api/v1/[[.Path]]/{id}/files/{file}",
+			Auth: route.AuthRequired,
+			Access: [[if .Everyone]]route.AnyUser[[else]][]domain.Role{[[.ViewRole]]}[[end]],
+			Handler: h.[[.FileOp]],
+			Doc: route.Doc{
+				OperationID: "[[.FileOp]]",
+				Summary: "Download a file of [[.A .OneWords]].",
+				Produces: []string{"application/octet-stream"},
 			},
 		},
 [[- end]]
@@ -64,9 +111,33 @@ func (h *Handlers) [[.CreateOp]](w http.ResponseWriter, r *http.Request) {
 		h.done(w, r, h.App.[[.Plural]].[[.CreateMethod]](r.Context(), core.Actor(r), in))
 	}
 }
-[[- if .CanDelete]]
+[[- if .Deletes.Can]]
 
 func (h *Handlers) [[.DeleteOp]](w http.ResponseWriter, r *http.Request) {
 	h.done(w, r, h.App.[[.Plural]].Delete(r.Context(), core.Actor(r), r.PathValue("id")))
+}
+[[- end]]
+[[- if .Edits.Can]]
+
+func (h *Handlers) [[.EditOp]](w http.ResponseWriter, r *http.Request) {
+	if in, ok := core.Read[ [[- .Package]].Edit[[.One]]](w, r); ok {
+		h.done(w, r, h.App.[[.Plural]].Edit(r.Context(), core.Actor(r), r.PathValue("id"), in))
+	}
+}
+[[- end]]
+[[- range .OfType "files"]]
+
+func (h *Handlers) upload[[$.One]][[.Go]](w http.ResponseWriter, r *http.Request) {
+	if name, body, ok := core.ReadFile(w, r, [[$.Package]].[[.Go]]Kind.MaxBytes); ok {
+		f, err := h.App.[[$.Plural]].Upload[[.Go]](r.Context(), core.Actor(r), name, body)
+		h.answer(w, r, f, err)
+	}
+}
+[[- end]]
+[[- if .Has "files"]]
+
+func (h *Handlers) [[.FileOp]](w http.ResponseWriter, r *http.Request) {
+	body, f, err := h.App.[[.Plural]].OpenFile(r.Context(), core.Actor(r), r.PathValue("id"), r.PathValue("file"))
+	h.sendFile(w, r, body, f, err)
 }
 [[- end]]

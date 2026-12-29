@@ -9,12 +9,27 @@ import (
 
 func Test[[.Plural]]OverHTTP(t *testing.T) {
 	const path = "/api/v1/[[.Path]]"
+[[- if not (.Has "files")]]
 	const body = `{[[range $i, $x := .Fields]][[if $i]],[[end]]"[[.JSON]]":[[.ExampleInJSON 1]][[end]]}`
+[[- end]]
 	a, b := start(t)
+[[- if .Has "files"]]
+	// The files are uploaded by whoever is signed in; someone who may not has none.
+	form := func() string {
+		upload := func(to, name, start string) string {
+			ids := `[]`
+			if resp, v := b.upload(path+to, name, start); resp.StatusCode == http.StatusOK {
+				ids = `["` + v["id"].(string) + `"]`
+			}
+			return ids
+		}
+		return `{[[range $i, $x := .Fields]][[if $i]],[[end]]"[[.JSON]]":[[if .Is "files"]]` + upload("/[[.Path]]", "[[.ExampleFile.Name]]", "[[.ExampleFile.Start]]") + `[[else]][[.ExampleInJSON 1]][[end]][[end]]}`
+	}
+[[- end]]
 	if resp, _ := b.do("GET", path, ""); resp.StatusCode != http.StatusUnauthorized {
 		t.Errorf("a visitor lists them: %s", resp.Status)
 	}
-	if resp, _ := b.do("POST", path, body); resp.StatusCode != http.StatusUnauthorized {
+	if resp, _ := b.do("POST", path, [[if .Has "files"]]form()[[else]]body[[end]]); resp.StatusCode != http.StatusUnauthorized {
 		t.Errorf("a visitor adds one: %s", resp.Status)
 	}
 	for _, c := range []struct {
@@ -31,7 +46,7 @@ func Test[[.Plural]]OverHTTP(t *testing.T) {
 		if resp, v := b.do("GET", path, ""); resp.StatusCode != c.list {
 			t.Errorf("%s lists them: %s %v", c.role, resp.Status, v)
 		}
-		if resp, v := b.do("POST", path, body); resp.StatusCode != c.add {
+		if resp, v := b.do("POST", path, [[if .Has "files"]]form()[[else]]body[[end]]); resp.StatusCode != c.add {
 			t.Errorf("%s adds one: %s %v", c.role, resp.Status, v)
 		}
 	}
@@ -40,12 +55,27 @@ func Test[[.Plural]]OverHTTP(t *testing.T) {
 	if resp, v := b.do("POST", path, `{}`); resp.StatusCode != http.StatusUnprocessableEntity {
 		t.Errorf("an empty one: %s %v", resp.Status, v)
 	}
-[[- if .CanDelete]]
-	b.do("POST", path, body)
+[[- if or .CanChange (.Has "files")]]
+	b.do("POST", path, [[if .Has "files"]]form()[[else]]body[[end]])
 	_, page := b.do("GET", path, "")
 	latest := page["items"].([]any)[0].(map[string]any)
-	resp, v := b.do("DELETE", path+"/"+latest["id"].(string), "")
-	if resp.StatusCode != [[if .CreatorDeletes]]http.StatusNoContent[[else]]http.StatusForbidden[[end]] {
+	one := path + "/" + latest["id"].(string)
+[[- end]]
+[[- if .Has "files"]][[with index (.OfType "files") 0]]
+	file := latest["[[.JSON]]"].([]any)[0].(map[string]any)["id"].(string)
+	if resp, _ := b.do("GET", one+"/files/"+file, ""); resp.StatusCode != http.StatusOK ||
+		resp.Header.Get("Content-Disposition") != "attachment; filename=[[.ExampleFile.Name]]" {
+		t.Errorf("downloading a file: %s %v", resp.Status, resp.Header)
+	}
+[[- end]][[end]]
+[[- if .Edits.Can]]
+	edited := `{"updatedAt":"` + latest["updatedAt"].(string) + `",` + [[if .Has "files"]]form()[[else]]body[[end]][1:]
+	if resp, v := b.do("PUT", one, edited); resp.StatusCode != [[if .Edits.Creator]]http.StatusNoContent[[else]]http.StatusForbidden[[end]] {
+		t.Errorf("whoever added it edits it: %s %v", resp.Status, v)
+	}
+[[- end]]
+[[- if .Deletes.Can]]
+	if resp, v := b.do("DELETE", one, ""); resp.StatusCode != [[if .Deletes.Creator]]http.StatusNoContent[[else]]http.StatusForbidden[[end]] {
 		t.Errorf("whoever added it deletes it: %s %v", resp.Status, v)
 	}
 [[- end]]

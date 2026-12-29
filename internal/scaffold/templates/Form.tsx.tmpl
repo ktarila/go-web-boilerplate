@@ -1,0 +1,170 @@
+import { useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { [[if .Edits.Can]]Pencil, [[end]]Plus } from 'lucide-react'
+import { api, type Schema } from '@/api/client'
+import { fieldError } from '@/api/query-client'
+import { Button } from '@/components/ui/Button'
+import { Dialog, DialogButtons } from '@/components/ui/Dialog'
+import { [[if .Choices]]SelectField, [[end]][[if .Has "yes or no"]]SwitchField, [[end]][[if .Has "long text"]]TextAreaField, [[end]]TextField } from '@/components/ui/Field'
+[[if .Has "files"]]import { FilesField, type Uploaded } from '@/components/ui/FilesField'
+[[end]]import { toast } from '@/components/ui/toast'
+[[- if .Choices]]
+import { [[range .Choices]][[.JSON]]Words, [[end]]options } from './words'
+[[- end]]
+
+type Form = [[if .Loose]]Omit<Schema['New[[.One]]'], [[range $i, $x := .Loose]][[if $i]] | [[end]]'[[.JSON]]'[[end]]> & {
+[[- range .RequiredChoices]]
+  /** '' until one is chosen, which the server refuses. */
+  [[.JSON]]: Schema['New[[$.One]]']['[[.JSON]]'] | ''
+[[- end]]
+[[- range .OfType "files"]]
+  [[.JSON]]: Uploaded[]
+[[- end]]
+}[[else]]Schema['New[[.One]]'][[end]]
+
+const EMPTY: Form = {
+[[- range .Fields]]
+  [[.JSON]]: [[if .Is "whole number"]]null[[else if .Is "yes or no"]]false[[else if .Is "files"]][][[else]]''[[end]],
+[[- end]]
+}
+
+[[if .Edits.Can]]const typed = (one: Schema['[[.One]]']): Form => ({
+[[- range .Fields]]
+  [[.JSON]]: one.[[.JSON]],
+[[- end]]
+})
+
+[[end]]/**
+ * The form that adds one[[if .Edits.Can]], or edits the one it is given[[end]]. The server checks it, and
+ * answers with a message for each field; fieldError puts each beside its box.
+ */
+export function [[.One]]Form({ [[if .Edits.Can]]one, [[end]]onClose }: { [[if .Edits.Can]]one?: Schema['[[.One]]']; [[end]]onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const [form, setForm] = useState[[if .Edits.Can]](one ? typed(one) : EMPTY)[[else]](EMPTY)[[end]]
+[[- if .Has "files"]]
+  // How many files are still on their way.
+  const [uploading, setUploading] = useState(0)
+  const busy = (on: boolean) => {
+    setUploading((n) => n + (on ? 1 : -1))
+  }
+[[- end]]
+  const save = useMutation({
+    mutationFn: async () => {
+      const body = [[if .Has "files"]]{
+        ...form,
+[[- range .OfType "files"]]
+        [[.JSON]]: form.[[.JSON]].map((f) => f.id),
+[[- end]]
+      }[[else]]form[[end]][[if .RequiredChoices]] as Schema['New[[.One]]'][[end]]
+[[- if .Edits.Can]]
+      if (one)
+        await api.PUT('/api/v1/[[.Path]]/{id}', {
+          params: { path: { id: one.id } },
+          body: { ...body, updatedAt: one.updatedAt },
+        })
+      else await api.POST('/api/v1/[[.Path]]', { body })
+[[- else]]
+      await api.POST('/api/v1/[[.Path]]', { body })
+[[- end]]
+    },
+    onSuccess: async () => {
+      toast('Saved.')
+      onClose()
+      await queryClient.invalidateQueries({ queryKey: ['[[.Table]]'] })
+    },
+  })
+  return (
+    <Dialog
+[[- if .Edits.Can]]
+      title={one ? 'Edit this [[.OneWords]]' : '[[.CreateMethod]] [[.OneWords]]'}
+      icon={one ? Pencil : Plus}
+[[- else]]
+      title="[[.CreateMethod]] [[.OneWords]]"
+      icon={Plus}
+[[- end]]
+      onClose={onClose}
+    >
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save.mutate()
+        }}
+      >
+[[- range .Fields]]
+[[- if .Is "choice"]]
+        <SelectField
+          label="[[.Label]]"
+          value={form.[[.JSON]]}
+          error={fieldError(save.error, '[[.JSON]]')}
+          onChange={(value) => {
+            setForm({ ...form, [[.JSON]]: value as Form['[[.JSON]]'] })
+          }}
+          options={[[if .Optional]]options([[.JSON]]Words)[[else]][{ value: '', label: 'Choose…' }, ...options([[.JSON]]Words)][[end]]}
+        />
+[[- else if .Is "yes or no"]]
+        <SwitchField
+          label="[[.Label]]"
+          checked={form.[[.JSON]]}
+          error={fieldError(save.error, '[[.JSON]]')}
+          onChange={(e) => {
+            setForm({ ...form, [[.JSON]]: e.target.checked })
+          }}
+        />
+[[- else if .Is "files"]]
+        <FilesField
+          label="[[.Label]]"
+          files={form.[[.JSON]]}
+          to="/api/v1/[[$.Path]]/[[.Path]]"
+          accept="[[.AcceptInHTML]]"
+          what="[[.AcceptWords]]"
+          most={[[.Most]]}
+          error={fieldError(save.error, '[[.JSON]]')}
+          onChange={(change) => {
+            setForm((now) => ({ ...now, [[.JSON]]: change(now.[[.JSON]]) }))
+          }}
+          onBusy={busy}
+        />
+[[- else if .Is "whole number"]]
+        <TextField
+          label="[[.Label]]"
+          type="number"
+          step={1}
+          value={form.[[.JSON]] ?? ''}
+          error={fieldError(save.error, '[[.JSON]]')}
+          onChange={(e) => {
+            const n = e.target.value
+            setForm({ ...form, [[.JSON]]: n === '' ? null : Math.trunc(Number(n)) })
+          }}
+        />
+[[- else]]
+        <[[if .Is "long text"]]TextAreaField[[else]]TextField[[end]]
+          label="[[.Label]]"
+[[- if .Is "long text"]]
+          rows={5}
+[[- else if .Is "decimal"]]
+          inputMode="decimal"
+[[- else if .Is "date"]]
+          type="date"
+[[- end]]
+          value={form.[[.JSON]]}
+          error={fieldError(save.error, '[[.JSON]]')}
+          onChange={(e) => {
+            setForm({ ...form, [[.JSON]]: e.target.value })
+          }}
+        />
+[[- end]]
+[[- end]]
+        <DialogButtons>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={save.isPending[[if .Has "files"]] || uploading > 0[[end]]}>
+            [[if .Edits.Can]]{one ? 'Save' : '[[.CreateMethod]]'}[[else]][[.CreateMethod]][[end]]
+          </Button>
+        </DialogButtons>
+      </form>
+    </Dialog>
+  )
+}

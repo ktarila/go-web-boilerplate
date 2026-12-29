@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -43,9 +45,35 @@ func start(t *testing.T) (*apptest.App, *browser) {
 
 func (b *browser) do(method, path, body string) (*http.Response, map[string]any) {
 	b.t.Helper()
+	return b.send(method, path, "", body)
+}
+
+// upload sends a file, as a form does.
+func (b *browser) upload(path, name, content string) (*http.Response, map[string]any) {
+	b.t.Helper()
+	var body strings.Builder
+	form := multipart.NewWriter(&body)
+	part, err := form.CreateFormFile("file", name)
+	if err == nil {
+		_, err = io.WriteString(part, content)
+	}
+	if err == nil {
+		err = form.Close()
+	}
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	return b.send("POST", path, form.FormDataContentType(), body.String())
+}
+
+func (b *browser) send(method, path, kind, body string) (*http.Response, map[string]any) {
+	b.t.Helper()
 	r, err := http.NewRequestWithContext(b.t.Context(), method, b.url+path, strings.NewReader(body))
 	if err != nil {
 		b.t.Fatal(err)
+	}
+	if kind != "" {
+		r.Header.Set("Content-Type", kind)
 	}
 	if b.token != "" {
 		r.Header.Set("Authorization", "Bearer "+b.token)

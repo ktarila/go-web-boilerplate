@@ -16,6 +16,9 @@ type field struct {
 	JSON string
 }
 
+// Path is the field in an address.
+func (x field) Path() string { return strings.ReplaceAll(x.Name, "_", "-") }
+
 // Optional reports whether a field may be left out.
 func (x field) Optional() bool { return x.Required != nil && !*x.Required }
 
@@ -46,6 +49,8 @@ func (x field) Column() string {
 		return "boolean NOT NULL"
 	case Date:
 		return "date" + null
+	case Files:
+		return "jsonb NOT NULL DEFAULT '[]'"
 	case Chosen:
 		return "text NOT NULL CHECK (" + x.Name + " IN (" + quoted(x.values(), "'") + "))"
 	}
@@ -96,12 +101,18 @@ func (x field) InGo() string {
 		return "int64"
 	case YesNo:
 		return "bool"
+	case Files:
+		return "[]files.File"
 	}
 	return "string"
 }
 
-// TypedInGo is the field in the form that adds one, which may leave a number out.
+// TypedInGo is the field in the form that adds one, which may leave a number out,
+// and has the ids of files that were uploaded.
 func (x field) TypedInGo() string {
+	if x.Type == Files {
+		return "[]string"
+	}
 	if x.Type == Whole {
 		return "*int64"
 	}
@@ -144,6 +155,8 @@ func (x field) Shown(row string) string {
 		return "dayText(" + value + ")"
 	case x.Type == Date:
 		return value + ".Format(time.DateOnly)"
+	case x.Type == Files:
+		return "files.Kept(" + value + ")"
 	}
 	return value
 }
@@ -161,6 +174,8 @@ func (x field) Saved(form string) string {
 		return required + "validate.DecimalOf(" + value + ")"
 	case Date:
 		return required + "validate.DayOf(" + value + ")"
+	case Files:
+		return "kept" + x.Go
 	}
 	return value
 }
@@ -224,8 +239,63 @@ func (x field) Bad() []string {
 		return []string{`"2026-02-30"`, `"tomorrow"`}
 	case Chosen:
 		return []string{`"none of these"`}
+	case Files:
+		return []string{"make([]string, " + x.Most + "+1)"}
 	case YesNo:
 		return nil
 	}
 	return []string{fmt.Sprintf(`strings.Repeat("x", %d)`, x.Max+1)}
+}
+
+// LeastFiles is how few there may be.
+func (x field) LeastFiles() int {
+	if x.Optional() {
+		return 0
+	}
+	return 1
+}
+
+func (x field) accepted() []accept {
+	return slices.DeleteFunc(slices.Clone(accepts), func(a accept) bool {
+		return !slices.Contains(x.Accept, a.name)
+	})
+}
+
+func (x field) acceptedAs(say func(accept) string, between string) string {
+	var out []string
+	for _, a := range x.accepted() {
+		out = append(out, say(a))
+	}
+	return strings.Join(out, between)
+}
+
+// AcceptInGo, AcceptInHTML and AcceptWords are what a file may be.
+func (x field) AcceptInGo() string {
+	return x.acceptedAs(func(a accept) string { return a.inGo }, " | ")
+}
+
+func (x field) AcceptInHTML() string {
+	return x.acceptedAs(func(a accept) string { return a.inHTML }, ",")
+}
+
+func (x field) AcceptWords() string {
+	return x.acceptedAs(func(a accept) string { return a.words }, " or ")
+}
+
+// ExampleFile is a file that passes, for the tests: its name, its type and how it starts.
+type ExampleFile struct{ Name, Type, Start string }
+
+// ExampleFile is one for this field.
+func (x field) ExampleFile() ExampleFile {
+	switch x.accepted()[0].name {
+	case "PDFs":
+		return ExampleFile{"example.pdf", "application/pdf", "%PDF-1.7 an example"}
+	case "spreadsheets":
+		return ExampleFile{
+			"example.xlsx",
+			"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+			`PK\x03\x04 an example`,
+		}
+	}
+	return ExampleFile{"example.gif", "image/gif", "GIF89a an example"}
 }

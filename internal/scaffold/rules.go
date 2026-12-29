@@ -27,7 +27,7 @@ func (f feature) Beneath() []field { return f.short()[min(columns, len(f.short()
 
 func (f feature) short() []field {
 	return slices.DeleteFunc(slices.Clone(f.Rest()), func(x field) bool {
-		return x.Type == LongText
+		return x.Type == LongText || x.Type == Files
 	})
 }
 
@@ -51,6 +51,9 @@ func (f feature) Choices() []field { return f.OfType(Chosen) }
 func (f feature) RequiredChoices() []field {
 	return slices.DeleteFunc(f.Choices(), field.Optional)
 }
+
+// Loose are the fields the form keeps in a type of its own, until they are sent.
+func (f feature) Loose() []field { return append(f.RequiredChoices(), f.OfType(Files)...) }
 
 // OneTitle is one of them as a person reads it: Purchase order.
 func (f feature) OneTitle() string { return strings.ToUpper(f.OneWords[:1]) + f.OneWords[1:] }
@@ -77,55 +80,112 @@ func (f feature) OptionalOf(t string) bool {
 // Everyone reports whether the whole of those signed in see the list.
 func (f feature) Everyone() bool { return f.Spec.View == everyone }
 
-// ViewRole, CreateRole and DeleteRole are roles as Go names them; DeleteRole is
-// as the spec does, or "" when only an author deletes, or nobody.
+// ViewRole and CreateRole are roles as Go names them.
 func (f feature) ViewRole() string   { return roleInGo(f.Spec.View) }
 func (f feature) CreateRole() string { return roleInGo(f.Spec.Create) }
-func (f feature) DeleteRole() string {
-	if f.Spec.Delete == nobody || f.Spec.Delete == author {
+
+// Edits and Deletes are who may change a record that is there.
+func (f feature) Edits() rule   { return rule{who: f.Spec.Edit, create: f.Spec.Create, of: f} }
+func (f feature) Deletes() rule { return rule{who: f.Spec.Delete, create: f.Spec.Create, of: f} }
+
+// CanChange reports whether there is anything for a voter to answer.
+func (f feature) CanChange() bool { return f.Edits().Can() || f.Deletes().Can() }
+
+// UploadAccess are the roles that may upload a file: whoever adds a record, or edits one.
+func (f feature) UploadAccess() []string {
+	return inGo(fewest(append([]string{f.Spec.Create}, f.Edits().roles()...)))
+}
+
+// rule is who may do something to a record: nobody, its author, a role, or both.
+type rule struct {
+	who    string // as the spec says it
+	create string // the role that adds one, which an author has to hold still
+	of     feature
+}
+
+// Can reports whether anyone may.
+func (r rule) Can() bool { return r.who != nobody && r.who != "" }
+
+// Role is the role that may, or "".
+func (r rule) Role() string {
+	if !r.Can() || r.who == author {
 		return ""
 	}
-	return strings.TrimPrefix(f.Spec.Delete, orAuthor)
+	return strings.TrimPrefix(r.who, orAuthor)
 }
 
-// DeleteRoleInGo is DeleteRole as Go names it.
-func (f feature) DeleteRoleInGo() string { return roleInGo(f.DeleteRole()) }
+// RoleInGo is Role as Go names it.
+func (r rule) RoleInGo() string { return roleInGo(r.Role()) }
 
-// CanDelete reports whether anyone can.
-func (f feature) CanDelete() bool { return f.Spec.Delete != nobody }
+// Author reports whether an author may, with their own.
+func (r rule) Author() bool { return r.who == author || strings.HasPrefix(r.who, orAuthor) }
 
-// AuthorDeletes reports whether an author can delete their own.
-func (f feature) AuthorDeletes() bool {
-	return f.Spec.Delete == author || strings.HasPrefix(f.Spec.Delete, orAuthor)
-}
+// any reports whether someone with a role may, with another's.
+func (r rule) any(role domain.Role) bool { return r.Role() != "" && holds(role, r.Role()) }
 
-// CreatorDeletes reports whether whoever added one can delete it.
-func (f feature) CreatorDeletes() bool {
-	return f.AuthorDeletes() || f.CanDelete() && holds(domain.Role(f.Spec.Create), f.DeleteRole())
-}
+// Creator reports whether whoever added one may.
+func (r rule) Creator() bool { return r.Author() || r.any(domain.Role(r.create)) }
 
-// DeleteAccess are the roles that may call the route: the voter decides which
-// record. A role that another here implies is not repeated.
-func (f feature) DeleteAccess() []string {
-	var roles []string
-	if role := f.DeleteRole(); role != "" {
-		roles = append(roles, role)
+func (r rule) roles() []string {
+	var out []string
+	if r.Author() {
+		out = append(out, r.create)
 	}
-	if f.AuthorDeletes() {
-		if len(roles) > 0 && holds(domain.Role(roles[0]), f.Spec.Create) {
-			roles = nil
+	if role := r.Role(); role != "" {
+		out = append(out, role)
+	}
+	return fewest(out)
+}
+
+// Access are the roles that may call the route: the voter decides which record.
+func (r rule) Access() []string { return inGo(r.roles()) }
+
+// Words is the rule in words.
+func (r rule) Words() string {
+	switch {
+	case !r.Can():
+		return "nobody"
+	case r.Role() == "":
+		return "its author"
+	case r.Author():
+		return "its author or " + article(r.Role())
+	}
+	return article(r.Role())
+}
+
+// By is who the browser tests sign in as to do it.
+func (r rule) By() string { return r.of.Sample(r.Role()) }
+
+// Sample reports whether the account that adds one in the browser tests may: an admin
+// who stands in for a role may do more than the role.
+func (r rule) Sample() bool { return r.Author() || r.any(domain.Role(r.of.Creator())) }
+
+// fewest leaves out a role that another of them implies.
+func fewest(roles []string) []string {
+	var out []string
+	for i, role := range roles {
+		implied := false
+		for j, other := range roles {
+			if i != j && holds(domain.Role(role), other) && (role != other || j < i) {
+				implied = true
+			}
 		}
-		if len(roles) == 0 || !holds(domain.Role(f.Spec.Create), roles[0]) {
-			roles = append([]string{f.Spec.Create}, roles...)
+		if !implied {
+			out = append(out, role)
 		}
 	}
-	for i, r := range roles {
-		roles[i] = roleInGo(r)
-	}
-	return roles
+	return out
 }
 
-// WhoSees, WhoAdds and WhoDeletes say the rules in words.
+func inGo(roles []string) []string {
+	out := make([]string, len(roles))
+	for i, role := range roles {
+		out[i] = roleInGo(role)
+	}
+	return out
+}
+
+// WhoSees and WhoAdds say the rules in words.
 func (f feature) WhoSees() string {
 	if f.Everyone() {
 		return "anyone signed in"
@@ -134,18 +194,6 @@ func (f feature) WhoSees() string {
 }
 
 func (f feature) WhoAdds() string { return article(f.Spec.Create) }
-
-func (f feature) WhoDeletes() string {
-	switch {
-	case !f.CanDelete():
-		return "nobody"
-	case f.DeleteRole() == "":
-		return "its author"
-	case f.AuthorDeletes():
-		return "its author or " + article(f.DeleteRole())
-	}
-	return article(f.DeleteRole())
-}
 
 // Sample is who the browser tests sign in as to do what a role may: its sample
 // account, or the admin's where there is none.
@@ -158,15 +206,8 @@ func (f feature) Sample(role string) string {
 	return string(domain.RoleAdmin)
 }
 
-// Creator and Deleter are who the browser tests add and delete as.
+// Creator is who the browser tests add as.
 func (f feature) Creator() string { return f.Sample(f.Spec.Create) }
-func (f feature) Deleter() string { return f.Sample(f.DeleteRole()) }
-
-// SampleDeletes reports whether the account that adds one in the browser tests can
-// delete it: an admin who stands in for a role may do more than the role.
-func (f feature) SampleDeletes() bool {
-	return f.AuthorDeletes() || f.CanDelete() && holds(domain.Role(f.Creator()), f.DeleteRole())
-}
 
 func roleInGo(role string) string { return "domain.Role" + goName(role) }
 

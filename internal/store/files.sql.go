@@ -70,6 +70,15 @@ func (q *Queries) DeleteFile(ctx context.Context, id string) error {
 	return err
 }
 
+const deleteFilesOf = `-- name: DeleteFilesOf :exec
+DELETE FROM files WHERE owner_id = $1
+`
+
+func (q *Queries) DeleteFilesOf(ctx context.Context, ownerID *string) error {
+	_, err := q.db.Exec(ctx, deleteFilesOf, ownerID)
+	return err
+}
+
 const getFile = `-- name: GetFile :one
 SELECT id, kind, owner_id, name, content_type, size, uploaded_by, created_at, attached_at FROM files WHERE id = $1
 `
@@ -135,6 +144,46 @@ func (q *Queries) KnownFiles(ctx context.Context, ids []string) ([]string, error
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFilesOf = `-- name: ListFilesOf :many
+SELECT id, kind, owner_id, name, content_type, size, uploaded_by, created_at, attached_at FROM files WHERE kind = $1 AND owner_id = $2
+`
+
+type ListFilesOfParams struct {
+	Kind    string
+	OwnerID *string
+}
+
+// A record's files of one kind.
+func (q *Queries) ListFilesOf(ctx context.Context, arg ListFilesOfParams) ([]File, error) {
+	rows, err := q.db.Query(ctx, listFilesOf, arg.Kind, arg.OwnerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []File{}
+	for rows.Next() {
+		var i File
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.OwnerID,
+			&i.Name,
+			&i.ContentType,
+			&i.Size,
+			&i.UploadedBy,
+			&i.CreatedAt,
+			&i.AttachedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

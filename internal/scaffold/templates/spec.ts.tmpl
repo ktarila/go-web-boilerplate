@@ -24,8 +24,8 @@ for (const { role, sees, adds } of PEOPLE)
 
 const row = (page: Page, name: string) => page.getByRole('row').filter({ hasText: name })
 
-test('[[.A .OneWords]] is added[[if .CanDelete]] and deleted[[end]], and open pages show it', async ({ page, browser }, info) => {
-  const name = `${info.project.name.slice(0, 1)}${Date.now().toString(36)}`.slice(-[[.First.Max]])
+test('[[.A .OneWords]] is added[[if .Edits.Can]], edited[[end]][[if .Deletes.Can]] and deleted[[end]], and open pages show it', async ({ page, browser }, info) => {
+  [[if .Edits.Can]]let[[else]]const[[end]] name = `${info.project.name.slice(0, 1)}${Date.now().toString(36)}`.slice(-[[.First.Max]])
   await signIn(page, '[[.Creator]]@example.com', PATH)
   const other = await browser.newContext()
   const watching = await other.newPage()
@@ -47,6 +47,13 @@ test('[[.A .OneWords]] is added[[if .CanDelete]] and deleted[[end]], and open pa
   await page.getByRole('option', { name: '[[.ExampleLabel]]', exact: true }).click()
 [[- else if .Is "yes or no"]]
   await form.getByLabel('[[.Label]]', { exact: true }).check()
+[[- else if .Is "files"]]
+  await form.getByLabel('[[.Label]]', { exact: true }).setInputFiles({
+    name: '[[.Path]]-[[.ExampleFile.Name]]',
+    mimeType: '[[.ExampleFile.Type]]',
+    buffer: Buffer.from('[[.ExampleFile.Start]]'),
+  })
+  await expect(form.getByRole('button', { name: 'Remove [[.Path]]-[[.ExampleFile.Name]]' })).toBeVisible()
 [[- else]]
   await form.getByLabel('[[.Label]]', { exact: true }).fill('[[.Example 1]]')
 [[- end]]
@@ -55,20 +62,51 @@ test('[[.A .OneWords]] is added[[if .CanDelete]] and deleted[[end]], and open pa
   await expect(row(page, name)).toBeVisible()
   await checkPage(page)
   await expect(row(watching, name)).toBeVisible()
-[[- if .CanDelete]]
-[[if .SampleDeletes]]
+[[- range .OfType "files"]]
+  {
+    const saved = watching.waitForEvent('download')
+    await row(watching, name).getByRole('button', { name: 'Download [[.Path]]-[[.ExampleFile.Name]]' }).click()
+    expect((await saved).suggestedFilename()).toBe('[[.Path]]-[[.ExampleFile.Name]]')
+  }
+[[- end]]
+[[- if .Edits.Can]]
+[[if .Edits.Sample]]
+  const editing = page
+[[- else]]
+  await expect(page.getByRole('button', { name: `Edit ${name}` })).toHaveCount(0)
+  const second = await browser.newContext()
+  const editing = await second.newPage()
+  await signIn(editing, '[[.Edits.By]]@example.com', PATH)
+[[- end]]
+  const before = name
+  name = `${name.slice(1)}e`
+  await editing.getByRole('button', { name: `Edit ${before}` }).click()
+  const edit = editing.getByRole('dialog')
+  await expect(edit.getByLabel('[[.First.Label]]', { exact: true })).toHaveValue(before)
+  await edit.getByLabel('[[.First.Label]]', { exact: true }).fill(name)
+  await checkPage(editing)
+  await edit.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(row(page, name)).toBeVisible()
+  await expect(row(watching, name)).toBeVisible()
+  await expect(row(watching, before)).toHaveCount(0)
+[[- if not .Edits.Sample]]
+  await second.close()
+[[- end]]
+[[- end]]
+[[- if .Deletes.Can]]
+[[if .Deletes.Sample]]
   const deleting = page
 [[- else]]
   await expect(page.getByRole('button', { name: `Delete ${name}` })).toHaveCount(0)
   const third = await browser.newContext()
   const deleting = await third.newPage()
-  await signIn(deleting, '[[.Deleter]]@example.com', PATH)
+  await signIn(deleting, '[[.Deletes.By]]@example.com', PATH)
 [[- end]]
   await deleting.getByRole('button', { name: `Delete ${name}` }).click()
   await deleting.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(row(page, name)).toHaveCount(0)
   await expect(row(watching, name)).toHaveCount(0)
-[[- if not .SampleDeletes]]
+[[- if not .Deletes.Sample]]
   await third.close()
 [[- end]]
 [[- end]]

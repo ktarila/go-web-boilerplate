@@ -31,9 +31,9 @@ type names struct {
 	Plural, One          string // PurchaseOrders, PurchaseOrder
 	Words, OneWords      string // purchase orders, purchase order
 
-	ListOp, CreateOp, DeleteOp string // the API's operations
-	CreateMethod               string // Post
-	Routes                     string // purchaseOrderRoutes
+	ListOp, CreateOp, EditOp, DeleteOp, FileOp string // the API's operations
+	CreateMethod                               string // Post
+	Routes                                     string // purchaseOrderRoutes
 }
 
 func newNames(s Spec) names {
@@ -48,7 +48,9 @@ func newNames(s Spec) names {
 		OneWords:     strings.ReplaceAll(s.Singular, "_", " "),
 		ListOp:       "list" + many,
 		CreateOp:     s.Verb + one,
+		EditOp:       "edit" + one,
 		DeleteOp:     "delete" + one,
+		FileOp:       "get" + one + "File",
 		CreateMethod: goName(s.Verb),
 		Routes:       jsonName(s.Singular) + "Routes",
 	}
@@ -70,6 +72,7 @@ type person struct {
 	Role        string // "" for an account with no roles
 	Sees        bool
 	Adds        bool
+	Edits       bool // another's
 	Deletes     bool // another's
 	HasSample   bool // db:seed makes an account with this role
 	Description string
@@ -152,10 +155,10 @@ func (f feature) files() map[string]string {
 		"routes.go":      "internal/server/api/" + f.Package + ".go",
 		"routes_test.go": "internal/server/" + f.Package + "_test.go",
 		"Page.tsx":       "frontend/src/features/" + f.Path + "/" + f.Plural + "Page.tsx",
-		"New.tsx":        "frontend/src/features/" + f.Path + "/New" + f.One + ".tsx",
+		"Form.tsx":       "frontend/src/features/" + f.Path + "/" + f.One + "Form.tsx",
 		"spec.ts":        "frontend/e2e/" + f.Path + ".spec.ts",
 	}
-	if f.CanDelete() {
+	if f.CanChange() {
 		out["voter.go"] = "internal/" + f.Package + "/voter.go"
 	}
 	if len(f.OfType(Chosen)) > 0 {
@@ -195,7 +198,7 @@ func (s *Stage) feature(spec Spec) (feature, error) {
 		p := person{Role: string(r), Description: "the " + string(r)}
 		p.Sees = spec.sees(p.Role)
 		p.Adds = holds(r, spec.Create)
-		p.Deletes = f.DeleteRole() != "" && holds(r, f.DeleteRole())
+		p.Edits, p.Deletes = f.Edits().any(r), f.Deletes().any(r)
 		p.HasSample = strings.Contains(seed, `"`+p.Role+`@example.com"`)
 		f.People = append(f.People, p)
 	}
@@ -263,6 +266,10 @@ func (s *Stage) wire(f feature) error {
 		mark = "// make feature adds " + mark + " above this line."
 		return Edit{File: file, Old: mark, New: line + "\n" + mark}
 	}
+	deps := "db"
+	if f.Has("files") {
+		deps = "db, a.Files"
+	}
 	edits := []Edit{
 		{
 			File: app,
@@ -272,7 +279,7 @@ func (s *Stage) wire(f feature) error {
 		},
 		above(app, "a field", f.Plural+" *"+f.Package+"."+f.Plural),
 		above(app, "tables", f.Package+".Tables,"),
-		above(app, "a module", "a."+f.Plural+" = "+f.Package+".New(db)"),
+		above(app, "a module", "a."+f.Plural+" = "+f.Package+".New("+deps+")"),
 		above(routes, "routes", "h."+f.Routes+"(),"),
 		above(arch, "a name", strconv.Quote(f.Package)+","),
 		above(

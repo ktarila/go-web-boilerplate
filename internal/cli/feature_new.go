@@ -20,8 +20,9 @@ func featureNewCmd(a *App) *cobra.Command {
 		Short: "Write a new feature, from its table to its page and tests",
 		Long: "Asks what the feature holds and who may do what, then shows every file it would write or\n" +
 			"change, and writes them if you agree. With --spec the answers are read from a file.\n\n" +
-			"It writes a list, a form that adds to it and, if you want, deleting. It never replaces a\n" +
-			"feature that is there already, and never applies the migration.",
+			"It writes a list, a form that adds to it and, if you want, editing, deleting and files on\n" +
+			"a record. It never replaces a feature that is there already, and never applies the\n" +
+			"migration.",
 		Example: "  app feature:new notices\n  app feature:new --spec notices.json --apply",
 		Args:    cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {

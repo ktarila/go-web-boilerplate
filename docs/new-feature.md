@@ -567,7 +567,7 @@ The Go tests should be run with `make check` or `make test-db`, as `go test ./..
 make feature NAME=notices
 ```
 
-This command asks for the fields of the feature, and for who may see, add, and delete a record. It then shows the files
+This command asks for the fields of the feature, and for who may see, add, edit, and delete a record. It then shows the files
 that would be written or changed, and writes them after confirmation. No question has a default answer. After it has run,
 the migration should be read before it is applied with `make migrate`.
 
@@ -584,20 +584,40 @@ make feature SPEC=notices.json APPLY=1   # writes it
 | `view` | `everyone` who is signed in, or a role |
 | `create` | a role |
 | `verb` | one word for adding a record, such as `post`. It names the button and the operation of the API |
-| `delete` | `nobody`, `author`, a role, or an author and a role, such as `author or admin` |
+| `edit`, `delete` | `nobody`, `author`, a role, or an author and a role, such as `author or admin` |
 | `notify` | `nobody`. Open lists are updated automatically |
-| `type` of a field | `text`, `long text`, `whole number`, `decimal`, `yes or no`, `date`, or `choice` |
+| `type` of a field | `text`, `long text`, `whole number`, `decimal`, `yes or no`, `date`, `choice`, or `files` |
 
 Each field also requires its limits, such as the maximum length of a text. An example of each type is in
 [`products.json`](../internal/scaffold/testdata/products.json). The first field has to be a required text, as it is the
 name of the record in the list.
 
-The generated feature has a list with search, sorting, and pages, a form, and tests for each role. The list has a column
-for each of the first four fields after the name, and shows the others beneath the name. Changing a record,
-workflows, notifications, background jobs, and lists in which each user sees only their own records are not generated.
+The generated feature has a list with search, sorting, and pages, a form that adds and edits, and tests for each role. The list has a column
+for each of the first four fields after the name, and shows the others beneath the name. If someone else has changed
+a record while it was being edited, the edit is refused, so that their change is not lost. Workflows, notifications, background jobs, and lists in which each user sees only their own records are not generated.
 They have to be added by hand, and the command stops if the file contains them.
 
 The generated code belongs to the project, and running the command again does not change it.
+
+### Files on a record
+
+A field of the type `files` holds one or more uploaded files:
+
+```json
+{ "name": "photos", "label": "Photos", "type": "files", "required": false, "accept": ["pictures"], "most": "3", "megabytes": 5 }
+```
+
+| Answer | Allowed values |
+|---|---|
+| `accept` | any of `pictures`, `PDFs`, and `spreadsheets`. The type is read from the content of the file, not from its name |
+| `most` | how many files a record may have, from `"1"` to `"20"` |
+| `megabytes` | the size of one file, from 1 to 25 |
+
+A file is uploaded when it is chosen, and is attached when the form is saved. A file that is not attached is removed after a
+day. Everyone who sees the list can download the files, and whoever may add or edit a record can upload them. Files that
+are taken off a record, and the files of a deleted record, are removed, and the audit log shows the change.
+
+To add files to a feature that already exists, follow [`internal/files`](../internal/files/README.md).
 
 ## Importing a file
 
@@ -625,7 +645,7 @@ make import SPEC=import.json           # shows what would change
 make import SPEC=import.json APPLY=1   # writes it
 ```
 
-`label` is the heading in the file, and the types are those in the table above. An example of each is in
+`label` is the heading in the file, and the types are those in the table above, except `files`. An example of each is in
 [`import.json`](../internal/scaffold/testdata/import.json). The command writes `internal/notices/import.go`, its test, and a
 command that reads an Excel, CSV, or JSON file:
 

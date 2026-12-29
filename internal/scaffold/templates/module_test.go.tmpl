@@ -1,3 +1,4 @@
+[[define "example"]]example([[if .Has "files"]]t, a, actor[[end]])[[end -]]
 package [[.Package]]_test
 
 import (
@@ -7,17 +8,43 @@ import (
 
 	"[[.Module]]/internal/apptest"
 	"[[.Module]]/internal/domain"
+[[- if .Has "files"]]
+	"[[.Module]]/internal/files"
+[[- end]]
 	"[[.Module]]/internal/[[.Package]]"
 )
 
-func example() [[.Package]].New[[.One]] {
+[[if .Has "files"]]// example is a form that passes, with its files uploaded by whoever sends it. Someone
+// who may not upload any gets it without.
+func example(t *testing.T, a *apptest.App, actor domain.Actor) [[.Package]].New[[.One]] {
+	t.Helper()
+	upload := func(f files.File, err error) []string {
+		if errors.Is(err, domain.ErrForbidden) {
+			return nil
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return []string{f.ID}
+	}
+	return [[.Package]].New[[.One]]{
+[[- range .Fields]]
+[[- if .Is "files"]][[$x := .ExampleFile]]
+		[[.Go]]: upload(a.[[$.Plural]].Upload[[.Go]](t.Context(), actor, "[[$x.Name]]", strings.NewReader("[[$x.Start]]"))),
+[[- else]]
+		[[.Go]]: [[.ExampleInGo 1]],
+[[- end]]
+[[- end]]
+	}
+}
+[[else]]func example() [[.Package]].New[[.One]] {
 	return [[.Package]].New[[.One]]{
 [[- range .Fields]]
 		[[.Go]]: [[.ExampleInGo 1]],
 [[- end]]
 	}
 }
-
+[[end]]
 // someone signs in with one role, or with "" none.
 func someone(a *apptest.App, name string, role domain.Role) domain.Actor {
 	var roles []domain.Role
@@ -41,7 +68,7 @@ func TestWhoAddsOneAndWhoSeesIt(t *testing.T) {
 [[- end]]
 	} {
 		actor := someone(a, "one"+string(c.role), c.role)
-		err := a.[[.Plural]].[[.CreateMethod]](ctx, actor, example())
+		err := a.[[.Plural]].[[.CreateMethod]](ctx, actor, [[template "example" .]])
 		if c.adds {
 			added++
 		}
@@ -64,7 +91,7 @@ func TestWhoAddsOneAndWhoSeesIt(t *testing.T) {
 	}
 	got := page.Items[0]
 [[- range .Fields]]
-	if [[if .Is "yes or no"]]!got.[[.Go]][[else if not (.Is "whole number")]]got.[[.Go]] != [[.ExampleInGo 1]][[else if .Optional]]got.[[.Go]] == nil || *got.[[.Go]] != [[.Example 1]][[else]]got.[[.Go]] != [[.Example 1]][[end]] {
+	if [[if .Is "yes or no"]]!got.[[.Go]][[else if .Is "files"]]len(got.[[.Go]]) != 1 || got.[[.Go]][0].Name != "[[.ExampleFile.Name]]"[[else if not (.Is "whole number")]]got.[[.Go]] != [[.ExampleInGo 1]][[else if .Optional]]got.[[.Go]] == nil || *got.[[.Go]] != [[.Example 1]][[else]]got.[[.Go]] != [[.Example 1]][[end]] {
 		t.Errorf("[[.JSON]] is %v", got.[[.Go]])
 	}
 [[- end]]
@@ -99,7 +126,7 @@ func TestWhatIsTypedIsChecked(t *testing.T) {
 		{"[[$x.JSON]]", func(in *[[$f.Package]].New[[$f.One]]) { in.[[$x.Go]] = [[.]] }},
 [[- end]][[end]]
 	} {
-		in := example()
+		in := [[template "example" .]]
 		c.spoil(&in)
 		var fields domain.FieldErrors
 		err := a.[[.Plural]].[[.CreateMethod]](ctx, actor, in)
@@ -116,11 +143,11 @@ func TestWhatIsTypedIsChecked(t *testing.T) {
 func TestTheListIsSearchedSortedAndPaged(t *testing.T) {
 	a, ctx := apptest.New(t), t.Context()
 	actor := someone(a, "author", [[.CreateRole]])
-	second := example()
+	second := [[template "example" .]]
 [[- range .Fields]][[if or (.Is "text") (.Is "choice")]]
 	second.[[.Go]] = [[.ExampleInGo 2]]
 [[- end]][[end]]
-	for _, in := range [] [[- .Package]].New[[.One]]{example(), second} {
+	for _, in := range [] [[- .Package]].New[[.One]]{[[template "example" .]], second} {
 		if err := a.[[.Plural]].[[.CreateMethod]](ctx, actor, in); err != nil {
 			t.Fatal(err)
 		}
@@ -156,22 +183,214 @@ func TestTheListIsSearchedSortedAndPaged(t *testing.T) {
 		}
 	}
 }
-[[- if .CanDelete]]
+[[- if .CanChange]]
+
+// addOne adds one of the author's.
+func addOne(t *testing.T, a *apptest.App, actor domain.Actor) [[.Package]].[[.One]] {
+	t.Helper()
+	if err := a.[[.Plural]].[[.CreateMethod]](t.Context(), actor, [[template "example" .]]); err != nil {
+		t.Fatal(err)
+	}
+	return latest(t, a)
+}
+
+func latest(t *testing.T, a *apptest.App) [[.Package]].[[.One]] {
+	t.Helper()
+	page, err := a.[[.Plural]].List(t.Context(), apptest.Admin, [[.Package]].Search{})
+	if err != nil || len(page.Items) == 0 {
+		t.Fatalf("%d there, %v", len(page.Items), err)
+	}
+	return page.Items[0]
+}
+[[- end]]
+[[- if .Edits.Can]]
+
+// Each edits one of the author's, who then edits their own.
+func TestWhoEditsOne(t *testing.T) {
+	a, ctx := apptest.New(t), t.Context()
+	author := someone(a, "author", [[.CreateRole]])
+	edit := func(actor domain.Actor, one [[.Package]].[[.One]]) error {
+		in := [[.Package]].Edit[[.One]]{New[[.One]]: changed(t, a, actor, one), UpdatedAt: one.UpdatedAt}
+		return a.[[.Plural]].Edit(ctx, actor, one.ID, in)
+	}
+	var refused *domain.RuleError
+	for _, c := range []struct {
+		role domain.Role
+		may bool
+	}{
+[[- range .People]]
+		{"[[.Role]]", [[.Edits]]},
+[[- end]]
+	} {
+		one := addOne(t, a, author)
+		err := edit(someone(a, "one"+string(c.role), c.role), one)
+		if c.may && err != nil || !c.may && !errors.As(err, &refused) {
+			t.Errorf("%q edits another's: %v", c.role, err)
+		}
+		if now := latest(t, a); (now.[[.First.Go]] != one.[[.First.Go]]) != c.may || now.Author != one.Author {
+			t.Errorf("%q left it as %+v", c.role, now)
+		}
+	}
+
+	one := addOne(t, a, author)
+	former := author
+	former.Roles = nil
+	if err := edit(former, one); !errors.As(err, &refused) {
+		t.Errorf("an author with no role any more edits their own: %v", err)
+	}
+	page, err := a.[[.Plural]].List(ctx, author, [[.Package]].Search{})
+	if err != nil || [[if .Edits.Creator]]![[end]]page.Items[0].Can.Edit {
+		t.Errorf("the author is told %+v, %v", page.Items[0].Can, err)
+	}
+	if err := edit(author, one); [[if .Edits.Creator]]err != nil[[else]]!errors.As(err, &refused)[[end]] {
+		t.Errorf("the author edits their own: %v", err)
+	}
+	missing := one
+	missing.ID = domain.NewID()
+	if err := edit(author, missing); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("one that is not there: %v", err)
+	}
+}
+
+func TestAnEditIsCheckedAndLosesNothing(t *testing.T) {
+	a, ctx := apptest.New(t), t.Context()
+	author, editor := someone(a, "author", [[.CreateRole]]), someone(a, "editor", domain.RoleAdmin)
+[[- if not .Edits.Role]]
+	editor = author
+[[- end]]
+	one := addOne(t, a, author)
+
+	var fields domain.FieldErrors
+	empty := [[.Package]].Edit[[.One]]{UpdatedAt: one.UpdatedAt}
+	if err := a.[[.Plural]].Edit(ctx, editor, one.ID, empty); !errors.As(err, &fields) || len(fields) != [[len .Required]] {
+		t.Errorf("an empty one: %v", err)
+	}
+
+	in := [[.Package]].Edit[[.One]]{New[[.One]]: changed(t, a, editor, one), UpdatedAt: one.UpdatedAt}
+	if err := a.[[.Plural]].Edit(ctx, editor, one.ID, in); err != nil {
+		t.Fatal(err)
+	}
+	now := latest(t, a)
+	if now.[[.First.Go]] != in.[[.First.Go]] || !now.CreatedAt.Equal(one.CreatedAt) || !now.UpdatedAt.After(one.UpdatedAt) {
+		t.Errorf("it is now %+v", now)
+	}
+[[- range .Rest]][[if not (or (.Is "whole number") (.Is "files"))]]
+	if now.[[.Go]] != one.[[.Go]] {
+		t.Errorf("[[.JSON]] was left alone, and is %v", now.[[.Go]])
+	}
+[[- end]][[end]]
+
+	// The form was opened before that change, so saving it would undo it.
+	var refused *domain.RuleError
+	if err := a.[[.Plural]].Edit(ctx, editor, one.ID, in); !errors.As(err, &refused) {
+		t.Errorf("an old form: %v", err)
+	}
+	if n := apptest.One[int](a, `SELECT count(*) FROM audit_log WHERE subject = '[[.Table]]' AND action = 'changed'`); n != 1 {
+		t.Errorf("the audit log has %d changes", n)
+	}
+}
+
+// changed is one as its form sends it, with another [[.First.LowerLabel]].
+func changed(t *testing.T, a *apptest.App, actor domain.Actor, one [[.Package]].[[.One]]) [[.Package]].New[[.One]] {
+	t.Helper()
+[[- if .Has "files"]]
+	ids := func(all []files.File) (out []string) {
+		for _, f := range all {
+			out = append(out, f.ID)
+		}
+		return out
+	}
+[[- end]]
+	return [[.Package]].New[[.One]]{
+		[[.First.Go]]: [[.First.ExampleInGo 2]],
+[[- range .Rest]]
+[[- if .Is "files"]]
+		[[.Go]]: ids(one.[[.Go]]),
+[[- else if and (.Is "whole number") (not .Optional)]]
+		[[.Go]]: &one.[[.Go]],
+[[- else]]
+		[[.Go]]: one.[[.Go]],
+[[- end]]
+[[- end]]
+	}
+}
+[[- end]]
+[[- if .Has "files"]]
+[[- with index (.OfType "files") 0]]
+
+func TestAFileGoesWithItsRecord(t *testing.T) {
+	a, ctx := apptest.New(t), t.Context()
+	author := someone(a, "author", [[$.CreateRole]])
+	open := func(actor domain.Actor, id, file string) error {
+		r, _, err := a.[[$.Plural]].OpenFile(ctx, actor, id, file)
+		if err == nil {
+			_ = r.Close()
+		}
+		return err
+	}
+	in := example(t, a, author)
+	for range 2 { // the second time, its files are the first one's
+		_ = a.[[$.Plural]].[[$.CreateMethod]](ctx, author, in)
+	}
+	page, err := a.[[$.Plural]].List(ctx, author, [[$.Package]].Search{})
+	if err != nil || page.Total != 1 {
+		t.Fatalf("%d have one file: %v", page.Total, err)
+	}
+	one := page.Items[0]
+	file := one.[[.Go]][0].ID
+	for _, c := range []struct {
+		role domain.Role
+		may bool
+	}{
+[[- range $.People]]
+		{"[[.Role]]", [[.Sees]]},
+[[- end]]
+	} {
+		err := open(someone(a, "one"+string(c.role), c.role), one.ID, file)
+		if c.may && err != nil || !c.may && !errors.Is(err, domain.ErrForbidden) {
+			t.Errorf("%q opens a file: %v", c.role, err)
+		}
+	}
+	if err := open(author, domain.NewID(), file); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("a file of another record: %v", err)
+	}
+	stranger := someone(a, "stranger", "")
+	if _, err := a.[[$.Plural]].Upload[[.Go]](ctx, stranger, "x", strings.NewReader("[[.ExampleFile.Start]]")); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("someone with no role uploads one: %v", err)
+	}
+	var fields domain.FieldErrors
+	if _, err := a.[[$.Plural]].Upload[[.Go]](ctx, author, "x.gif", strings.NewReader("only words")); !errors.As(err, &fields) {
+		t.Errorf("words, named as a picture: %v", err)
+	}
+[[- if and $.Edits.Can .Optional]]
+
+	edit := [[$.Package]].Edit[[$.One]]{New[[$.One]]: changed(t, a, author, one), UpdatedAt: one.UpdatedAt}
+	edit.[[.Go]] = nil
+	if err := a.[[$.Plural]].Edit(ctx, [[if $.Edits.Creator]]author[[else]]someone(a, "editor", domain.RoleAdmin)[[end]], one.ID, edit); err != nil {
+		t.Fatal(err)
+	}
+	if err := open(author, one.ID, file); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("a file that was taken off: %v", err)
+	}
+[[- end]]
+[[- if $.Deletes.Can]]
+
+	if err := a.[[$.Plural]].Delete(ctx, [[if $.Deletes.Creator]]author[[else]]someone(a, "deleter", domain.RoleAdmin)[[end]], one.ID); err != nil {
+		t.Fatal(err)
+	}
+	if n := apptest.One[int](a, `SELECT count(*) FROM files WHERE owner_id = $1`, one.ID); n != 0 {
+		t.Errorf("%d files are left of one that is gone", n)
+	}
+[[- end]]
+}
+[[- end]]
+[[- end]]
+[[- if .Deletes.Can]]
 
 // Each deletes one of the author's, who then tries their own.
 func TestWhoDeletesOne(t *testing.T) {
 	a, ctx := apptest.New(t), t.Context()
 	author := someone(a, "author", [[.CreateRole]])
-	add := func() [[.Package]].[[.One]] {
-		if err := a.[[.Plural]].[[.CreateMethod]](ctx, author, example()); err != nil {
-			t.Fatal(err)
-		}
-		page, err := a.[[.Plural]].List(ctx, author, [[.Package]].Search{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return page.Items[0]
-	}
 	var refused *domain.RuleError
 	for _, c := range []struct {
 		role domain.Role
@@ -181,23 +400,24 @@ func TestWhoDeletesOne(t *testing.T) {
 		{"[[.Role]]", [[.Deletes]]},
 [[- end]]
 	} {
-		one := add()
+		one := addOne(t, a, author)
 		err := a.[[.Plural]].Delete(ctx, someone(a, "one"+string(c.role), c.role), one.ID)
 		if c.may && err != nil || !c.may && !errors.As(err, &refused) {
 			t.Errorf("%q deletes another's: %v", c.role, err)
 		}
 	}
 
-	one := add()
+	one := addOne(t, a, author)
 	former := author
 	former.Roles = nil
 	if err := a.[[.Plural]].Delete(ctx, former, one.ID); !errors.As(err, &refused) {
 		t.Errorf("an author with no role any more deletes their own: %v", err)
 	}
-	if [[if .CreatorDeletes]]![[end]]one.Can.Delete {
-		t.Errorf("the author is told %v", one.Can)
+	page, err := a.[[.Plural]].List(ctx, author, [[.Package]].Search{})
+	if err != nil || [[if .Deletes.Creator]]![[end]]page.Items[0].Can.Delete {
+		t.Errorf("the author is told %+v, %v", page.Items[0].Can, err)
 	}
-	if err := a.[[.Plural]].Delete(ctx, author, one.ID); [[if .CreatorDeletes]]err != nil[[else]]!errors.As(err, &refused)[[end]] {
+	if err := a.[[.Plural]].Delete(ctx, author, one.ID); [[if .Deletes.Creator]]err != nil[[else]]!errors.As(err, &refused)[[end]] {
 		t.Errorf("the author deletes their own: %v", err)
 	}
 	if err := a.[[.Plural]].Delete(ctx, author, domain.NewID()); !errors.Is(err, domain.ErrNotFound) {

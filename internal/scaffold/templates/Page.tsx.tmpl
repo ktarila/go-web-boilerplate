@@ -7,26 +7,27 @@
 [[- else]]one.[[.JSON]]
 [[- end]][[end -]]
 import { useState[[if .Beneath]], type ReactNode[[end]] } from 'react'
-import { keepPreviousData, [[if .CanDelete]]useMutation, [[end]]useQuery[[if .CanDelete]], useQueryClient[[end]] } from '@tanstack/react-query'
-import { Plus[[if .CanDelete]], Trash2[[end]] } from 'lucide-react'
+import { keepPreviousData, [[if .Deletes.Can]]useMutation, [[end]]useQuery[[if .Deletes.Can]], useQueryClient[[end]] } from '@tanstack/react-query'
+import { [[if .Edits.Can]]Pencil, [[end]]Plus[[if .Deletes.Can]], Trash2[[end]] } from 'lucide-react'
 import { api, body, type Schema } from '@/api/client'
 import { Can, useCan } from '@/auth/can'
-[[- if .CanDelete]]
+[[- if .CanChange]]
 import { Action } from '@/components/ui/Action'
 [[- end]]
 import { Button } from '@/components/ui/Button'
 import { ListCard } from '@/components/ui/Card'
-[[- if .CanDelete]]
+[[- if .Deletes.Can]]
 import { Dialog, DialogButtons } from '@/components/ui/Dialog'
 [[- end]]
 [[- if .Choices]]
 import { SelectField } from '@/components/ui/Field'
 [[- end]]
-import { Loaded } from '@/components/ui/Loaded'
+[[if .Has "files"]]import { FileLinks } from '@/components/ui/FilesField'
+[[end]]import { Loaded } from '@/components/ui/Loaded'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { SearchField } from '@/components/ui/SearchField'
 import { Table, type Column } from '@/components/ui/Table'
-[[- if .CanDelete]]
+[[- if .Deletes.Can]]
 import { toast } from '@/components/ui/toast'
 [[- end]]
 import { When } from '@/components/ui/When'
@@ -35,7 +36,7 @@ import { given, useFilters } from '@/components/ui/filters'
 import { dayOf } from '@/lib/date'
 [[- end]]
 import { NotAllowed } from '@/routes/ErrorPage'
-import { New[[.One]] } from './New[[.One]]'
+import { [[.One]]Form } from './[[.One]]Form'
 [[- if .Choices]]
 import { [[range .Choices]][[.JSON]]Words, [[end]]options } from './words'
 [[- end]]
@@ -47,7 +48,10 @@ export function [[.Plural]]Page() {
   const allowed = useCan('[[.ListOp]]')
   const { get, [[if .Choices]]set, [[end]]page, size, sort } = useFilters()
   const [adding, setAdding] = useState(false)
-[[- if .CanDelete]]
+[[- if .Edits.Can]]
+  const [editing, setEditing] = useState<[[.One]] | null>(null)
+[[- end]]
+[[- if .Deletes.Can]]
   const [deleting, setDeleting] = useState<[[.One]] | null>(null)
 [[- end]]
   // One value for the key and the request, so they cannot disagree.
@@ -117,33 +121,61 @@ export function [[.Plural]]Page() {
               rowKey={(one) => one.id}
               empty="No [[.Words]] found"
               columns={columns}
-[[- if .CanDelete]]
-              actions={(one) =>
-                one.can.delete && (
-                  <Action
-                    icon={Trash2}
-                    label="Delete"
-                    on={one.[[.First.JSON]]}
-                    tone="red"
-                    onClick={() => {
-                      setDeleting(one)
-                    }}
-                  />
-                )
-              }
+[[- if .CanChange]]
+              actions={(one) => (
+                <>
+[[- if .Edits.Can]]
+                  {one.can.edit && (
+                    <Action
+                      icon={Pencil}
+                      label="Edit"
+                      on={one.[[.First.JSON]]}
+                      tone="blue"
+                      onClick={() => {
+                        setEditing(one)
+                      }}
+                    />
+                  )}
+[[- end]]
+[[- if .Deletes.Can]]
+                  {one.can.delete && (
+                    <Action
+                      icon={Trash2}
+                      label="Delete"
+                      on={one.[[.First.JSON]]}
+                      tone="red"
+                      onClick={() => {
+                        setDeleting(one)
+                      }}
+                    />
+                  )}
+[[- end]]
+                </>
+              )}
 [[- end]]
             />
           )}
         </Loaded>
       </ListCard>
       {adding && (
-        <New[[.One]]
+        <[[.One]]Form
           onClose={() => {
             setAdding(false)
           }}
         />
       )}
-[[- if .CanDelete]]
+[[- if .Edits.Can]]
+      {editing && (
+        <[[.One]]Form
+          key={editing.id}
+          one={editing}
+          onClose={() => {
+            setEditing(null)
+          }}
+        />
+      )}
+[[- end]]
+[[- if .Deletes.Can]]
       {deleting && (
         <Delete[[.One]]
           one={deleting}
@@ -174,6 +206,9 @@ const columns: Column<[[.One]]>[] = [
 [[- end]]
         </dl>
 [[- end]]
+[[- range .OfType "files"]]
+        <FileLinks files={one.[[.JSON]]} from={`/api/v1/[[$.Path]]/${one.id}/files`} />
+[[- end]]
         <div className="mt-1 text-[13px] text-fg-3">{one.author}</div>
       </>
     ),
@@ -200,7 +235,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 [[- end]]
-[[- if .CanDelete]]
+[[- if .Deletes.Can]]
 
 function Delete[[.One]]({ one, onClose }: { one: [[.One]]; onClose: () => void }) {
   const queryClient = useQueryClient()

@@ -20,3 +20,10 @@ DELETE FROM files WHERE owner_id IS NULL AND created_at < @before RETURNING id;
 -- name: KnownFiles :many
 -- Which of these ids have a row.
 SELECT id FROM files WHERE id = ANY (@ids::uuid[]);
+
+-- name: ListFilesOf :many
+-- A record's files of one kind.
+SELECT * FROM files WHERE kind = @kind AND owner_id = @owner_id;
+
+-- name: DeleteFilesOf :exec
+DELETE FROM files WHERE owner_id = @owner_id;

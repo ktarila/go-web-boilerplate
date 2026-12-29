@@ -33,7 +33,7 @@ This guide lists common Symfony concepts, their equivalents in this project, and
 | VichUploader, Flysystem | `internal/files`, `internal/storage` | [README](../internal/files/README.md) |
 | Serializer's `CsvEncoder`, PhpSpreadsheet | `internal/filereader`, and a feature's `import.go` | [README](../internal/filereader/README.md) |
 | GotenbergBundle, KnpSnappyBundle | `internal/pdf`, once `make add-gotenberg` has added it | [guide](new-feature.md#making-a-pdf) |
-| MakerBundle | `make feature` and `make import` | [guide](new-feature.md#generating-a-feature) |
+| MakerBundle, `make:crud` | `make feature` and `make import` | [guide](new-feature.md#generating-a-feature) |
 | Loggable | a Postgres trigger, read by `internal/audit` | [README](../internal/audit/README.md) |
 | NelmioApiDoc | `internal/server/apidoc` | [README](../internal/server/apidoc/README.md) |
 | Twig, AssetMapper | React and Vite, in `frontend` | [README](../frontend/README.md) |

@@ -2,7 +2,12 @@ const shown = (value: unknown): string => {
   if (value === null || value === undefined || value === '') return 'nothing'
   if (Array.isArray(value)) return value.length ? value.map(shown).join(', ') : 'nothing'
   if (typeof value === 'boolean') return value ? 'yes' : 'no'
-  return typeof value === 'string' ? value : JSON.stringify(value)
+  if (typeof value === 'string') return value
+  // A file of the record's, among others.
+  if (typeof value === 'object' && 'name' in value && typeof value.name === 'string') {
+    return value.name
+  }
+  return JSON.stringify(value)
 }
 
 export interface Change {

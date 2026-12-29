@@ -1,10 +1,7 @@
 package api
 
 import (
-	"io"
-	"mime"
 	"net/http"
-	"strconv"
 
 	"github.com/ktarila/go-web-boilerplate/internal/exports"
 	"github.com/ktarila/go-web-boilerplate/internal/files"
@@ -53,17 +50,5 @@ func (h *Handlers) myExports(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) getExportFile(w http.ResponseWriter, r *http.Request) {
 	body, f, err := h.App.Exports.Open(r.Context(), core.Actor(r), r.PathValue("id"))
-	if err != nil {
-		h.Fail(w, r, err)
-		return
-	}
-	defer func() { _ = body.Close() }()
-	w.Header().Set("Content-Type", f.ContentType)
-	w.Header().Set("Content-Length", strconv.FormatInt(f.Size, 10))
-	w.Header().Set(
-		"Content-Disposition",
-		mime.FormatMediaType("attachment", map[string]string{"filename": f.Name}),
-	)
-	w.Header().Set("Cache-Control", "private, no-store")
-	_, _ = io.Copy(w, body)
+	h.sendFile(w, r, body, f, err)
 }

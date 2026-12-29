@@ -8,6 +8,9 @@ import (
 	"github.com/shopspring/decimal"
 [[end]]
 	"[[.Module]]/internal/domain"
+[[- if .Has "files"]]
+	"[[.Module]]/internal/files"
+[[- end]]
 	"[[.Module]]/internal/postgres"
 	"[[.Module]]/internal/store"
 )
@@ -15,6 +18,9 @@ import (
 // [[.Plural]] is the module.
 type [[.Plural]] struct {
 	db *postgres.DB
+[[- if .Has "files"]]
+	files *files.Files
+[[- end]]
 }
 
 // Tables are the module's: who hears of a change, and their names in the audit log.
@@ -23,10 +29,18 @@ var Tables = []domain.Table{
 }
 
 // New makes the module.
-func New(db *postgres.DB) *[[.Plural]] {
-	return &[[.Plural]]{db: db}
+func New(db *postgres.DB[[if .Has "files"]], f *files.Files[[end]]) *[[.Plural]] {
+	return &[[.Plural]]{db: db[[if .Has "files"]], files: f[[end]]}
 }
-[[range .Choices]]
+[[range .OfType "files"]]
+// [[.Go]]Kind is what a file of [[.JSON]] may be.
+var [[.Go]]Kind = files.Kind{
+	Name: "[[$.Table]]_[[.Name]]",
+	What: "file",
+	Accept: [[.AcceptInGo]],
+	MaxBytes: [[.Megabytes]] * files.MB,
+}
+[[end]][[range .Choices]]
 // [[.Go]]Choices is what [[.JSON]] can be.
 var [[.Go]]Choices = []string{[[.ChoicesInGo]]}
 [[end]]
@@ -34,24 +48,35 @@ var [[.Go]]Choices = []string{[[.ChoicesInGo]]}
 type [[.One]] struct {
 	ID string `json:"id"`
 [[- range .Fields]]
-	[[.Go]] [[.InGo]] `json:"[[.JSON]]"[[if .Is "choice"]] enum:"[[.Enum]]"[[end]]`[[if and .Optional (ne .InGo "*int64")]] // "" for none[[end]]
+	[[.Go]] [[.InGo]] `json:"[[.JSON]]"[[if .Is "choice"]] enum:"[[.Enum]]"[[end]]`[[if and .Optional (eq .InGo "string")]] // "" for none[[end]]
 [[- end]]
 	Author string `json:"author"`
 	CreatedAt time.Time `json:"createdAt"`
-[[- if .CanDelete]]
+[[- if .Edits.Can]]
+	UpdatedAt time.Time `json:"updatedAt"`
+[[- end]]
+[[- if .CanChange]]
 	Can [[.One]]Can `json:"can"`
 [[- end]]
 }
-[[if .CanDelete]]
+[[if .CanChange]]
 // [[.One]]Can is what the person looking may do. The page shows a button only when
 // the voter would agree.
 type [[.One]]Can struct {
+[[- if .Edits.Can]]
+	Edit bool `json:"edit"`
+[[- end]]
+[[- if .Deletes.Can]]
 	Delete bool `json:"delete"`
+[[- end]]
 }
 [[end]]
 // New[[.One]] is the form that adds one.
 [[- if or (.Has "decimal") (.Has "date")]] A decimal and a date are text, so that one that
 // cannot be read is refused beside its field.
+[[- end]]
+[[- if .Has "files"]]
+// Files are uploaded first, and given here by id.
 [[- end]]
 type New[[.One]] struct {
 [[- range .Fields]]
@@ -59,7 +84,15 @@ type New[[.One]] struct {
 [[- end]]
 }
 
-// Search narrows the list. A zero field does not.
+[[if .Edits.Can]]// Edit[[.One]] is the form that edits one.
+type Edit[[.One]] struct {
+	New[[.One]]
+	// UpdatedAt is what it was when the form was opened, so that a change made since by
+	// someone else is not lost.
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+[[end]]// Search narrows the list. A zero field does not.
 type Search struct {
 	Text string `query:"search"`
 [[- range .Choices]]
@@ -76,6 +109,9 @@ func shown(row store.[[.Model]], author string) [[.One]] {
 [[- end]]
 		Author: author,
 		CreatedAt: row.CreatedAt,
+[[- if .Edits.Can]]
+		UpdatedAt: row.UpdatedAt,
+[[- end]]
 	}
 }
 [[if .OptionalOf "decimal"]]

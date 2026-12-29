@@ -9,6 +9,7 @@
   "view": "everyone",
   "create": "editor",
   "verb": "post",
+  "edit": "author",
   "delete": "author or admin",
   "notify": "nobody"
 }

@@ -52,6 +52,7 @@ func TestEveryAnswerIsNeeded(t *testing.T) {
 		"view: say":                 func(s *Spec) { s.View = "" },
 		"create: say":               func(s *Spec) { s.Create = "" },
 		"verb: say":                 func(s *Spec) { s.Verb = "" },
+		"edit: say":                 func(s *Spec) { s.Edit = "" },
 		"delete: say":               func(s *Spec) { s.Delete = "" },
 		"notify: say":               func(s *Spec) { s.Notify = "" },
 		"fields: add":               func(s *Spec) { s.Fields = nil },
@@ -63,6 +64,9 @@ func TestEveryAnswerIsNeeded(t *testing.T) {
 		"fields.3.least":            func(s *Spec) { s.Fields[3].Least = "" },
 		"fields.5.most":             func(s *Spec) { s.Fields[5].Most = "" },
 		"fields.10.choices":         func(s *Spec) { s.Fields[10].Choices = nil },
+		"fields.12.accept":          func(s *Spec) { s.Fields[12].Accept = nil },
+		"fields.12.most":            func(s *Spec) { s.Fields[12].Most = "" },
+		"fields.12.megabytes":       func(s *Spec) { s.Fields[12].Megabytes = 0 },
 	} {
 		if err := spoiled(t, "products", change); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("no %q in: %v", want, err)
@@ -70,13 +74,33 @@ func TestEveryAnswerIsNeeded(t *testing.T) {
 	}
 }
 
+// photos is a field, made one for files.
+func photos(f Field, accept, most string) Field {
+	f.Type, f.Max, f.Accept, f.Most, f.Megabytes = Files, 0, []string{accept}, most, 5
+	return f
+}
+
 func TestAnAnswerNoCodeIsWrittenForIsRefused(t *testing.T) {
 	no := false
 	for name, change := range map[string]func(*Spec){
-		"a private list":             func(s *Spec) { s.View = "author" },
-		"no such role":               func(s *Spec) { s.Create = "boss" },
-		"adds but does not see":      func(s *Spec) { s.View, s.Create = "agent", "editor" },
-		"deletes but does not see":   func(s *Spec) { s.View, s.Delete = "editor", "agent" },
+		"a private list":           func(s *Spec) { s.View = "author" },
+		"no such role":             func(s *Spec) { s.Create = "boss" },
+		"adds but does not see":    func(s *Spec) { s.View, s.Create = "agent", "editor" },
+		"deletes but does not see": func(s *Spec) { s.View, s.Delete = "editor", "agent" },
+		"edits but does not see": func(s *Spec) {
+			s.View, s.Edit = "editor", "author or agent"
+		},
+		"adding called edit": func(s *Spec) { s.Verb = "edit" },
+		"files of an unknown kind": func(s *Spec) {
+			s.Fields[1] = photos(s.Fields[1], "films", "2")
+		},
+		"too many files": func(s *Spec) {
+			s.Fields[1] = photos(s.Fields[1], "pictures", "21")
+		},
+		"files and a number in name": func(s *Spec) {
+			s.Name, s.Fields[1] = "form2", photos(s.Fields[1], "PDFs", "2")
+		},
+		"a size for a text":          func(s *Spec) { s.Fields[1].Megabytes = 2 },
 		"tells someone":              func(s *Spec) { s.Notify = "admin" },
 		"a word of Go":               func(s *Spec) { s.Name = "types_type"; s.Verb = "func" },
 		"a word of SQL":              func(s *Spec) { s.Name = "order" },
@@ -101,7 +125,7 @@ func TestAnAnswerNoCodeIsWrittenForIsRefused(t *testing.T) {
 		}
 	}
 	for _, text := range []string{
-		`{"edit": "author"}`,
+		`{"update": "author"}`,
 		`{"workflow": ["open", "closed"]}`,
 		`{"colour": "red"}`,
 		`not JSON`,
@@ -127,6 +151,8 @@ func typed(s Spec) []string {
 			out = append(out, fmt.Sprint(f.Places), f.Least, f.Most)
 		case Whole:
 			out = append(out, f.Least, f.Most)
+		case Files:
+			out = append(out, strings.Join(f.Accept, ", "), f.Most, fmt.Sprint(f.Megabytes))
 		case Chosen:
 			var all []string
 			for _, c := range f.Choices {
@@ -135,7 +161,7 @@ func typed(s Spec) []string {
 			out = append(out, strings.Join(all, ", "))
 		}
 	}
-	return append(out, "", s.View, s.Create, s.Verb, s.Delete, s.Notify)
+	return append(out, "", s.View, s.Create, s.Verb, s.Edit, s.Delete, s.Notify)
 }
 
 func guide(answers []string) Guide {
@@ -252,8 +278,10 @@ func TestTheRouteAndTheVoterAgree(t *testing.T) {
 	for _, view := range append([]string{everyone}, roles...) {
 		for _, create := range roles {
 			for _, remove := range deleters {
-				spec := fixture(t, "notices")
+				// Editing has the same answers, so each is tried there too, with another for deleting.
+				spec := fixture(t, "products")
 				spec.View, spec.Create, spec.Delete = view, create, remove
+				spec.Edit = deleters[(n+1)%len(deleters)]
 				if spec.Check() != nil {
 					continue
 				}
@@ -262,7 +290,7 @@ func TestTheRouteAndTheVoterAgree(t *testing.T) {
 					names:  newNames(spec),
 					Spec:   spec,
 					Module: "example.com/x",
-					Model:  "Notice",
+					Model:  "ShopProduct",
 				}
 				for _, given := range spec.Fields {
 					f.Fields = append(f.Fields, field{
@@ -282,22 +310,22 @@ func TestTheRouteAndTheVoterAgree(t *testing.T) {
 						}
 					}
 				}
-				for _, r := range domain.Roles {
-					voter := f.AuthorDeletes() && holds(r, create) ||
-						f.DeleteRole() != "" && holds(r, f.DeleteRole())
-					route := slices.ContainsFunc(roles, func(role string) bool {
-						return slices.Contains(f.DeleteAccess(), roleInGo(role)) && holds(r, role)
-					})
-					if voter != route {
-						t.Errorf(
-							"%s, %s, %s: for the %s the voter says %t and the route %t",
-							view,
-							create,
-							remove,
-							r,
-							voter,
-							route,
-						)
+				for _, who := range []rule{f.Edits(), f.Deletes()} {
+					for _, r := range domain.Roles {
+						voter := who.Author() && holds(r, create) || who.any(r)
+						route := slices.ContainsFunc(roles, func(role string) bool {
+							return slices.Contains(who.Access(), roleInGo(role)) && holds(r, role)
+						})
+						if voter != route {
+							t.Errorf(
+								"%q, added by the %s: for the %s the voter says %t and the route %t",
+								who.who,
+								create,
+								r,
+								voter,
+								route,
+							)
+						}
 					}
 				}
 			}
@@ -313,17 +341,17 @@ func TestTheRouteAndTheVoterAgree(t *testing.T) {
 func TestTheAdminStandsInForARoleWithNoAccount(t *testing.T) {
 	spec := fixture(t, "products") // agents add, and only an admin deletes
 	f := feature{names: newNames(spec), Spec: spec}
-	if f.Creator() != "admin" || !f.SampleDeletes() || f.CreatorDeletes() {
+	if f.Creator() != "admin" || !f.Deletes().Sample() || f.Deletes().Creator() {
 		t.Errorf(
 			"without an account: %s, %t, %t",
 			f.Creator(),
-			f.SampleDeletes(),
-			f.CreatorDeletes(),
+			f.Deletes().Sample(),
+			f.Deletes().Creator(),
 		)
 	}
 	f.People = []person{{Role: "agent", HasSample: true}}
-	if f.Creator() != "agent" || f.SampleDeletes() {
-		t.Errorf("with one: %s, %t", f.Creator(), f.SampleDeletes())
+	if f.Creator() != "agent" || f.Deletes().Sample() {
+		t.Errorf("with one: %s, %t", f.Creator(), f.Deletes().Sample())
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"io"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/shopspring/decimal"
@@ -27,7 +28,8 @@ type Spec struct {
 	View   string `json:"view"`   // who sees the list: everyone, or a role
 	Create string `json:"create"` // who adds one: a role
 	Verb   string `json:"verb"`   // what adding one is called: post
-	Delete string `json:"delete"` // who deletes one: see deleters
+	Edit   string `json:"edit"`   // who edits one: nobody, author, a role, or author or a role
+	Delete string `json:"delete"` // who deletes one: the same
 	Notify string `json:"notify"` // who is told of a change: nobody
 
 	// file marks the fields of an import, which are headings and not columns: none
@@ -43,9 +45,12 @@ type Field struct {
 	Required *bool    `json:"required"`
 	Max      int      `json:"max,omitempty"`    // characters of text
 	Least    string   `json:"least,omitempty"`  // of a number
-	Most     string   `json:"most,omitempty"`   // of a number
+	Most     string   `json:"most,omitempty"`   // of a number, or how many files
 	Places   int      `json:"places,omitempty"` // decimal places
 	Choices  []Choice `json:"choices,omitempty"`
+
+	Accept    []string `json:"accept,omitempty"`    // what a file may be: see accepts
+	Megabytes int      `json:"megabytes,omitempty"` // of one file
 }
 
 // Choice is one option of a field.
@@ -66,10 +71,19 @@ const (
 	YesNo    Type = "yes or no"
 	Date     Type = "date"
 	Chosen   Type = "choice"
+	Files    Type = "files"
 )
 
-// Types is every kind of field.
-var Types = []Type{Text, LongText, Whole, Decimal, YesNo, Date, Chosen}
+// Types is every kind of field. The last is for a feature alone: a row of an
+// imported file has none.
+var Types = []Type{Text, LongText, Whole, Decimal, YesNo, Date, Chosen, Files}
+
+func (s Spec) types() []Type {
+	if s.file {
+		return Types[:len(Types)-1]
+	}
+	return Types
+}
 
 const (
 	everyone = "everyone"
@@ -80,8 +94,8 @@ const (
 
 // unsupported are answers people may expect to give, and what to do instead.
 var unsupported = map[string]string{
-	"edit":     "a generated feature has no editing. Add an action by hand, as SetRoles is in internal/users",
-	"update":   "a generated feature has no editing. Add an action by hand, as SetRoles is in internal/users",
+	"update":   "say who edits one in edit",
+	"files":    "files are a field, of the type files",
 	"workflow": "states and approvals are not generated. Add them by hand: see internal/workflow/README.md",
 	"approval": "states and approvals are not generated. Add them by hand: see internal/workflow/README.md",
 	"states":   "states and approvals are not generated. Add them by hand: see internal/workflow/README.md",
@@ -147,6 +161,9 @@ func (s Spec) Check() error {
 	}
 	if why := checkVerb(s.Verb); why != "" {
 		p.add("verb: %s", why)
+	}
+	if why := s.checkEdit(); why != "" {
+		p.add("edit: %s", why)
 	}
 	if why := s.checkDelete(); why != "" {
 		p.add("delete: %s", why)
@@ -257,7 +274,7 @@ func checkVerb(verb string) string {
 	case !word.MatchString(verb):
 		return "use one word, in small letters"
 	case slices.Contains(
-		[]string{"list", "delete", "new", "vote", "tables", "search"},
+		[]string{"list", "edit", "delete", "new", "vote", "tables", "search"},
 		verb,
 	), taken(verb) != "":
 		return "that already means something else in the code; choose another"
@@ -265,19 +282,23 @@ func checkVerb(verb string) string {
 	return ""
 }
 
-func (s Spec) checkDelete() string {
-	switch s.Delete {
+func (s Spec) checkEdit() string   { return s.checkWho(s.Edit, "edit") }
+func (s Spec) checkDelete() string { return s.checkWho(s.Delete, "delete") }
+
+// checkWho checks the answer to who may do something to a record that is there.
+func (s Spec) checkWho(who, does string) string {
+	switch who {
 	case "":
-		return "say who deletes one: nobody, author, a role, or for example: author or admin"
+		return "say who " + does + "s one: nobody, author, a role, or for example: author or admin"
 	case nobody, author:
 		return ""
 	}
-	role := strings.TrimPrefix(s.Delete, orAuthor)
+	role := strings.TrimPrefix(who, orAuthor)
 	if why := checkRole(role); why != "" {
 		return why
 	}
 	if s.View != "" && !s.sees(role) {
-		return fmt.Sprintf("the %s does not see the list, so could not delete from it", role)
+		return fmt.Sprintf("the %s does not see the list, so could not %s one", role, does)
 	}
 	return ""
 }
@@ -310,6 +331,10 @@ func (s Spec) checkFields(p *problems) {
 		}
 		if why := s.checkFieldLabel(i); why != "" {
 			p.add("fields.%d.label (%s): %s", i, f.Name, why)
+		}
+		if why := s.checkFieldType(i); why != "" {
+			p.add("fields.%d.type (%s): %s", i, f.Name, why)
+			continue
 		}
 		f.check(p, i, i == 0 && !s.file)
 	}
@@ -353,13 +378,21 @@ func (s Spec) checkFieldLabel(i int) string {
 	return checkLabel(text)
 }
 
+func (s Spec) checkFieldType(i int) string {
+	f := s.Fields[i]
+	if !slices.Contains(s.types(), f.Type) {
+		return "choose one of " + s.typeNames()
+	}
+	// The kind of a file is kept as the table's name and the field's.
+	if f.Type == Files && strings.ContainsAny(s.Name+f.Name, "0123456789") {
+		return "with files, neither the feature's name nor the field's can have a number in it"
+	}
+	return ""
+}
+
 func (f Field) check(p *problems, i int, namesRecord bool) {
 	bad := func(what, format string, args ...any) {
 		p.add("fields.%d.%s (%s): %s", i, what, f.Name, fmt.Sprintf(format, args...))
-	}
-	if !slices.Contains(Types, f.Type) {
-		bad("type", "choose one of %s", typeNames())
-		return
 	}
 	switch {
 	case f.Type == YesNo && f.Required != nil && !*f.Required:
@@ -416,9 +449,10 @@ func (f Field) limits() []limit {
 			) {
 			add("most", "it has to be more than the least")
 		}
-	} else if f.Least != "" || f.Most != "" {
+	} else if f.Least != "" || f.Most != "" && f.Type != Files {
 		add("least", "only a number has a least and a most")
 	}
+	out = append(out, f.fileLimits()...)
 
 	if f.Type == Chosen {
 		add("choices", checkChoices(f.Choices))
@@ -426,6 +460,59 @@ func (f Field) limits() []limit {
 		add("choices", "only a choice has them")
 	}
 	return out
+}
+
+// accept is something a file may be: as a spec says it, as internal/files does, as the
+// browser does, and in words.
+type accept struct{ name, inGo, inHTML, words string }
+
+var accepts = []accept{
+	{"pictures", "files.Images", "image/png,image/jpeg,image/gif,image/webp", "a picture"},
+	{"PDFs", "files.PDF", "application/pdf", "a PDF"},
+	{"spreadsheets", "files.Sheet", ".xlsx", "a spreadsheet"},
+}
+
+func (f Field) fileLimits() []limit {
+	if f.Type != Files {
+		if len(f.Accept) > 0 || f.Megabytes != 0 {
+			return []limit{{"accept", "only files have a kind and a size"}}
+		}
+		return nil
+	}
+	return []limit{
+		{"accept", checkAccept(f.Accept)},
+		{"most", checkMostFiles(f.Most)},
+		{"megabytes", checkMegabytes(f.Megabytes)},
+	}
+}
+
+func checkAccept(all []string) string {
+	if len(all) == 0 {
+		return "say what they may be, from pictures, PDFs and spreadsheets"
+	}
+	for i, name := range all {
+		known := slices.ContainsFunc(accepts, func(a accept) bool {
+			return a.name == name
+		})
+		if !known || slices.Contains(all[:i], name) {
+			return fmt.Sprintf("%q: choose from pictures, PDFs and spreadsheets, each once", name)
+		}
+	}
+	return ""
+}
+
+func checkMostFiles(text string) string {
+	if n, err := strconv.Atoi(text); err != nil || n < 1 || n > 20 || strconv.Itoa(n) != text {
+		return `say how many one record may have, from "1" to "20"`
+	}
+	return ""
+}
+
+func checkMegabytes(n int) string {
+	if n < 1 || n > 25 {
+		return "say how large one may be, from 1 to 25 megabytes"
+	}
+	return ""
 }
 
 func checkBound(f Field, text string) string {
@@ -458,9 +545,9 @@ func checkChoices(all []Choice) string {
 	return ""
 }
 
-func typeNames() string {
-	names := make([]string, len(Types))
-	for i, t := range Types {
+func (s Spec) typeNames() string {
+	names := make([]string, len(s.types()))
+	for i, t := range s.types() {
 		names[i] = string(t)
 	}
 	return strings.Join(names, ", ")

@@ -1,10 +1,22 @@
+[[define "keep"]][[range .OfType "files"]]
+		kept[[.Go]], err := files.Keep(ctx, q, actor, [[.Go]]Kind, id, in.[[.Go]])
+		if err != nil {
+			return err
+		}
+[[- end]][[end -]]
 package [[.Package]]
 
 import (
 	"context"
+[[- if .Has "files"]]
+	"io"
+[[- end]]
 	"strings"
 
 	"[[.Module]]/internal/domain"
+[[- if .Has "files"]]
+	"[[.Module]]/internal/files"
+[[- end]]
 	"[[.Module]]/internal/store"
 	"[[.Module]]/internal/validate"
 )
@@ -38,7 +50,10 @@ func (m *[[.Plural]]) List(
 		for _, r := range rows {
 			total = r.Total
 			one := shown(r.[[.Model]], r.AuthorName)
-[[- if .CanDelete]]
+[[- if .Edits.Can]]
+			one.Can.Edit = may.Can(actor, Edit, r.[[.Model]])
+[[- end]]
+[[- if .Deletes.Can]]
 			one.Can.Delete = may.Can(actor, Delete, r.[[.Model]])
 [[- end]]
 			out = append(out, one)
@@ -54,23 +69,14 @@ func (m *[[.Plural]]) [[.CreateMethod]](ctx context.Context, actor domain.Actor,
 	if actor.UserID == "" || !actor.Is([[.CreateRole]]) {
 		return domain.ErrForbidden
 	}
-	v := validate.New()
-[[- range .Fields]]
-[[- if .Is "whole number"]]
-[[- if not .Optional]]
-	v.Given("[[.JSON]]", in.[[.Go]] != nil)
-[[- end]]
-	v.Whole("[[.JSON]]", in.[[.Go]], [[.Least]], [[.Most]])
-[[- else if not (.Is "yes or no")]]
-	v.Text("[[.JSON]]", &in.[[.Go]], [[.Rules]])
-[[- end]]
-[[- end]]
-	if err := v.Err(); err != nil {
+	if err := in.check(); err != nil {
 		return err
 	}
 	return m.db.InTx(ctx, actor, func(q *store.Queries) error {
+		id := domain.NewID()
+[[- template "keep" .]]
 		return q.Insert[[.One]](ctx, store.Insert[[.One]]Params{
-			ID: domain.NewID(),
+			ID: id,
 			AuthorID: actor.UserID,
 [[- range .Fields]]
 			[[.Go]]: [[.Saved "in"]],
@@ -78,9 +84,55 @@ func (m *[[.Plural]]) [[.CreateMethod]](ctx context.Context, actor domain.Actor,
 		})
 	})
 }
-[[- if .CanDelete]]
 
-// Delete removes one for good. For [[.WhoDeletes]].
+// check says what is wrong with what was typed, by field.
+func (in *New[[.One]]) check() error {
+	v := validate.New()
+[[- range .Fields]]
+[[- if .Is "whole number"]]
+[[- if not .Optional]]
+	v.Given("[[.JSON]]", in.[[.Go]] != nil)
+[[- end]]
+	v.Whole("[[.JSON]]", in.[[.Go]], [[.Least]], [[.Most]])
+[[- else if .Is "files"]]
+	v.Count("[[.JSON]]", len(in.[[.Go]]), [[.LeastFiles]], [[.Most]])
+[[- else if not (.Is "yes or no")]]
+	v.Text("[[.JSON]]", &in.[[.Go]], [[.Rules]])
+[[- end]]
+[[- end]]
+	return v.Err()
+}
+[[- if .Edits.Can]]
+
+// Edit changes one. For [[.Edits.Words]].
+func (m *[[.Plural]]) Edit(ctx context.Context, actor domain.Actor, id string, in Edit[[.One]]) error {
+	if err := in.check(); err != nil {
+		return err
+	}
+	return m.db.InTx(ctx, actor, func(q *store.Queries) error {
+		row, err := q.Lock[[.One]](ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := may.Check(actor, Edit, row); err != nil {
+			return err
+		}
+		if !row.UpdatedAt.Equal(in.UpdatedAt) {
+			return domain.Rule("Someone changed this while it was open. Close it, and edit it again.")
+		}
+[[- template "keep" .]]
+		return q.Update[[.One]](ctx, store.Update[[.One]]Params{
+			ID: id,
+[[- range .Fields]]
+			[[.Go]]: [[.Saved "in"]],
+[[- end]]
+		})
+	})
+}
+[[- end]]
+[[- if .Deletes.Can]]
+
+// Delete removes one for good. For [[.Deletes.Words]].
 func (m *[[.Plural]]) Delete(ctx context.Context, actor domain.Actor, id string) error {
 	return m.db.InTx(ctx, actor, func(q *store.Queries) error {
 		row, err := q.Lock[[.One]](ctx, id)
@@ -90,7 +142,37 @@ func (m *[[.Plural]]) Delete(ctx context.Context, actor domain.Actor, id string)
 		if err := may.Check(actor, Delete, row); err != nil {
 			return err
 		}
+[[- if .Has "files"]]
+		if err := files.RemoveAll(ctx, q, id); err != nil {
+			return err
+		}
+[[- end]]
 		return q.Delete[[.One]](ctx, id)
 	})
+}
+[[- end]]
+[[- range .OfType "files"]]
+
+// Upload[[.Go]] keeps a file until the form it was added to is saved. For whoever may add
+// one[[if $.Edits.Can]], or edit one[[end]].
+func (m *[[$.Plural]]) Upload[[.Go]](ctx context.Context, actor domain.Actor, name string, r io.Reader) (files.File, error) {
+	if actor.UserID == "" || !actor.HasAny([]domain.Role{[[range $i, $role := $.UploadAccess]][[if $i]], [[end]][[$role]][[end]]}) {
+		return files.File{}, domain.ErrForbidden
+	}
+	return m.files.Upload(ctx, actor, [[.Go]]Kind, name, r)
+}
+[[- end]]
+[[- if .Has "files"]]
+
+// OpenFile reads a file of one of them. For [[.WhoSees]].
+func (m *[[.Plural]]) OpenFile(ctx context.Context, actor domain.Actor, id, file string) (io.ReadCloser, files.File, error) {
+[[- if .Everyone]]
+	if actor.UserID == "" && !actor.Is(domain.RoleMember) {
+[[- else]]
+	if !actor.Is([[.ViewRole]]) {
+[[- end]]
+		return nil, files.File{}, domain.ErrForbidden
+	}
+	return m.files.OpenOf(ctx, id, file[[range .OfType "files"]], [[.Go]]Kind[[end]])
 }
 [[- end]]

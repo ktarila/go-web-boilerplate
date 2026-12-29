@@ -1,3 +1,8 @@
+[[define "votes"]]
+[[- if and .Author .Role]]own || actor.Is([[.RoleInGo]])
+[[- else if .Author]]own
+[[- else]]actor.Is([[.RoleInGo]])
+[[- end]][[end -]]
 package [[.Package]]
 
 import (
@@ -6,29 +11,46 @@ import (
 	"[[.Module]]/internal/store"
 )
 
-// Delete removes one for good.
-const Delete authz.Action = "[[.Spec.Singular]].delete"
+// What can be done to one of them.
+const (
+[[- if .Edits.Can]]
+	Edit authz.Action = "[[.Spec.Singular]].edit"
+[[- end]]
+[[- if .Deletes.Can]]
+	Delete authz.Action = "[[.Spec.Singular]].delete" // for good
+[[- end]]
+)
 
 // may asks Vote: may.Check to enforce its answer, may.Can to show it.
 var may = authz.NewVoter(Vote)
 
-// Vote answers for [[.A .OneWords]]: it is deleted by [[.WhoDeletes]].
-[[- if .AuthorDeletes]] An author
-// who may no longer add one may no longer delete theirs, as the route would refuse them.
+// Vote answers for [[.A .OneWords]]:
+//   - edited by [[.Edits.Words]]
+//   - deleted by [[.Deletes.Words]]
+[[- if or .Edits.Author .Deletes.Author]]
+//
+// An author who may no longer add one may no longer change theirs, as the route would
+// refuse them.
 [[- end]]
-func Vote(actor domain.Actor, action authz.Action, [[if .AuthorDeletes]]row[[else]]_[[end]] store.[[.Model]]) authz.Answer {
-	if action != Delete {
-		return authz.Deny("")
-	}
-[[- if and .AuthorDeletes .DeleteRole]]
+func Vote(actor domain.Actor, action authz.Action, [[if or .Edits.Author .Deletes.Author]]row[[else]]_[[end]] store.[[.Model]]) authz.Answer {
+[[- if or .Edits.Author .Deletes.Author]]
 	own := row.AuthorID == actor.UserID && actor.Is([[.CreateRole]])
-	if own || actor.Is([[.DeleteRoleInGo]]) {
-[[- else if .AuthorDeletes]]
-	if row.AuthorID == actor.UserID && actor.Is([[.CreateRole]]) {
-[[- else]]
-	if actor.Is([[.DeleteRoleInGo]]) {
 [[- end]]
-		return authz.Grant
+	switch action {
+[[- if .Edits.Can]]
+	case Edit:
+		if [[template "votes" .Edits]] {
+			return authz.Grant
+		}
+		return authz.Deny("Only [[.Edits.Words]] may edit this.")
+[[- end]]
+[[- if .Deletes.Can]]
+	case Delete:
+		if [[template "votes" .Deletes]] {
+			return authz.Grant
+		}
+		return authz.Deny("Only [[.Deletes.Words]] may delete this.")
+[[- end]]
 	}
-	return authz.Deny("Only [[.WhoDeletes]] may delete this.")
+	return authz.Deny("")
 }

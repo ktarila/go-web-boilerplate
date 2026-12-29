@@ -33,14 +33,15 @@ func jsonName(snake string) string {
 
 // columnsOfAll are what every record has, and what every list is asked with.
 var columnsOfAll = []string{
-	"id", "author", "author_id", "author_name", "created_at", "can", "total",
+	"id", "author", "author_id", "author_name", "created_at", "updated_at", "can", "total",
 	"page", "size", "sort", "search", "text", "limit", "offset", "lim", "off", "paging",
 }
 
 // typesInUse are what every module's package calls its own things, and what
 // every page imports.
 var typesInUse = []string{
-	"Search", "Tables", "New", "Delete", "Vote",
+	"Search", "Tables", "New", "Edit", "Delete", "Vote", "FileLinks", "FilesField", "Pencil",
+	"Uploaded", "Form",
 	"Action", "Button", "Can", "Column", "Detail", "Dialog", "DialogButtons", "ListCard", "Loaded",
 	"NotAllowed", "PageHeader", "Plus", "Schema", "SearchField", "SelectField", "Table", "When",
 }
@@ -159,7 +160,12 @@ func (s *Stage) freeInAPI(n names, spec Spec, p *problems) error {
 	if err := json.Unmarshal([]byte(text), &api); err != nil {
 		return fmt.Errorf("api/openapi.json: %w", err)
 	}
-	ours := []string{n.ListOp, n.CreateOp, n.DeleteOp}
+	ours := []string{n.ListOp, n.CreateOp, n.EditOp, n.DeleteOp, n.FileOp}
+	for _, f := range spec.Fields {
+		if f.Type == Files {
+			ours = append(ours, "upload"+n.One+goName(f.Name))
+		}
+	}
 	for path, methods := range api.Paths {
 		if path == "/api/v1/"+n.Path || strings.HasPrefix(path, "/api/v1/"+n.Path+"/") {
 			p.add("the API has %s already", path)
@@ -170,7 +176,13 @@ func (s *Stage) freeInAPI(n names, spec Spec, p *problems) error {
 			}
 		}
 	}
-	for _, name := range []string{n.One, "New" + n.One, n.One + "Page", n.One + "Can"} {
+	for _, name := range []string{
+		n.One,
+		"New" + n.One,
+		"Edit" + n.One,
+		n.One + "Page",
+		n.One + "Can",
+	} {
 		if _, there := api.Components.Schemas[name]; there {
 			p.add("the API has a type called %s already", name)
 		}
