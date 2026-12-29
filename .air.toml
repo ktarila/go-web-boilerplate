@@ -6,7 +6,7 @@ tmp_dir = "tmp"
 
 [build]
 cmd = "./tools/bin/sqlc generate && go build -o ./tmp/app ./cmd/app"
-full_bin = "$PWD/tmp/app serve --migrate"
+full_bin = "$PWD/tmp/app serve --migrate $ARGS"
 include_dir = ["cmd", "db", "internal"]
 include_ext = ["go", "sql", "html"]
 # internal/store is what sqlc writes: watching it would rebuild for ever.

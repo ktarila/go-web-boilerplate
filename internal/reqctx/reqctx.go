@@ -15,6 +15,7 @@ const (
 	requestIDKey
 	expiryKey
 	placeKey
+	onQueryKey
 )
 
 // WithActor returns a context carrying the signed-in actor.
@@ -59,4 +60,20 @@ func WithRequestID(ctx context.Context, id string) context.Context {
 func RequestID(ctx context.Context) string {
 	id, _ := ctx.Value(requestIDKey).(string)
 	return id
+}
+
+// OnQuery hears of a query that has ended: its name in db/queries, and how long
+// it took. BEGIN, COMMIT and the like take time too, and have the name "".
+type OnQuery func(name string, took time.Duration)
+
+// WithOnQuery returns a context whose queries are reported to fn. A handler may
+// make several at once, so fn must be safe to call from any goroutine.
+func WithOnQuery(ctx context.Context, fn OnQuery) context.Context {
+	return context.WithValue(ctx, onQueryKey, fn)
+}
+
+// QueryListener is who to tell about a query, or nil outside a web request.
+func QueryListener(ctx context.Context) OnQuery {
+	fn, _ := ctx.Value(onQueryKey).(OnQuery)
+	return fn
 }

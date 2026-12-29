@@ -32,6 +32,7 @@ func Open(ctx context.Context, url string) (*DB, error) {
 		return nil, errors.New("the database URL is not valid") // err repeats the URL
 	}
 	cfg.ConnConfig.RuntimeParams["search_path"] = "public" // see db/migrate.go
+	cfg.ConnConfig.Tracer = tracer{}
 	cfg.MaxConns = 20
 	cfg.MaxConnLifetime = 30 * time.Minute
 	cfg.MaxConnIdleTime = 5 * time.Minute

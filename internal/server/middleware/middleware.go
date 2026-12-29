@@ -11,6 +11,7 @@ import (
 	"runtime/debug"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/ktarila/go-web-boilerplate/internal/reqctx"
@@ -59,12 +60,27 @@ func Recover(logger *slog.Logger) func(http.Handler) http.Handler {
 	}
 }
 
-// RequestLog logs a line per request.
+// RequestLog logs a line per request, with how many queries it made and the time
+// they took. With --verbose, each query has a line too: never its arguments, which
+// may be somebody's personal details.
 func RequestLog(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
 			sw := &statusWriter{ResponseWriter: w}
+			id := reqctx.RequestID(r.Context())
+
+			var queries, inDatabase atomic.Int64
+			ctx := reqctx.WithOnQuery(r.Context(), func(name string, took time.Duration) {
+				inDatabase.Add(int64(took))
+				if name == "" {
+					return
+				}
+				queries.Add(1)
+				ms := float64(took.Microseconds()) / 1000
+				logger.Debug("query", "request_id", id, "name", name, "ms", ms)
+			})
+
 			defer func() {
 				status := sw.status
 				if status == 0 {
@@ -72,14 +88,16 @@ func RequestLog(logger *slog.Logger) func(http.Handler) http.Handler {
 				}
 				logger.Info(
 					"request",
-					"request_id", reqctx.RequestID(r.Context()),
+					"request_id", id,
 					"method", r.Method,
 					"path", r.URL.Path,
 					"status", status,
 					"ms", time.Since(start).Milliseconds(),
+					"queries", queries.Load(),
+					"db_ms", time.Duration(inDatabase.Load()).Milliseconds(),
 				)
 			}()
-			next.ServeHTTP(sw, r)
+			next.ServeHTTP(sw, r.WithContext(ctx))
 		})
 	}
 }

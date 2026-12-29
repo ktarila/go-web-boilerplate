@@ -42,7 +42,7 @@ This guide lists common Symfony concepts, their equivalents in this project, and
 | PHPUnit, `KernelTestCase` | `go test`, `internal/apptest` | [README](../internal/apptest/README.md) |
 | Composer | `go.mod` | |
 | Compiling the container (`cache:warmup`) | the Go compiler | |
-| The profiler | no equivalent. The log and `make psql` can be used | |
+| The profiler | the request log: the queries of each request, and their time | [README](../internal/server/middleware/README.md#the-request-log) |
 
 ## Dependency injection
 

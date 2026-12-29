@@ -10,7 +10,7 @@ next handler, so one middleware can do the work of a `kernel.request` and a `ker
 | | |
 |---|---|
 | `RequestID` | assigns an ID to the request, which is returned to the caller and logged |
-| `RequestLog` | writes one line to the log for each request |
+| `RequestLog` | writes one line to the log for each request, with the number of its queries and their time |
 | `Recover` | converts a panic into a 500 response (`kernel.exception`) |
 | `SecureHeaders` | sets the Content Security Policy and similar headers |
 
@@ -30,3 +30,15 @@ func Timed(logger *slog.Logger) func(http.Handler) http.Handler {
 
 **To add a middleware:** write it in this package, and add it to the `Chain` in `server.go`. Business rules belong in a
 module, as commands and jobs do not pass through the middleware.
+
+## The request log
+
+```
+msg=request request_id=1f0c-9a2e-77b1 method=GET path=/api/v1/users status=200 ms=41 queries=3 db_ms=29
+```
+
+A `queries` that grows with the number of rows on the page is a query inside a loop. `db_ms` also includes the time taken
+to begin and commit, which are not counted as queries.
+
+`make dev ARGS=--verbose` also writes a line for each query of a request, with its name in `db/queries`. The arguments are
+never written, as they can be personal details.
