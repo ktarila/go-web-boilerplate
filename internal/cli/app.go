@@ -80,6 +80,7 @@ func commands(a *App) []*cobra.Command {
 		auditSearchCmd(a),
 		auditExportCmd(a),
 		livePingCmd(a),
+		logsTestCmd(a),
 	}
 }
 

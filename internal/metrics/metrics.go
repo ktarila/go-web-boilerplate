@@ -12,7 +12,6 @@ import (
 	"log/slog"
 	"time"
 
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"
 	"go.opentelemetry.io/otel/metric"
@@ -44,16 +43,13 @@ type Metrics struct {
 }
 
 // Start sends the metrics once a minute until Stop, to where the standard
-// OTEL_EXPORTER_OTLP_ variables say. A service that cannot be reached is logged,
-// and never holds up the app.
+// OTEL_EXPORTER_OTLP_ variables say. A service that cannot be reached never
+// holds up the app; shipLogs in internal/cli reports it.
 func Start(ctx context.Context, version string, logger *slog.Logger) (*Metrics, error) {
 	exporter, err := otlpmetrichttp.New(ctx)
 	if err != nil {
 		return nil, err
 	}
-	otel.SetErrorHandler(
-		otel.ErrorHandlerFunc(func(err error) { logger.Warn("metrics", "error", err) }),
-	)
 	return New(ctx, sdk.NewPeriodicReader(exporter), version, logger)
 }
 
@@ -64,16 +60,7 @@ func New(
 	version string,
 	logger *slog.Logger,
 ) (*Metrics, error) {
-	about, err := resource.New(
-		ctx,
-		resource.WithAttributes(
-			attribute.String("service.name", "app"),
-			attribute.String("service.version", version),
-			// Tells this process from the others that run the app.
-			attribute.String("service.instance.id", domain.NewID()),
-		),
-		resource.WithFromEnv(), // OTEL_SERVICE_NAME and OTEL_RESOURCE_ATTRIBUTES win
-	)
+	about, err := About(ctx, version)
 	if err != nil {
 		return nil, err
 	}
@@ -102,6 +89,23 @@ func New(
 	)
 	m.check(err)
 	return m, nil
+}
+
+// instance tells this process from the others that run the app.
+var instance = domain.NewID()
+
+// About says which app, version and process something is from. The logs carry it
+// too, so that a service can put the two side by side.
+func About(ctx context.Context, version string) (*resource.Resource, error) {
+	return resource.New(
+		ctx,
+		resource.WithAttributes(
+			attribute.String("service.name", "app"),
+			attribute.String("service.version", version),
+			attribute.String("service.instance.id", instance),
+		),
+		resource.WithFromEnv(), // OTEL_SERVICE_NAME and OTEL_RESOURCE_ATTRIBUTES win
+	)
 }
 
 // Stop sends what has not been sent.

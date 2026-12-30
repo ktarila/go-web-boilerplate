@@ -35,9 +35,13 @@ func serveCmd(a *App) *cobra.Command {
 	return c
 }
 
-// logger writes to stderr: text for a person in development, JSON for a
-// machine in production.
-func (a *App) logger(cfg *config.Config) (*slog.Logger, slog.Handler) {
+// logs writes to stderr: text for a person in development, JSON for a machine in
+// production. It writes to the monitoring service too, if one is configured. Call
+// stop after everything that may still log.
+func (a *App) logs(
+	ctx context.Context,
+	cfg *config.Config,
+) (logs slog.Handler, stop func(), err error) {
 	opts := &slog.HandlerOptions{}
 	if a.verbose {
 		opts.Level = slog.LevelDebug
@@ -46,7 +50,17 @@ func (a *App) logger(cfg *config.Config) (*slog.Logger, slog.Handler) {
 	if cfg.IsProd() {
 		h = slog.NewJSONHandler(a.Err, opts)
 	}
-	return slog.New(h), h
+	h, flush, err := a.shipLogs(ctx, h, cfg)
+	if err != nil {
+		return nil, nil, err
+	}
+	return h, func() {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if err := flush(ctx); err != nil {
+			fmt.Fprintln(a.Err, "some logs were not sent:", err)
+		}
+	}, nil
 }
 
 func (a *App) serve(ctx context.Context, migrate, worker bool) error {
@@ -54,7 +68,12 @@ func (a *App) serve(ctx context.Context, migrate, worker bool) error {
 	if err != nil {
 		return err
 	}
-	logger, logs := a.logger(cfg)
+	logs, stopLogs, err := a.logs(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	defer stopLogs()
+	logger := slog.New(logs)
 
 	if migrate {
 		applied, err := db.Migrate(ctx, cfg.DatabaseURL)

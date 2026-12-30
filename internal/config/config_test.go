@@ -35,8 +35,8 @@ func TestACompleteConfigurationLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.SendMetrics {
-		t.Error("metrics are sent to nowhere")
+	if c.SendTelemetry {
+		t.Error("logs and metrics are sent to nowhere")
 	}
 	if !c.IsProd() || c.BaseURL != "https://app.example" || !c.S3.UseSSL {
 		t.Errorf("%+v", c)
@@ -65,10 +65,10 @@ func TestAnUnusableConfigurationIsRefused(t *testing.T) {
 	}
 }
 
-func TestMetricsAreSentOnlyToAnAddress(t *testing.T) {
+func TestLogsAndMetricsAreSentOnlyToAnAddress(t *testing.T) {
 	const name = "OTEL_EXPORTER_OTLP_ENDPOINT"
 	c, err := load(t, map[string]string{name: "https://otlp.example/otlp"})
-	if err != nil || !c.SendMetrics {
+	if err != nil || !c.SendTelemetry {
 		t.Errorf("not sent: %v", err)
 	}
 	if _, err := load(t, map[string]string{name: "otlp.example"}); err == nil {

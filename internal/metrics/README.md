@@ -6,7 +6,7 @@ This package counts and times what the application does, and sends the numbers t
 uses OTLP, the protocol of [OpenTelemetry](https://opentelemetry.io), which most services accept. Nothing else has to be
 installed, and another service can be used without changing the code.
 
-Nothing is measured or sent until these are set, in `.env` or in the environment:
+The [logs](#logs) go to the same service. Nothing is measured or sent until these are set, in `.env` or in the environment:
 
 ```
 OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp-gateway-prod-us-east-0.grafana.net/otlp
@@ -20,7 +20,8 @@ stack. The header is a secret. The service has to accept OTLP over HTTP, as gRPC
 The library reads the [other standard variables](https://opentelemetry.io/docs/specs/otel/protocol/exporter/) too. For
 example, `OTEL_METRIC_EXPORT_INTERVAL=10000` sends every ten seconds, which is useful when trying it.
 
-If the service cannot be reached, a warning is logged and the application continues.
+If the service cannot be reached, the application continues, and writes `logs or metrics not sent` to its own log, with the
+reason. `app logs:test` sends one line, and reports whether the service accepted it.
 
 ## What is measured
 
@@ -51,6 +52,17 @@ histogram_quantile(0.95, sum by (le, http_route) (rate(http_server_request_durat
 # The worker has stopped, or cannot keep up
 max by (queue) (app_queue_oldest_due_seconds) > 300
 ```
+
+## Logs
+
+`app serve` and `app worker` also send each line of their log, which is still written to stderr. This is done by
+`internal/cli/logs.go`. A line has its level and its fields, such as `request_id`, and the same `service.name` and
+`service.instance.id` as the metrics. The lines written with `--verbose` are only sent with that option.
+
+In Grafana, they are under Explore, in the Loki source: `{service_name="shop"}`.
+
+A log line may contain the address of a request, and the text of an error. **Personal details should not be logged**, as the
+service keeps a copy of them. An error that stops the application from starting may only be on stderr.
 
 ## Adding a metric
 

@@ -24,9 +24,9 @@ type Config struct {
 	SMTP        SMTP
 	Secret      string // signs access tokens
 	Zone        *time.Location
-	// SendMetrics is whether OTEL_EXPORTER_OTLP_ENDPOINT says where to. The library
-	// that sends them reads the OTEL_ variables itself.
-	SendMetrics bool
+	// SendTelemetry is whether OTEL_EXPORTER_OTLP_ENDPOINT says where to send logs and
+	// metrics. The library that sends them reads the OTEL_ variables itself.
+	SendTelemetry bool
 }
 
 // DevSecret is the secret in .env.example, which everyone can read.
@@ -104,9 +104,9 @@ func Load() (*Config, error) {
 			Pass: env("APP_SMTP_PASS", ""),
 			From: env("APP_SMTP_FROM", ""),
 		},
-		Secret:      env("APP_SECRET", ""),
-		Zone:        zone,
-		SendMetrics: otlp != "",
+		Secret:        env("APP_SECRET", ""),
+		Zone:          zone,
+		SendTelemetry: otlp != "",
 	}
 
 	for name, value := range map[string]string{

@@ -118,7 +118,7 @@ Several instances can run behind a load balancer, as users are identified by a s
 kept in the memory of an instance. However, each instance keeps its own count of sign-in attempts
 ([`internal/limit`](internal/limit/README.md)).
 
-To monitor it, set `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` to the values given by Grafana Cloud, or
+To send its logs and metrics to a monitoring service, set `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` to the values given by Grafana Cloud, or
 by any other service that accepts OTLP. Nothing is sent without them ([`internal/metrics`](internal/metrics/README.md)).
 
 `make backup` and `make restore` are for development, and refuse to run on other than the local services. Backups of

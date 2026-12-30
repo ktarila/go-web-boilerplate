@@ -17,7 +17,7 @@ func (a *App) SendMetrics(
 	version string,
 	logger *slog.Logger,
 ) (stop func(), err error) {
-	if !a.Config.SendMetrics {
+	if !a.Config.SendTelemetry {
 		return func() {}, nil
 	}
 	m, err := metrics.Start(ctx, version, logger)

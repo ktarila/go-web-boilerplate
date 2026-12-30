@@ -11,6 +11,7 @@ Symfony Console. Each command has its own file, which is named after the command
 | `app.go` | the list of commands, and the functions they share |
 | `style.go` | `Success`, `Ask`, and `Table`, which are similar to `SymfonyStyle` |
 | `serve.go`, `worker.go` | the commands that run until they are stopped |
+| `logs.go` | sends the logs of those two commands to a [monitoring service](../metrics/README.md#logs) |
 | `project_init.go` | `make init`, which renames a new clone. It can be deleted afterwards, with its line in `app.go` |
 | `import_new.go` | `make import`, which writes an [import](../filereader/README.md) into a feature |
 | `gotenberg_add.go` | `make add-gotenberg`, which adds PDFs |

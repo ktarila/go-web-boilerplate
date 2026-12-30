@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"log/slog"
+
 	"github.com/spf13/cobra"
 
 	"github.com/ktarila/go-web-boilerplate/internal/app"
@@ -17,7 +19,12 @@ func workerCmd(a *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			logger, _ := a.logger(cfg)
+			logs, stopLogs, err := a.logs(cmd.Context(), cfg)
+			if err != nil {
+				return err
+			}
+			defer stopLogs()
+			logger := slog.New(logs)
 			modules, err := app.Open(cmd.Context(), cfg, logger)
 			if err != nil {
 				return err

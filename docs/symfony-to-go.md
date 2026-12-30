@@ -38,7 +38,7 @@ This guide lists common Symfony concepts, their equivalents in this project, and
 | Loggable | a Postgres trigger, read by `internal/audit` | [README](../internal/audit/README.md) |
 | NelmioApiDoc | `internal/server/apidoc` | [README](../internal/server/apidoc/README.md) |
 | Twig, AssetMapper | React and Vite, in `frontend` | [README](../frontend/README.md) |
-| Monolog | `log/slog`, from Go's standard library | |
+| Monolog | `log/slog`, from Go's standard library. A handler that sends logs elsewhere: `internal/cli/logs.go` | [README](../internal/metrics/README.md#logs) |
 | PHPUnit, `KernelTestCase` | `go test`, `internal/apptest` | [README](../internal/apptest/README.md) |
 | Composer | `go.mod` | |
 | Compiling the container (`cache:warmup`) | the Go compiler | |
