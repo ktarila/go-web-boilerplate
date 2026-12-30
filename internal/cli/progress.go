@@ -2,7 +2,10 @@ package cli
 
 import (
 	"fmt"
+	"io"
 	"time"
+
+	"github.com/ktarila/go-web-boilerplate/internal/style"
 )
 
 // progress reports on work that takes a while. On a terminal it shows a spinner beside
@@ -14,7 +17,12 @@ func (a *App) progress(title string) (step func(string), done func(ok bool)) {
 	if !terminal(a.Err) {
 		return func(string) {}, func(bool) {}
 	}
+	return spin(a.Err, paint)
+}
 
+// spin is progress on a terminal. A step that comes after done is not shown, rather than
+// waiting for ever to be.
+func spin(w io.Writer, paint style.Paint) (step func(string), done func(ok bool)) {
 	steps, finished := make(chan string), make(chan bool)
 	stopped := make(chan struct{})
 	go func() {
@@ -31,7 +39,7 @@ func (a *App) progress(title string) (step func(string), done func(ok bool)) {
 				return
 			}
 			took := fmt.Sprintf("%.1fs", time.Since(since).Seconds())
-			fmt.Fprintf(a.Err, "\r\x1b[K  %s %s %s\n", mark, current, paint.Dim(took))
+			fmt.Fprintf(w, "\r\x1b[K  %s %s %s\n", mark, current, paint.Dim(took))
 		}
 		for {
 			select {
@@ -53,7 +61,7 @@ func (a *App) progress(title string) (step func(string), done func(ok bool)) {
 				}
 				frame = (frame + 1) % len(spinner)
 				fmt.Fprintf(
-					a.Err,
+					w,
 					"\r\x1b[K  %s %s %s",
 					paint.Cyan(string(spinner[frame])),
 					current,
@@ -63,8 +71,18 @@ func (a *App) progress(title string) (step func(string), done func(ok bool)) {
 		}
 	}()
 
-	return func(name string) { steps <- name }, func(ok bool) {
-		finished <- ok
-		<-stopped
+	step = func(name string) {
+		select {
+		case steps <- name:
+		case <-stopped:
+		}
 	}
+	done = func(ok bool) {
+		select {
+		case finished <- ok:
+			<-stopped
+		case <-stopped:
+		}
+	}
+	return step, done
 }

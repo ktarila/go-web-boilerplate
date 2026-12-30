@@ -150,12 +150,40 @@ func (a *App) startProject(
 	}
 	defer stage.Close()
 	var diff bytes.Buffer // without the new name, which is in almost every file
+	finished := func(bool) {}
 	if change != nil {
-		if err := a.applyPreset(ctx, stage, change, &diff); err != nil {
+		stage.Progress, finished = a.progress("Generating and checking the code, in a copy…")
+	}
+	done, err := a.changeCopy(ctx, stage, change, module, name, &diff)
+	finished(err == nil)
+	if err != nil {
+		return done, err
+	}
+	if dryRun {
+		_, err := diff.WriteTo(a.Out)
+		return done, err
+	}
+	changes, err := stage.Changes()
+	if err != nil {
+		return done, err
+	}
+	return done, stage.Apply(changes)
+}
+
+// changeCopy applies the preset, if there is one, and the new name to the copy. It writes
+// what the preset changed to diff.
+func (a *App) changeCopy(
+	ctx context.Context,
+	stage *scaffold.Stage,
+	change preset,
+	module, name string,
+	diff io.Writer,
+) (renamed, error) {
+	if change != nil {
+		if err := a.applyPreset(ctx, stage, change, diff); err != nil {
 			return renamed{}, err
 		}
 	}
-
 	for _, file := range templateOnly {
 		if stage.Has(file) {
 			if err := stage.Remove(file); err != nil {
@@ -173,15 +201,7 @@ func (a *App) startProject(
 			return done, fmt.Errorf("nothing was changed: %w", err)
 		}
 	}
-	if dryRun {
-		_, err := diff.WriteTo(a.Out)
-		return done, err
-	}
-	changes, err := stage.Changes()
-	if err != nil {
-		return done, err
-	}
-	return done, stage.Apply(changes)
+	return done, nil
 }
 
 func (a *App) applyPreset(
@@ -196,19 +216,15 @@ func (a *App) applyPreset(
 	if err := change(stage); err != nil {
 		return err
 	}
-	progress, done := a.progress("Generating and checking the code, in a copy…")
-	stage.Progress = progress
 	for _, step := range []func(context.Context) error{
 		stage.SQLC,
 		stage.OpenAPI,
 		stage.Format,
 	} {
 		if err := step(ctx); err != nil {
-			done(false)
 			return fmt.Errorf("nothing was changed: %w", err)
 		}
 	}
-	done(true)
 	changes, err := stage.Changes()
 	if err != nil {
 		return err
