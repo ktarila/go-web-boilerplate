@@ -1,0 +1,11 @@
+[Unit]
+Description=@NAME@ restore test
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/@NAME@-restore-test
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true

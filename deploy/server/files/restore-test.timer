@@ -1,0 +1,10 @@
+[Unit]
+Description=@NAME@ restore test
+
+[Timer]
+OnCalendar=Sun *-*-* 03:00:00
+# A run missed while the server was off happens when it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

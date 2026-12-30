@@ -1,0 +1,42 @@
+[Unit]
+Description=@NAME@
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=@NAME@
+Group=@NAME@
+ExecStart=/usr/local/bin/@NAME@ serve
+EnvironmentFile=/etc/@NAME@/env
+
+Restart=on-failure
+RestartSec=5s
+# Longer than the app takes to finish its requests and send its last logs.
+TimeoutStopSec=35s
+
+# The binary carries the whole app and writes nothing to disk.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectHostname=true
+ProtectClock=true
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

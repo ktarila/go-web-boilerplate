@@ -60,7 +60,7 @@ internal/       the application, with one folder per subject
 db/             migrations and queries, in SQL
 frontend/       the React app
 scripts/        make backup and make restore
-deploy/         Docker compose files
+deploy/         Docker compose files, and the scripts for a server of your own
 docs/           the guides listed below
 AGENTS.md       the architecture and conventions, for AI assistants
 ```
@@ -114,6 +114,10 @@ changes, and writes them only after confirmation. The result is ordinary code th
 creates an image of about the same size. The application requires the variables in `.env.example`, with
 `APP_ENV=prod`, an https address, and a new secret. It is started with `app serve --migrate`.
 
+**On a server of your own**, with Ubuntu or Debian, two commands do the work: `make server-setup` installs PostgreSQL, nginx,
+a certificate, and nightly backups, and `make deploy` puts a version live. [`deploy/server`](deploy/server/README.md) explains
+each step. The scripts are optional, and the folder can be deleted.
+
 Several instances can run behind a load balancer, as users are identified by a signed token and sessions are not
 kept in the memory of an instance. However, each instance keeps its own count of sign-in attempts
 ([`internal/limit`](internal/limit/README.md)).
@@ -121,8 +125,9 @@ kept in the memory of an instance. However, each instance keeps its own count of
 To send its logs and metrics to a monitoring service, set `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` to the values given by Grafana Cloud, or
 by any other service that accepts OTLP. Nothing is sent without them ([`internal/metrics`](internal/metrics/README.md)).
 
-`make backup` and `make restore` are for development, and refuse to run on other than the local services. Backups of
-Postgres and of the storage bucket in production have to be arranged separately, and restoring them should be tested.
+`make backup` and `make restore` are for development, and refuse to run on other than the local services. Without
+`deploy/server`, backups of Postgres and of the storage bucket in production have to be arranged separately, and restoring them
+should be tested.
 
 ## Licence
 

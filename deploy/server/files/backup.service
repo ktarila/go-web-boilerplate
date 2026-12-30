@@ -1,0 +1,11 @@
+[Unit]
+Description=@NAME@ backup
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/@NAME@-backup
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true

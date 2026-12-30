@@ -321,6 +321,7 @@ func projectInit(dir, module, name string) (renamed, error) {
 			"_PASSWORD: app\n",
 			"_PASSWORD: "+database+"\n",
 		),
+		"deploy/server/site.conf": strings.NewReplacer("NAME=app\n", "NAME="+database+"\n"),
 		"deploy/compose.app.yml": strings.NewReplacer(
 			login,
 			newLogin,

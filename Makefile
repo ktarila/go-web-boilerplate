@@ -209,16 +209,30 @@ swagger-ui: web-deps
 #@ Build
 
 ## build: the single binary, with the React app inside (bin/app)
+# make deploy builds one for the server elsewhere, so that bin/app stays this machine's.
+BIN ?= bin/app
 .PHONY: build
 build: web-deps
 	@$(WEB) npm run -s build
-	@CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/app ./cmd/app
-	@echo "==> bin/app $(VERSION)"
+	@CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/app
+	@echo "==> $(BIN) $(VERSION)"
 
 ## run: build it and run it as production would (:8090)
 .PHONY: run
 run: build
 	@./bin/app serve --migrate
+
+#@ Your own server (deploy/server)
+
+## server-setup: prepare the server in deploy/server/site.conf, once
+.PHONY: server-setup
+server-setup:
+	@deploy/server/install.sh
+
+## deploy: build the app and put it live there; a version that does not start is taken back
+.PHONY: deploy
+deploy:
+	@deploy/server/deploy.sh
 
 #@ Quality
 

@@ -50,6 +50,7 @@ Commands (`internal/cli`) and jobs call the same actions, so rules belong in the
 | run something in the background | `internal/tickets/jobs.go` |
 | add states and transitions | `internal/tickets/workflow.go` |
 | find a shared component | `frontend/src/components/ui`; `/app/design` shows them |
+| put the app on a server | `deploy/server/README.md` |
 | add a type of block to the website | `internal/cms/README.md` |
 
 ## Before building a feature
@@ -178,7 +179,7 @@ return exports.List(
 
 ## Never
 
-- **Push.** Commit when a piece of work is done; push only when asked to, that time.
+- **Push, or `make deploy`.** Commit when a piece of work is done; push or deploy only when asked to, that time.
 - **Add AI attribution** to commits or pull requests.
 - **Widen who may do something** without a yes. Recommend it instead.
 - **Edit generated code:** `internal/store/*.go`, `api/openapi.json`,
@@ -193,4 +194,4 @@ return exports.List(
 ## Commands
 
 `make dev` · `make feature` · `make import` · `make add-gotenberg` · `make social-logins` · `make fmt` · `make check` · `make test-db` (not `go test`, which skips the database
-tests) · `make e2e` · `make backup` · `make restore BACKUP=…` · `make sqlc` · `make openapi` · `make migration NAME=…`
+tests) · `make e2e` · `make backup` · `make restore BACKUP=…` · `make server-setup` · `make deploy` · `make sqlc` · `make openapi` · `make migration NAME=…`
