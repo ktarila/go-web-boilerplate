@@ -15,7 +15,7 @@ export const SIGN_IN: Schema['SiteLink'] = { label: 'Sign in', href: '/login' }
 
 /**
  * A link of the website, as this visitor should see it: one to sign in goes to
- * the app for someone who has. A preview shows what an editor wrote.
+ * the app for someone who has. A preview shows what an admin wrote.
  */
 export const useSiteLink = (link: Schema['SiteLink']): Schema['SiteLink'] => {
   const signedIn = useSignedIn()

@@ -127,7 +127,7 @@ func TestAListIsExportedAsItIsFiltered(t *testing.T) {
 
 	// Only an admin lists users, so only an admin exports them.
 	if _, err := a.Exports.Ask(ctx, bola, exports.Request{Kind: "users"}); !errors.Is(err, domain.ErrForbidden) {
-		t.Errorf("a member exported the users: %v", err)
+		t.Errorf("a user exported the users: %v", err)
 	}
 	if _, err := a.Exports.Ask(ctx, bola, exports.Request{Kind: "nothing"}); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("an unknown list: %v", err)

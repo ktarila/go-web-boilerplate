@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { SiteAnchor } from './Blocks'
 
-/** The link an editor wrote, at an address, to someone whose cookie the server takes or not. */
+/** The link an admin wrote, at an address, to someone whose cookie the server takes or not. */
 const show = (path: string, { before, now }: { before: boolean; now: boolean }) => {
   localStorage.clear()
   if (before) localStorage.setItem('signed-in', '1')
@@ -53,7 +53,7 @@ it('goes to the app for someone signed in, and leaves other links alone', async 
   expect(screen.getByRole('link', { name: 'About' })).toHaveAttribute('href', '/about')
 })
 
-it('shows an editor what they wrote in a preview', () => {
+it('shows an admin what they wrote in a preview', () => {
   show('/preview/1', { before: true, now: true })
   expect(screen.getByRole('link', { name: 'Staff sign in' })).toBeInTheDocument()
 })
