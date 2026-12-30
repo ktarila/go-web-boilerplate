@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -204,5 +205,20 @@ func TestTheCopyIsWhatGitWouldKeep(t *testing.T) {
 	s.Close()
 	if _, err := os.Stat(filepath.Join(root, "frontend/node_modules/x/index.js")); err != nil {
 		t.Errorf("closing the copy removed the project's packages: %v", err)
+	}
+}
+
+// A downloaded project has no git to say what belongs to it.
+func TestAProjectWithoutGitKeepsWhatHoldsAFoldersPlace(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"main.go", "frontend/dist/.gitkeep", "frontend/dist/index.js"} {
+		path := filepath.Join(root, name)
+		if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o755), os.WriteFile(path, nil, 0o644)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	names, err := sources(root)
+	if want := []string{"frontend/dist/.gitkeep", "main.go"}; err != nil || !slices.Equal(names, want) {
+		t.Errorf("%v, %v, not %v", names, err, want)
 	}
 }

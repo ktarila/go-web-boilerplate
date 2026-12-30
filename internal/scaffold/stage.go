@@ -149,6 +149,16 @@ func walk(root string) ([]string, error) {
 		}
 		if d.IsDir() {
 			if path != root && slices.Contains(built, d.Name()) {
+				// What holds the folder's place is needed: Go cannot build without
+				// frontend/dist to embed.
+				keep := filepath.Join(path, ".gitkeep")
+				if _, err := os.Stat(keep); err == nil {
+					name, err := filepath.Rel(root, keep)
+					if err != nil {
+						return err
+					}
+					names = append(names, filepath.ToSlash(name))
+				}
 				return filepath.SkipDir
 			}
 			return nil
