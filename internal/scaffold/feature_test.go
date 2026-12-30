@@ -85,10 +85,10 @@ func TestAnAnswerNoCodeIsWrittenForIsRefused(t *testing.T) {
 	for name, change := range map[string]func(*Spec){
 		"a private list":           func(s *Spec) { s.View = "author" },
 		"no such role":             func(s *Spec) { s.Create = "boss" },
-		"adds but does not see":    func(s *Spec) { s.View, s.Create = "agent", "editor" },
-		"deletes but does not see": func(s *Spec) { s.View, s.Delete = "editor", "agent" },
+		"adds but does not see":    func(s *Spec) { s.View, s.Create = "admin", "user" },
+		"deletes but does not see": func(s *Spec) { s.View, s.Delete = "admin", "user" },
 		"edits but does not see": func(s *Spec) {
-			s.View, s.Edit = "editor", "author or agent"
+			s.View, s.Edit = "admin", "author or user"
 		},
 		"adding called edit": func(s *Spec) { s.Verb = "edit" },
 		"files of an unknown kind": func(s *Spec) {
@@ -369,7 +369,8 @@ func TestTheRouteAndTheVoterAgree(t *testing.T) {
 // The browser test of a role with no sample account signs in as the admin, who may
 // delete what the role may not.
 func TestTheAdminStandsInForARoleWithNoAccount(t *testing.T) {
-	spec := fixture(t, "products") // agents add, and only an admin deletes
+	spec := fixture(t, "products") // only an admin deletes
+	spec.View, spec.Create = everyone, "user"
 	f := feature{names: newNames(spec), Spec: spec}
 	if f.Creator() != "admin" || !f.Deletes().Sample() || f.Deletes().Creator() {
 		t.Errorf(
@@ -379,8 +380,8 @@ func TestTheAdminStandsInForARoleWithNoAccount(t *testing.T) {
 			f.Deletes().Creator(),
 		)
 	}
-	f.People = []person{{Role: "agent", HasSample: true}}
-	if f.Creator() != "agent" || f.Deletes().Sample() {
+	f.People = []person{{Role: "user", HasSample: true}}
+	if f.Creator() != "user" || f.Deletes().Sample() {
 		t.Errorf("with one: %s, %t", f.Creator(), f.Deletes().Sample())
 	}
 }

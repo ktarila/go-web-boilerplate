@@ -179,7 +179,7 @@ function Side({ ticket: t }: { ticket: Ticket }) {
         </dl>
         {t.can.assign && (
           <SearchSelect
-            kind="agents"
+            kind="admins"
             label="With"
             value={t.assigneeId}
             fixed={[{ value: '', label: 'Nobody yet' }]}

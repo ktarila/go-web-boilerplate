@@ -152,13 +152,13 @@ func TestARoleChangeTakesEffectAtOnce(t *testing.T) {
 	a, ctx := apptest.New(t), t.Context()
 	id := a.User("aisha@example.com")
 	g, before := a.SignIn("aisha@example.com")
-	if before.Is(domain.RoleMember) {
-		t.Fatal("already a member")
+	if before.Is(domain.RoleUser) {
+		t.Fatal("already a user")
 	}
-	_, err := a.Users.SetRoles(ctx, apptest.Admin, id, []domain.Role{domain.RoleAgent})
+	_, err := a.Users.SetRoles(ctx, apptest.Admin, id, []domain.Role{domain.RoleAdmin})
 	ok(t, err)
-	if after := a.Actor(g); !after.Is(domain.RoleMember) {
-		t.Errorf("an agent is not also a member: %v", after.Roles)
+	if after := a.Actor(g); !after.Is(domain.RoleUser) {
+		t.Errorf("an admin is not also a user: %v", after.Roles)
 	}
 }
 
@@ -458,7 +458,7 @@ func TestVote(t *testing.T) {
 		{"an admin deactivates themself through another", acting, users.Deactivate, behind, false},
 		{
 			"a non-admin deactivates",
-			domain.Web("x", []domain.Role{domain.RoleAgent}),
+			domain.Web("x", []domain.Role{domain.RoleUser}),
 			users.Deactivate,
 			on,
 			false,
@@ -479,16 +479,16 @@ func TestAnAdminInvitesSomeone(t *testing.T) {
 	id, err := a.Users.Add(ctx, admin, users.Account{
 		Email: " New@Example.com ",
 		Name:  "New Person",
-		Roles: []domain.Role{domain.RoleAgent},
+		Roles: []domain.Role{domain.RoleAdmin},
 	})
 	ok(t, err)
 	u, err := a.Users.Get(ctx, admin, id)
 	ok(t, err)
-	if u.Email != "new@example.com" || u.HasPassword || !slices.Equal(u.Roles, []domain.Role{domain.RoleAgent}) {
+	if u.Email != "new@example.com" || u.HasPassword || !slices.Equal(u.Roles, []domain.Role{domain.RoleAdmin}) {
 		t.Errorf("added %+v", u)
 	}
 	ok(t, a.Users.SetPassword(ctx, a.PasswordLink(u.Email), apptest.Password))
-	if _, actor := a.SignIn(u.Email); !actor.Is(domain.RoleMember) {
+	if _, actor := a.SignIn(u.Email); !actor.Is(domain.RoleUser) {
 		t.Errorf("signed in with %v", actor.Roles)
 	}
 

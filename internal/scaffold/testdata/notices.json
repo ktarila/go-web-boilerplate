@@ -7,7 +7,7 @@
     { "name": "body", "label": "Message", "type": "long text", "required": true, "max": 2000 }
   ],
   "view": "everyone",
-  "create": "editor",
+  "create": "user",
   "verb": "post",
   "edit": "author",
   "delete": "author or admin",

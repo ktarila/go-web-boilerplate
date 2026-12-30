@@ -7,7 +7,7 @@ files are kept in memory, and emails are saved without being sent.
 
 ```go
 a := apptest.New(t)
-a.User("ada@example.com", domain.RoleMember)
+a.User("ada@example.com", domain.RoleUser)
 _, ada := a.SignIn("ada@example.com")
 me, err := a.Users.Me(t.Context(), ada)
 a.RunJobs()  // do what a worker would

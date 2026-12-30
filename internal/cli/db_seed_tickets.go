@@ -8,7 +8,7 @@ import (
 	"github.com/ktarila/go-web-boilerplate/internal/tickets"
 )
 
-// sampleTickets are opened by the member; an agent answers the first.
+// sampleTickets are opened by the user; an admin answers the first.
 var sampleTickets = []tickets.NewTicket{
 	{
 		Title:    "I cannot download last month's report",
@@ -39,26 +39,26 @@ func seedTickets(ctx context.Context, actor domain.Actor, p *app.App) error {
 		}
 		return p.Users.ActorFor(ctx, u.ID)
 	}
-	member, err := as("member@example.com")
+	user, err := as("user@example.com")
 	if err != nil {
 		return err
 	}
-	agent, err := as("agent@example.com")
+	admin, err := as("admin@example.com")
 	if err != nil {
 		return err
 	}
 	for i, in := range sampleTickets {
-		t, err := p.Tickets.Open(ctx, member, in)
+		t, err := p.Tickets.Open(ctx, user, in)
 		if err != nil {
 			return err
 		}
 		if i == 0 {
-			if _, err := p.Tickets.Assign(ctx, agent, t.ID, agent.UserID); err != nil {
+			if _, err := p.Tickets.Assign(ctx, admin, t.ID, admin.UserID); err != nil {
 				return err
 			}
 			if _, err := p.Tickets.Reply(
 				ctx,
-				agent,
+				admin,
 				t.ID,
 				"I have asked for a new copy. You will get an email with the link today.",
 			); err != nil {

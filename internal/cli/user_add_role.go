@@ -15,7 +15,7 @@ func userAddRoleCmd(a *App) *cobra.Command {
 		Use:     "user:add-role EMAIL ROLE",
 		Short:   "Give a user a role",
 		Long:    "Give a user a role: " + roleNames(domain.Roles) + ".",
-		Example: "  app user:add-role ada@example.com agent",
+		Example: "  app user:add-role ada@example.com admin",
 		Args:    cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			role, err := parseRole(args[1])

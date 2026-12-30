@@ -7,22 +7,18 @@ import "slices"
 type Role string
 
 const (
-	RoleAdmin  Role = "admin"  // users, settings, jobs, emails and the audit log
-	RoleEditor Role = "editor" // the public website
-	RoleAgent  Role = "agent"  // answers tickets
-	RoleMember Role = "member" // opens tickets
+	RoleAdmin Role = "admin" // users, settings, jobs, emails and the audit log
+	RoleUser  Role = "user"  // opens tickets
 )
 
 // Roles is every role. A new one also needs adding to the check on
 // users.roles, in a migration.
-var Roles = []Role{RoleAdmin, RoleEditor, RoleAgent, RoleMember}
+var Roles = []Role{RoleAdmin, RoleUser}
 
 // implied is the hierarchy, as role_hierarchy is in Symfony: a holder of the
 // first role may do all the others may.
 var implied = map[Role][]Role{
-	RoleAdmin:  {RoleEditor, RoleAgent, RoleMember},
-	RoleEditor: {RoleMember},
-	RoleAgent:  {RoleMember},
+	RoleAdmin: {RoleUser},
 }
 
 // Expand adds the roles that roles imply.

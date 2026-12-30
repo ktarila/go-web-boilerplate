@@ -10,7 +10,7 @@ WHERE t.id = @id;
 SELECT * FROM tickets WHERE id = @id FOR UPDATE;
 
 -- name: ListTickets :many
--- An empty filter narrows nothing. author_id is how a member sees only their own.
+-- An empty filter narrows nothing. author_id is how a user sees only their own.
 SELECT sqlc.embed(t), a.name AS author_name, coalesce(g.name, '')::text AS assignee_name, count(*) OVER () AS total
 FROM tickets t
 JOIN users a ON a.id = t.author_id
@@ -40,7 +40,7 @@ UPDATE tickets SET place = @place, updated_at = now() WHERE id = @id;
 UPDATE tickets SET assignee_id = @assignee_id, updated_at = now() WHERE id = @id;
 
 -- name: SetTicketAnnounced :execrows
--- No row means the agents were told already, by an earlier try of the same job.
+-- No row means the admins were told already, by an earlier try of the same job.
 UPDATE tickets SET announced_at = now() WHERE id = @id AND announced_at IS NULL;
 
 -- name: ListTicketReplies :many
@@ -61,10 +61,10 @@ SELECT place AS name, count(*) AS count FROM tickets
 WHERE sqlc.narg('author_id')::uuid IS NULL OR author_id = sqlc.narg('author_id')
 GROUP BY place;
 
--- name: OptionAgents :many
+-- name: OptionAdmins :many
 -- The people a ticket can be given to, for a box that searches as you type.
 SELECT id::text AS value, name AS label FROM users
-WHERE active AND roles && ARRAY['agent', 'admin']
+WHERE active AND 'admin' = ANY (roles)
   AND CASE WHEN @picked::text <> '' THEN id::text = @picked
            ELSE @search::text = '' OR position(lower(@search) IN lower(name || ' ' || email)) > 0 END
 ORDER BY name, id

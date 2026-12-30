@@ -1,5 +1,5 @@
-// Package tickets is the example feature: a small support desk. A member
-// opens a ticket, an agent answers and closes it.
+// Package tickets is the example feature: a small support desk. A user
+// opens a ticket, an admin answers and closes it.
 //
 // It is here to be read, copied and then deleted. Each file shows one idea:
 //

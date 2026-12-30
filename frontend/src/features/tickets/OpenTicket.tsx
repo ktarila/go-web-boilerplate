@@ -24,7 +24,7 @@ export function OpenTicket({ onClose }: { onClose: () => void }) {
   const open = useMutation({
     mutationFn: () => body(api.POST('/api/v1/tickets', { body: ticket })),
     onSuccess: ({ id, number }) => {
-      toast(`Ticket #${String(number)} is open. An agent will answer it.`)
+      toast(`Ticket #${String(number)} is open. We will answer it.`)
       void navigate(`/app/tickets/${id}`)
     },
   })

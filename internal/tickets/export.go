@@ -16,7 +16,7 @@ func (t *Tickets) Exports() []exports.Source {
 				Kind: "tickets",
 				What: "tickets",
 				Page: "/app/tickets",
-				May:  func(a domain.Actor) bool { return a.Is(domain.RoleMember) },
+				May:  func(a domain.Actor) bool { return a.Is(domain.RoleUser) },
 				Columns: []exports.Column{
 					{Head: "Number", Width: 10},
 					{Head: "Title", Width: 50},

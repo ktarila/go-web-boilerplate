@@ -12,7 +12,7 @@ import (
 func TestTheOverviewCounts(t *testing.T) {
 	a, ctx := apptest.New(t), t.Context()
 	a.User("boss@example.com", domain.RoleAdmin)
-	gone := a.User("gone@example.com", domain.RoleAgent)
+	gone := a.User("gone@example.com", domain.RoleUser)
 	if _, err := a.Users.SetActive(ctx, apptest.Admin, gone, false); err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestTheOverviewCounts(t *testing.T) {
 	if _, err := overview.Get(
 		ctx,
 		a.DB,
-		domain.Web(gone, []domain.Role{domain.RoleAgent}),
+		domain.Web(gone, []domain.Role{domain.RoleUser}),
 	); !errors.Is(err, domain.ErrForbidden) {
 		t.Errorf("to someone else: %v", err)
 	}

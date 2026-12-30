@@ -34,8 +34,8 @@ func TestImport(t *testing.T) {
 	}
 [[- end]]
 
-	member := domain.Web("someone", []domain.Role{domain.RoleMember})
-	if _, err := m.Import(ctx, member, strings.NewReader(good)); !errors.Is(err, domain.ErrForbidden) {
-		t.Errorf("a member: %v", err)
+	user := domain.Web("someone", []domain.Role{domain.RoleUser})
+	if _, err := m.Import(ctx, user, strings.NewReader(good)); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("a user: %v", err)
 	}
 }

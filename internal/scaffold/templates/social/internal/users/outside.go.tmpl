@@ -12,7 +12,7 @@ import (
 // Signing in without a password, for a module that has found out who someone is
 // by other means, such as social.
 
-// Join makes an account, with the member role alone and no password, for someone
+// Join makes an account, with the user role alone and no password, for someone
 // whose email address has been verified. It is part of the caller's transaction,
 // and the caller decides whether they may have one.
 func Join(ctx context.Context, q *store.Queries, email, name string) (id string, err error) {
@@ -33,7 +33,7 @@ func Join(ctx context.Context, q *store.Queries, email, name string) (id string,
 		ID:    id,
 		Email: email,
 		Name:  name,
-		Roles: []string{string(domain.RoleMember)},
+		Roles: []string{string(domain.RoleUser)},
 	})
 }
 

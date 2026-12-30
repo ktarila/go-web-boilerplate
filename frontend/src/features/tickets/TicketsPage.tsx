@@ -21,11 +21,11 @@ import { options, PLACES, PRIORITIES } from './words'
 
 type Summary = Schema['TicketSummary']
 
-/** Every ticket for an agent; for a member, their own. The server decides which. */
+/** Every ticket for an admin; for a user, their own. The server decides which. */
 export function TicketsPage() {
   const { get, set, page, size, sort } = useFilters()
   const [opening, setOpening] = useState(false)
-  const agent = useCan('assignTicket')
+  const admin = useCan('assignTicket')
   const [search, place, priority, mine] = [
     get('search'),
     get('place'),
@@ -52,7 +52,7 @@ export function TicketsPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Tickets"
-        description={agent ? 'What people have asked for' : 'What you have asked for'}
+        description={admin ? 'What people have asked for' : 'What you have asked for'}
         actions={
           <>
             <ExportButton kind="tickets" query={query} />
@@ -94,7 +94,7 @@ export function TicketsPage() {
                 ...Object.entries(PLACES).map(([value, { label }]) => ({ value, label })),
               ]}
             />
-            {agent && (
+            {admin && (
               <Segments
                 label="Whose"
                 value={mine}
@@ -119,7 +119,7 @@ export function TicketsPage() {
               rowKey={(t) => t.id}
               rowTo={(t) => `/app/tickets/${t.id}`}
               empty="No tickets found"
-              columns={columns(agent)}
+              columns={columns(admin)}
             />
           )}
         </Loaded>
@@ -135,7 +135,7 @@ export function TicketsPage() {
   )
 }
 
-const columns = (agent: boolean): Column<Summary>[] => [
+const columns = (admin: boolean): Column<Summary>[] => [
   {
     head: 'Ticket',
     sort: 'number',
@@ -149,7 +149,7 @@ const columns = (agent: boolean): Column<Summary>[] => [
         </Link>
         <div className="text-[13px] text-fg-3">
           #{t.number}
-          {agent && ` from ${t.author}`}
+          {admin && ` from ${t.author}`}
         </div>
       </>
     ),

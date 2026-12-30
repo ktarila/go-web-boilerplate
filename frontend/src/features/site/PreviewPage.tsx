@@ -8,7 +8,7 @@ import { useCan } from '@/auth/can'
 import { NotAllowed } from '@/routes/ErrorPage'
 import { Titled } from './SitePage'
 
-/** A page's draft, as it will look once published. Only its editors see it. */
+/** A page's draft, as it will look once published. Only admins see it. */
 export function PreviewPage() {
   const { id = '' } = useParams()
   const allowed = useCan('listPages')

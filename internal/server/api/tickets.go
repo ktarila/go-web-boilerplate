@@ -18,11 +18,11 @@ func (h *Handlers) ticketRoutes() route.Table {
 			Method:  get,
 			Path:    "/api/v1/tickets",
 			Auth:    route.AuthRequired,
-			Access:  members,
+			Access:  userRole,
 			Handler: h.listTickets,
 			Doc: route.Doc{
 				OperationID: "listTickets",
-				Summary:     "Tickets, latest first: all of them for an agent, and a member's own.",
+				Summary:     "Tickets, latest first: all of them for an admin, and a user's own.",
 				Response:    domain.Page[tickets.TicketSummary]{},
 				Query:       listParams[tickets.Search]("number", "title", "priority", "updated"),
 			},
@@ -31,11 +31,11 @@ func (h *Handlers) ticketRoutes() route.Table {
 			Method:  post,
 			Path:    "/api/v1/tickets",
 			Auth:    route.AuthRequired,
-			Access:  members,
+			Access:  userRole,
 			Handler: h.openTicket,
 			Doc: route.Doc{
 				OperationID: "openTicket",
-				Summary:     "Open a ticket. The agents are told in the background.",
+				Summary:     "Open a ticket. The admins are told in the background.",
 				Request:     tickets.NewTicket{},
 				Response:    tickets.Ticket{},
 			},
@@ -44,7 +44,7 @@ func (h *Handlers) ticketRoutes() route.Table {
 			Method:  get,
 			Path:    "/api/v1/tickets/counts",
 			Auth:    route.AuthRequired,
-			Access:  members,
+			Access:  userRole,
 			Handler: h.countTickets,
 			Doc: route.Doc{
 				OperationID: "countTickets",
@@ -56,7 +56,7 @@ func (h *Handlers) ticketRoutes() route.Table {
 			Method:  get,
 			Path:    "/api/v1/tickets/{id}",
 			Auth:    route.AuthRequired,
-			Access:  members,
+			Access:  userRole,
 			Handler: h.getTicket,
 			Doc: route.Doc{
 				OperationID: "getTicket",
@@ -68,11 +68,11 @@ func (h *Handlers) ticketRoutes() route.Table {
 			Method:  post,
 			Path:    "/api/v1/tickets/{id}/replies",
 			Auth:    route.AuthRequired,
-			Access:  members,
+			Access:  userRole,
 			Handler: h.replyToTicket,
 			Doc: route.Doc{
 				OperationID: "replyToTicket",
-				Summary:     "Reply. An agent's reply answers the ticket; its author's opens it again.",
+				Summary:     "Reply. An admin's reply answers the ticket; its author's opens it again.",
 				Request:     newReplyJSON{},
 				Response:    tickets.Ticket{},
 			},
@@ -81,11 +81,11 @@ func (h *Handlers) ticketRoutes() route.Table {
 			Method:  put,
 			Path:    "/api/v1/tickets/{id}/assignee",
 			Auth:    route.AuthRequired,
-			Access:  agents,
+			Access:  admins,
 			Handler: h.assignTicket,
 			Doc: route.Doc{
 				OperationID: "assignTicket",
-				Summary:     "Give a ticket to an agent, or to nobody.",
+				Summary:     "Give a ticket to an admin, or to nobody.",
 				Request:     assignJSON{},
 				Response:    tickets.Ticket{},
 			},
@@ -94,7 +94,7 @@ func (h *Handlers) ticketRoutes() route.Table {
 			Method:  post,
 			Path:    "/api/v1/tickets/{id}/moves",
 			Auth:    route.AuthRequired,
-			Access:  members,
+			Access:  userRole,
 			Handler: h.moveTicket,
 			Doc: route.Doc{
 				OperationID: "moveTicket",
@@ -105,12 +105,12 @@ func (h *Handlers) ticketRoutes() route.Table {
 		},
 		{
 			Method:  get,
-			Path:    "/api/v1/options/agents",
+			Path:    "/api/v1/options/admins",
 			Auth:    route.AuthRequired,
-			Access:  agents,
-			Handler: h.findAgents,
+			Access:  admins,
+			Handler: h.findAdmins,
 			Doc: route.Doc{
-				OperationID: "findAgents",
+				OperationID: "findAdmins",
 				Summary:     "The people a ticket can be given to who match what is typed, twenty at most.",
 				Response:    FoundOptions{},
 				Query:       optionParams,
@@ -119,10 +119,7 @@ func (h *Handlers) ticketRoutes() route.Table {
 	}
 }
 
-var (
-	members = []domain.Role{domain.RoleMember}
-	agents  = []domain.Role{domain.RoleAgent}
-)
+var userRole = []domain.Role{domain.RoleUser}
 
 type newReplyJSON struct {
 	Body string `json:"body"`
@@ -186,6 +183,6 @@ func (h *Handlers) moveTicket(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *Handlers) findAgents(w http.ResponseWriter, r *http.Request) {
-	h.options(w, r, h.App.Tickets.FindAgents)
+func (h *Handlers) findAdmins(w http.ResponseWriter, r *http.Request) {
+	h.options(w, r, h.App.Tickets.FindAdmins)
 }

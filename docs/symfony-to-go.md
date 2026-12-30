@@ -96,7 +96,7 @@ public function open(#[MapRequestPayload] NewTicket $in): JsonResponse
 	Method:  post,
 	Path:    "/api/v1/tickets",
 	Auth:    route.AuthRequired,
-	Access:  members,
+	Access:  userRole,
 	Handler: h.openTicket,
 	Doc:     …,
 },
@@ -212,11 +212,11 @@ do not exist.
 ```php
 protected function voteOnAttribute(string $attribute, mixed $ticket, TokenInterface $token): bool
 {
-    $agent = $this->decisionManager->decide($token, ['ROLE_AGENT']);
+    $admin = $this->decisionManager->decide($token, ['ROLE_ADMIN']);
 
     return match ($attribute) {
-        'ticket.view'  => $agent || $ticket->getAuthor() === $token->getUser(),
-        'ticket.close' => $agent,
+        'ticket.view'  => $admin || $ticket->getAuthor() === $token->getUser(),
+        'ticket.close' => $admin,
     };
 }
 ```

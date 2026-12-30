@@ -62,15 +62,14 @@ func TestAnInvalidRouteTableStopsTheApp(t *testing.T) {
 }
 
 func TestTheGate(t *testing.T) {
-	e := endpoint([]domain.Role{domain.RoleAgent}, func(w http.ResponseWriter, _ *http.Request) {
+	e := endpoint([]domain.Role{domain.RoleUser}, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	if got := get(handler(t, e), "GET", "/api/v1/secret").Code; got != http.StatusUnauthorized {
 		t.Errorf("anonymous: %d", got)
 	}
 	for role, want := range map[domain.Role]int{
-		domain.RoleAgent:  http.StatusNoContent,
-		domain.RoleMember: http.StatusForbidden,
+		domain.RoleUser: http.StatusNoContent,
 		// Being an admin is not a way round a rule; nothing is blanket.
 		domain.RoleAdmin: http.StatusForbidden,
 	} {

@@ -57,15 +57,6 @@ var websiteInGo = []scaffold.Edit{
 `,
 	},
 	{
-		File: "internal/cli/db_seed.go",
-		Old:  "\t{Email: \"editor@example.com\", Name: \"Chidi Okafor\", Roles: []domain.Role{domain.RoleEditor}},\n",
-	},
-	{
-		File: "internal/domain/roles.go",
-		Old:  "// the public website",
-		New:  "// nothing yet: it is there for your own feature",
-	},
-	{
 		File: "internal/web/web.go",
 		Old:  "// robotsTxt keeps the app itself out of search engines; the public pages are welcome there.",
 		New:  "// robotsTxt keeps the app itself out of search engines.",
@@ -78,11 +69,6 @@ var websiteInGo = []scaffold.Edit{
 }
 
 var websiteInReact = []scaffold.Edit{
-	{
-		File: "frontend/src/lib/roles.ts",
-		Old:  "Writes and publishes the website.",
-		New:  "Nothing of its own yet.",
-	},
 	{
 		File: "frontend/src/routes/index.tsx",
 		Old: `import { Shell } from '@/components/layout/Shell'
@@ -201,11 +187,10 @@ var websiteInTests = []scaffold.Edit{
   await page.goto('/no-such-page')`,
 	},
 	{File: "frontend/e2e/pages.spec.ts", Old: "  '/app/website',\n"},
-	{File: "frontend/e2e/pages.spec.ts", Old: "  ['editor', ['Website'], ['Users']],\n"},
 	{
 		File: "frontend/e2e/pages.spec.ts",
-		Old:  "['member', ['Dashboard'], ['Website', 'Users']]",
-		New:  "['member', ['Dashboard'], ['Users']]",
+		Old:  "['user', ['Dashboard'], ['Website', 'Users']]",
+		New:  "['user', ['Dashboard'], ['Users']]",
 	},
 }
 
@@ -268,7 +253,7 @@ small.`,
 		New:  "The pattern is `internal/users`.",
 	},
 	{File: "README.md", Old: "email, and a website editor.", New: "and email."},
-	{File: "README.md", Old: "| `editor@example.com` | the website |\n"},
+	{File: "README.md", Old: "jobs, and the website |", New: "and jobs |"},
 	{
 		File: "README.md",
 		Old:  "  cms/          the website and its editor, and a suitable place to start reading\n",

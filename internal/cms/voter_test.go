@@ -9,9 +9,8 @@ import (
 )
 
 func TestVote(t *testing.T) {
-	editor := domain.Web("e", []domain.Role{domain.RoleEditor})
 	admin := domain.Web("a", []domain.Role{domain.RoleAdmin})
-	member := domain.Web("o", []domain.Role{domain.RoleMember})
+	user := domain.Web("o", []domain.Role{domain.RoleUser})
 	home := &store.CmsPage{Slug: "", Published: []byte("{}")}
 	live := &store.CmsPage{Slug: "about", Published: []byte("{}")}
 	draft := &store.CmsPage{Slug: "about"}
@@ -22,17 +21,17 @@ func TestVote(t *testing.T) {
 		subject *store.CmsPage
 		allowed bool
 	}{
-		{editor, Edit, nil, true},
+		{admin, Edit, nil, true},
 		{admin, Edit, live, true},
-		{member, Edit, nil, false},
-		{editor, Unpublish, live, true},
-		{editor, Unpublish, draft, false},
-		{editor, Unpublish, home, false},
-		{editor, Delete, draft, true},
+		{user, Edit, nil, false},
+		{admin, Unpublish, live, true},
+		{admin, Unpublish, draft, false},
+		{admin, Unpublish, home, false},
+		{admin, Delete, draft, true},
 		{admin, Delete, home, false},
-		{member, Delete, draft, false},
-		{editor, Delete, nil, false},
-		{editor, "cms.burn", live, false},
+		{user, Delete, draft, false},
+		{admin, Delete, nil, false},
+		{admin, "cms.burn", live, false},
 	} {
 		if got := d.Can(c.actor, c.action, c.subject); got != c.allowed {
 			t.Errorf("%v %s %+v: %v", c.actor.Roles, c.action, c.subject, got)

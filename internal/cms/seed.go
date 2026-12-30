@@ -75,7 +75,7 @@ func home() PageContent {
 						{
 							Label: "Worker",
 							Title: "A worker does the rest",
-							Text:  "The job tells the agents. If the worker stops halfway, the job is picked up again.",
+							Text:  "The job tells the admins. If the worker stops halfway, the job is picked up again.",
 						},
 					},
 				},
@@ -127,7 +127,7 @@ func home() PageContent {
 					Items: []Question{
 						{
 							Question: "How do I change this page?",
-							Answer:   "Sign in as an editor or an admin and open Website. Changes are a draft until you publish them.",
+							Answer:   "Sign in as an admin and open Website. Changes are a draft until you publish them.",
 						},
 						{
 							Question: "How do I remove the example?",
@@ -144,7 +144,7 @@ func home() PageContent {
 				Type: "action",
 				Action: &ActionBlock{
 					Heading: "Look inside",
-					Text:    "Sign in with one of the sample accounts, open a ticket as a member and answer it as an agent.",
+					Text:    "Sign in with one of the sample accounts, open a ticket as a user and answer it as an admin.",
 					Button:  SiteLink{Label: "Sign in", Href: "/login"},
 				},
 			},

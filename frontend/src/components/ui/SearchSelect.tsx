@@ -24,7 +24,7 @@ export function SearchSelect({
   ...field
 }: Field & {
   /** Which list: one of the paths under /api/v1/options. */
-  kind: 'agents'
+  kind: 'admins'
   value: string
   onChange: (value: string) => void
   /** Choices that are not data, such as "Nobody", listed first. */

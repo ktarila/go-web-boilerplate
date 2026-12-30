@@ -9,12 +9,12 @@ import (
 
 func TestWhoHearsWhat(t *testing.T) {
 	admin, staff := domain.Web("a", []domain.Role{domain.RoleAdmin}),
-		domain.Web("s", []domain.Role{domain.RoleAgent})
+		domain.Web("s", []domain.Role{domain.RoleUser})
 	h := New("", slog.New(slog.DiscardHandler), []domain.Table{
 		{Name: "users", Heard: domain.HeardBy(domain.RoleAdmin).AndOwner("me")},
 		{Name: "exports", Heard: domain.Nobody.AndOwner("exports")},
 		{Name: "settings", Heard: domain.Everyone},
-		{Name: "drafts", Heard: domain.HeardBy(domain.RoleEditor)},
+		{Name: "drafts", Heard: domain.HeardBy(domain.RoleAdmin)},
 		{Name: "secrets"},
 	})
 	for _, c := range []struct {
@@ -29,7 +29,7 @@ func TestWhoHearsWhat(t *testing.T) {
 		{admin, Event{"exports", "s"}, Event{}, false},
 		{staff, Event{"exports", "s"}, Event{Topic: "exports"}, true},
 		{domain.Command("x"), Event{"exports", ""}, Event{}, false}, // nobody's
-		{admin, Event{"drafts", "1"}, Event{"drafts", "1"}, true},   // an admin is an editor too
+		{admin, Event{"drafts", "1"}, Event{"drafts", "1"}, true},
 		{staff, Event{"drafts", "1"}, Event{}, false},
 		{admin, Event{"secrets", "1"}, Event{}, false},
 		{staff, Event{"settings", "k"}, Event{"settings", "k"}, true},

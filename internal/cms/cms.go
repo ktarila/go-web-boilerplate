@@ -2,8 +2,8 @@
 // its header and footer, and its pictures.
 //
 // A page is edited as a draft. Publishing copies the draft to the live page,
-// so visitors never see work in progress; an editor previews the draft
-// first. Only editors, and admins, may edit.
+// so visitors never see work in progress; an admin previews the draft
+// first. Only admins may edit.
 package cms
 
 import (
@@ -41,9 +41,9 @@ type CMS struct {
 }
 
 // Tables are the module's: who hears of a change, and their names in the audit
-// log. Drafts are the editors'; the header and footer are on every page.
+// log. Drafts are the admins'; the header and footer are on every page.
 var Tables = []domain.Table{
-	{Name: "cms_pages", Label: "Web page", Heard: domain.HeardBy(domain.RoleEditor)},
+	{Name: "cms_pages", Label: "Web page", Heard: domain.HeardBy(domain.RoleAdmin)},
 	{Name: "cms_site", Label: "Header and footer", Heard: domain.Everyone},
 }
 

@@ -7,7 +7,7 @@ type Summary = Schema['TicketSummary']
 /** Each place of the workflow (internal/tickets/workflow.go), in words. */
 export const PLACES: Record<Summary['place'], { label: string; tone: StatusTone; about: string }> =
   {
-    open: { label: 'Open', tone: 'waiting', about: 'Waiting for an agent' },
+    open: { label: 'Open', tone: 'waiting', about: 'Waiting for an answer' },
     answered: { label: 'Answered', tone: 'info', about: 'Waiting for the person who asked' },
     closed: { label: 'Closed', tone: 'done', about: 'Finished' },
   }

@@ -15,11 +15,11 @@ import (
 	"github.com/ktarila/go-web-boilerplate/internal/validate"
 )
 
-// Open opens a ticket. The agents are told by a job, which is saved in the
+// Open opens a ticket. The admins are told by a job, which is saved in the
 // same transaction: there is never a ticket nobody hears of, nor news of a
 // ticket that was not saved.
 func (t *Tickets) Open(ctx context.Context, actor domain.Actor, in NewTicket) (Ticket, error) {
-	if actor.UserID == "" || !actor.Is(domain.RoleMember) {
+	if actor.UserID == "" || !actor.Is(domain.RoleUser) {
 		return Ticket{}, domain.ErrForbidden
 	}
 	v := validate.New()
@@ -54,13 +54,13 @@ func (t *Tickets) Open(ctx context.Context, actor domain.Actor, in NewTicket) (T
 	return t.Get(ctx, actor, id)
 }
 
-// List is a page of tickets: all of them for an agent, and a member's own.
+// List is a page of tickets: all of them for an admin, and a user's own.
 func (t *Tickets) List(
 	ctx context.Context,
 	actor domain.Actor,
 	in Search,
 ) (domain.Page[TicketSummary], error) {
-	if !actor.Is(domain.RoleMember) {
+	if !actor.Is(domain.RoleUser) {
 		return domain.Page[TicketSummary]{}, domain.ErrForbidden
 	}
 	arg := store.ListTicketsParams{
@@ -71,7 +71,7 @@ func (t *Tickets) List(
 		Lim:      in.Limit(),
 		Off:      in.Offset(),
 	}
-	if !actor.Is(domain.RoleAgent) {
+	if !actor.Is(domain.RoleAdmin) {
 		arg.AuthorID = &actor.UserID
 	}
 	if in.Mine {
@@ -125,7 +125,7 @@ func (t *Tickets) Get(ctx context.Context, actor domain.Actor, id string) (out T
 	return out, err
 }
 
-// Reply adds a message. An agent's answers the ticket; its author's opens it again.
+// Reply adds a message. An admin's answers the ticket; its author's opens it again.
 func (t *Tickets) Reply(ctx context.Context, actor domain.Actor, id, body string) (Ticket, error) {
 	v := validate.New()
 	v.Text("body", &body, validate.Required, validate.Max(5000))
@@ -171,31 +171,31 @@ func (t *Tickets) Reply(ctx context.Context, actor domain.Actor, id, body string
 	})
 }
 
-// Assign gives the ticket to an agent, or to nobody with "".
+// Assign gives the ticket to an admin, or to nobody with "".
 func (t *Tickets) Assign(
 	ctx context.Context,
 	actor domain.Actor,
-	id, agentID string,
+	id, adminID string,
 ) (Ticket, error) {
 	return t.change(ctx, actor, id, func(q *store.Queries, row store.Ticket) error {
 		if err := may.Check(actor, Assign, row); err != nil {
 			return err
 		}
-		if agentID == "" {
+		if adminID == "" {
 			return q.SetTicketAssignee(ctx, store.SetTicketAssigneeParams{ID: id})
 		}
-		if found, err := q.OptionAgents(ctx, store.OptionAgentsParams{Picked: agentID, Lim: 1}); err != nil {
+		if found, err := q.OptionAdmins(ctx, store.OptionAdminsParams{Picked: adminID, Lim: 1}); err != nil {
 			return err
 		} else if len(found) == 0 {
-			return domain.FieldErrors{"assigneeId": "Choose someone who answers tickets."}
+			return domain.FieldErrors{"assigneeId": "Choose an admin."}
 		}
-		if err := q.SetTicketAssignee(ctx, store.SetTicketAssigneeParams{ID: id, AssigneeID: &agentID}); err != nil {
+		if err := q.SetTicketAssignee(ctx, store.SetTicketAssigneeParams{ID: id, AssigneeID: &adminID}); err != nil {
 			return err
 		}
-		if agentID == actor.UserID {
+		if adminID == actor.UserID {
 			return nil
 		}
-		return t.notify.Send(ctx, q, []string{agentID}, notify.Message{
+		return t.notify.Send(ctx, q, []string{adminID}, notify.Message{
 			Kind:  "ticket",
 			Title: fmt.Sprintf("Ticket #%d is yours", row.Number),
 			Body:  row.Title,
@@ -225,11 +225,11 @@ func (t *Tickets) Move(
 
 // Counts is how many tickets are in each place, of those the person may see.
 func (t *Tickets) Counts(ctx context.Context, actor domain.Actor) (map[string]int64, error) {
-	if !actor.Is(domain.RoleMember) {
+	if !actor.Is(domain.RoleUser) {
 		return nil, domain.ErrForbidden
 	}
 	var author *string
-	if !actor.Is(domain.RoleAgent) {
+	if !actor.Is(domain.RoleAdmin) {
 		author = &actor.UserID
 	}
 	out := map[string]int64{}
@@ -246,18 +246,18 @@ func (t *Tickets) Counts(ctx context.Context, actor domain.Actor) (map[string]in
 	return out, err
 }
 
-// FindAgents searches the people a ticket can be given to.
-func (t *Tickets) FindAgents(
+// FindAdmins searches the people a ticket can be given to.
+func (t *Tickets) FindAdmins(
 	ctx context.Context,
 	actor domain.Actor,
 	f domain.Find,
 ) ([]domain.Choice, error) {
-	if !actor.Is(domain.RoleAgent) {
+	if !actor.Is(domain.RoleAdmin) {
 		return nil, domain.ErrForbidden
 	}
 	var out []domain.Choice
 	err := t.db.Read(ctx, func(q *store.Queries) error {
-		rows, err := q.OptionAgents(ctx, store.OptionAgentsParams{
+		rows, err := q.OptionAdmins(ctx, store.OptionAdminsParams{
 			Search: f.Search,
 			Picked: f.Picked,
 			Lim:    f.Limit,

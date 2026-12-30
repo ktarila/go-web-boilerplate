@@ -417,7 +417,7 @@ func TestLiveUpdates(t *testing.T) {
 
 	// Their own account changing reaches them, and ends the stream so that
 	// the next one has their new roles.
-	if _, err := a.Users.SetRoles(t.Context(), apptest.Admin, musa, []domain.Role{domain.RoleAgent}); err != nil {
+	if _, err := a.Users.SetRoles(t.Context(), apptest.Admin, musa, []domain.Role{domain.RoleUser}); err != nil {
 		t.Fatal(err)
 	}
 	hear(t, staff, "me")

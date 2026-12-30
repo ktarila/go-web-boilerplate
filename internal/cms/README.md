@@ -14,7 +14,7 @@ draft, and publishing replaces the published copy with the draft. Visitors see t
 | `actions.go` | saving, publishing, unpublishing, discarding, and uploading a picture |
 | `cms.go` | the types, and the functions shared by the actions |
 | `site.go` | the menu and footer |
-| `voter.go` | the permissions of editors and administrators |
+| `voter.go` | the permissions of administrators |
 | `seed.go` | the first pages, which are added by `make db-seed` |
 
 The content is stored as JSON in one column. Each block is a Go struct that is validated before it is

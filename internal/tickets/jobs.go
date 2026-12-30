@@ -26,11 +26,11 @@ type announcement struct {
 
 // RegisterJobs says how to do each job, and when the nightly one is due.
 func (t *Tickets) RegisterJobs(q *jobs.Queue) {
-	q.Register(AnnounceJob, "Tell the agents of a new ticket", t.announce)
+	q.Register(AnnounceJob, "Tell the admins of a new ticket", t.announce)
 	q.Nightly(CloseStaleJob, "Close tickets with no reply", 2, t.closeStale)
 }
 
-// announce tells every agent of a new ticket. A job can run twice, if its
+// announce tells every admin of a new ticket. A job can run twice, if its
 // worker stops before it is marked done, so the first statement claims the
 // announcement: the second run finds it taken and does nothing.
 func (t *Tickets) announce(ctx context.Context, job jobs.Running) (string, error) {
@@ -48,12 +48,12 @@ func (t *Tickets) announce(ctx context.Context, job jobs.Running) (string, error
 		if err != nil {
 			return err
 		}
-		agents, err := notify.WithRole(ctx, q, domain.RoleAgent)
+		admins, err := notify.WithRole(ctx, q, domain.RoleAdmin)
 		if err != nil {
 			return err
 		}
-		told = len(agents)
-		return t.notify.Send(ctx, q, agents, notify.Message{
+		told = len(admins)
+		return t.notify.Send(ctx, q, admins, notify.Message{
 			Kind:  "ticket",
 			Title: fmt.Sprintf("New ticket #%d: %s", r.Ticket.Number, r.Ticket.Title),
 			Body:  r.AuthorName + " wrote:\n\n" + r.Ticket.Body,

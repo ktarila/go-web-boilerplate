@@ -19,11 +19,11 @@ var may = authz.NewVoter(Vote)
 // Vote answers for the website: for a page, or with nil for the site as a
 // whole, which can only be edited.
 func Vote(actor domain.Actor, action authz.Action, p *store.CmsPage) authz.Answer {
-	if !actor.Is(domain.RoleEditor) {
+	if !actor.Is(domain.RoleAdmin) {
 		return authz.Deny("")
 	}
 	if action == Edit {
-		return authz.Grant // an editor may edit any page
+		return authz.Grant // an admin may edit any page
 	}
 	if p == nil {
 		return authz.Deny("")

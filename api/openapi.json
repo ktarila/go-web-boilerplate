@@ -3870,7 +3870,7 @@
         "x-access": {
           "auth": "required",
           "roles": [
-            "editor"
+            "admin"
           ]
         }
       },
@@ -3920,7 +3920,7 @@
         "x-access": {
           "auth": "required",
           "roles": [
-            "editor"
+            "admin"
           ]
         }
       }
@@ -3966,7 +3966,7 @@
         "x-access": {
           "auth": "required",
           "roles": [
-            "editor"
+            "admin"
           ]
         }
       },
@@ -4017,7 +4017,7 @@
         "x-access": {
           "auth": "required",
           "roles": [
-            "editor"
+            "admin"
           ]
         }
       },
@@ -4078,7 +4078,7 @@
         "x-access": {
           "auth": "required",
           "roles": [
-            "editor"
+            "admin"
           ]
         }
       }
@@ -4131,7 +4131,7 @@
         "x-access": {
           "auth": "required",
           "roles": [
-            "editor"
+            "admin"
           ]
         }
       }
@@ -4184,7 +4184,7 @@
         "x-access": {
           "auth": "required",
           "roles": [
-            "editor"
+            "admin"
           ]
         }
       }
@@ -4237,7 +4237,7 @@
         "x-access": {
           "auth": "required",
           "roles": [
-            "editor"
+            "admin"
           ]
         }
       }
@@ -4298,7 +4298,7 @@
         "x-access": {
           "auth": "required",
           "roles": [
-            "editor"
+            "admin"
           ]
         }
       }
@@ -4350,7 +4350,7 @@
         "x-access": {
           "auth": "required",
           "roles": [
-            "editor"
+            "admin"
           ]
         }
       }
@@ -4947,9 +4947,9 @@
         }
       }
     },
-    "/api/v1/options/agents": {
+    "/api/v1/options/admins": {
       "get": {
-        "operationId": "findAgents",
+        "operationId": "findAdmins",
         "parameters": [
           {
             "in": "query",
@@ -5003,7 +5003,7 @@
         "x-access": {
           "auth": "required",
           "roles": [
-            "agent"
+            "admin"
           ]
         }
       }
@@ -5265,14 +5265,14 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Tickets, latest first: all of them for an agent, and a member's own.",
+        "summary": "Tickets, latest first: all of them for an admin, and a user's own.",
         "tags": [
           "tickets"
         ],
         "x-access": {
           "auth": "required",
           "roles": [
-            "member"
+            "user"
           ]
         }
       },
@@ -5315,14 +5315,14 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Open a ticket. The agents are told in the background.",
+        "summary": "Open a ticket. The admins are told in the background.",
         "tags": [
           "tickets"
         ],
         "x-access": {
           "auth": "required",
           "roles": [
-            "member"
+            "user"
           ]
         }
       }
@@ -5367,7 +5367,7 @@
         "x-access": {
           "auth": "required",
           "roles": [
-            "member"
+            "user"
           ]
         }
       }
@@ -5420,7 +5420,7 @@
         "x-access": {
           "auth": "required",
           "roles": [
-            "member"
+            "user"
           ]
         }
       }
@@ -5476,14 +5476,14 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Give a ticket to an agent, or to nobody.",
+        "summary": "Give a ticket to an admin, or to nobody.",
         "tags": [
           "tickets"
         ],
         "x-access": {
           "auth": "required",
           "roles": [
-            "agent"
+            "admin"
           ]
         }
       }
@@ -5546,7 +5546,7 @@
         "x-access": {
           "auth": "required",
           "roles": [
-            "member"
+            "user"
           ]
         }
       }
@@ -5602,14 +5602,14 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Reply. An agent's reply answers the ticket; its author's opens it again.",
+        "summary": "Reply. An admin's reply answers the ticket; its author's opens it again.",
         "tags": [
           "tickets"
         ],
         "x-access": {
           "auth": "required",
           "roles": [
-            "member"
+            "user"
           ]
         }
       }

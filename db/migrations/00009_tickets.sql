@@ -1,4 +1,4 @@
--- The example feature: support tickets. A member opens one, an agent answers.
+-- The example feature: support tickets. A user opens one, an admin answers.
 -- Delete this file and internal/tickets when you no longer need the example.
 
 -- +goose Up
@@ -11,7 +11,7 @@ CREATE TABLE tickets (
     place        text NOT NULL CHECK (place IN ('open', 'answered', 'closed')), -- the workflow's
     author_id    uuid NOT NULL REFERENCES users (id),
     assignee_id  uuid REFERENCES users (id),
-    announced_at timestamptz, -- when the agents were told; keeps the job safe to repeat
+    announced_at timestamptz, -- when the admins were told; keeps the job safe to repeat
     created_at   timestamptz NOT NULL DEFAULT now(),
     updated_at   timestamptz NOT NULL DEFAULT now()
 );

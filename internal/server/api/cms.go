@@ -6,20 +6,17 @@ import (
 	"strconv"
 
 	"github.com/ktarila/go-web-boilerplate/internal/cms"
-	"github.com/ktarila/go-web-boilerplate/internal/domain"
 	"github.com/ktarila/go-web-boilerplate/internal/server/core"
 	"github.com/ktarila/go-web-boilerplate/internal/server/route"
 )
 
-var editors = []domain.Role{domain.RoleEditor}
-
-// editor is a route for those who edit the website, admins among them.
-func editor(method, path string, handler http.HandlerFunc, doc route.Doc) route.Endpoint {
+// website is a route for those who edit the website.
+func website(method, path string, handler http.HandlerFunc, doc route.Doc) route.Endpoint {
 	return route.Endpoint{
 		Method:  method,
 		Path:    "/api/v1/cms" + path,
 		Auth:    route.AuthRequired,
-		Access:  editors,
+		Access:  admins,
 		Handler: handler,
 		Doc:     doc,
 	}
@@ -28,55 +25,55 @@ func editor(method, path string, handler http.HandlerFunc, doc route.Doc) route.
 func (h *Handlers) cmsRoutes() route.Table {
 	const post, get, put, del = http.MethodPost, http.MethodGet, http.MethodPut, http.MethodDelete
 	return route.Table{
-		editor(get, "/pages", h.listPages, route.Doc{
+		website(get, "/pages", h.listPages, route.Doc{
 			OperationID: "listPages",
 			Summary:     "Every page of the website, the home page first.",
 			Response:    []cms.PageSummary{},
 		}),
-		editor(post, "/pages", h.createPage, route.Doc{
+		website(post, "/pages", h.createPage, route.Doc{
 			OperationID: "createPage",
 			Summary:     "Start a page, as a draft.",
 			Request:     cms.NewPage{},
 			Response:    cms.Page{},
 		}),
-		editor(get, "/pages/{id}", h.getPage, route.Doc{
+		website(get, "/pages/{id}", h.getPage, route.Doc{
 			OperationID: "getPage",
 			Summary:     "A page, with its draft.",
 			Response:    cms.Page{},
 		}),
-		editor(put, "/pages/{id}", h.savePage, route.Doc{
+		website(put, "/pages/{id}", h.savePage, route.Doc{
 			OperationID: "savePage",
 			Summary:     "Replace a page's draft. The live page is unchanged until it is published.",
 			Request:     cms.PageChanges{},
 			Response:    cms.Page{},
 		}),
-		editor(post, "/pages/{id}/publish", h.publishPage, route.Doc{
+		website(post, "/pages/{id}/publish", h.publishPage, route.Doc{
 			OperationID: "publishPage",
 			Summary:     "Put a page's draft live.",
 			Response:    cms.Page{},
 		}),
-		editor(post, "/pages/{id}/unpublish", h.unpublishPage, route.Doc{
+		website(post, "/pages/{id}/unpublish", h.unpublishPage, route.Doc{
 			OperationID: "unpublishPage",
 			Summary:     "Take a page off the website, keeping its draft.",
 			Response:    cms.Page{},
 		}),
-		editor(post, "/pages/{id}/discard", h.discardPage, route.Doc{
+		website(post, "/pages/{id}/discard", h.discardPage, route.Doc{
 			OperationID: "discardPage",
 			Summary:     "Throw away a draft's changes, back to what is published.",
 			Response:    cms.Page{},
 		}),
-		editor(del, "/pages/{id}", h.deletePage, route.Doc{
+		website(del, "/pages/{id}", h.deletePage, route.Doc{
 			OperationID: "deletePage",
 			Summary:     "Delete a page.",
 			Status:      http.StatusNoContent,
 		}),
-		editor(put, "/site", h.saveSite, route.Doc{
+		website(put, "/site", h.saveSite, route.Doc{
 			OperationID: "saveSite",
 			Summary:     "Replace the website's header and footer links. Live at once.",
 			Request:     cms.Site{},
 			Response:    cms.Site{},
 		}),
-		editor(post, "/pictures", h.uploadPicture, route.Doc{
+		website(post, "/pictures", h.uploadPicture, route.Doc{
 			OperationID: "uploadPicture",
 			Summary:     "Upload a picture for a page: PNG, JPEG, GIF or WebP, at most 5 MB.",
 			Upload:      true,

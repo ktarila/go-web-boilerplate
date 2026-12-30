@@ -15,7 +15,7 @@ export function AddUserPage() {
   const navigate = useNavigate()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
-  const [roles, setRoles] = useState<string[]>(['member'])
+  const [roles, setRoles] = useState<string[]>(['user'])
   const add = useMutation({
     mutationFn: () => body(api.POST('/api/v1/admin/users', { body: { name, email, roles } })),
     onSuccess: (user) => {

@@ -14,7 +14,7 @@ This package manages accounts, roles, signing in, and sessions.
 | `export.go` | the list as a spreadsheet |
 
 Public registration is not included. An administrator adds a user, who receives an email with a link to set a password.
-Registration can be added with an action that calls `Add` as `domain.Visitor` with the member role, and a public route.
+Registration can be added with an action that calls `Add` as `domain.Visitor` with the user role, and a public route.
 
 **Impersonation** is the equivalent of `switch_user`. The administrator sees the application as another user, a bar at the top
 of the page states this, and the audit log records both names.

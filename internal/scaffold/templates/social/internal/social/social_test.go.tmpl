@@ -125,7 +125,7 @@ func microsofts(oid, email string) jwt.MapClaims {
 
 func TestSomeoneWithAnAccountIsLinkedByEmailOnceAndThenByID(t *testing.T) {
 	a, e := start(t)
-	aisha := a.User("aisha@example.com", domain.RoleAgent)
+	aisha := a.User("aisha@example.com", domain.RoleUser)
 	setUp(t, a, "google", false)
 
 	got, err := visit(a, e, "google", googles("g-1", "Aisha@Example.com"))
@@ -177,7 +177,7 @@ func TestAnAccountIsMadeOnlyWhenTheAdminHasSaidSo(t *testing.T) {
 		}
 		if who := apptest.One[string](a, `SELECT name || ' ' || email || ' ' || roles::text || ' ' ||
 			(password_hash IS NULL)::text FROM users WHERE id = $1`, id); who !=
-			"Aisha Bello new-"+provider+"@example.com {member} true" {
+			"Aisha Bello new-"+provider+"@example.com {user} true" {
 			t.Errorf("%s made %q", provider, who)
 		}
 		if again, err := visit(a, e, provider, claims); err != nil || again != id {
@@ -373,14 +373,14 @@ func TestSettingUpAProvider(t *testing.T) {
 func TestWhoMayDoWhat(t *testing.T) {
 	a, e := start(t)
 	ctx := t.Context()
-	aisha := a.User("aisha@example.com", domain.RoleMember)
+	aisha := a.User("aisha@example.com", domain.RoleUser)
 	setUp(t, a, "google", false)
 	if _, err := visit(a, e, "google", googles("g-1", "aisha@example.com")); err != nil {
 		t.Fatal(err)
 	}
-	hers := domain.Web(aisha, []domain.Role{domain.RoleMember})
+	hers := domain.Web(aisha, []domain.Role{domain.RoleUser})
 
-	for _, role := range []domain.Role{domain.RoleEditor, domain.RoleAgent, domain.RoleMember} {
+	for _, role := range []domain.Role{domain.RoleUser} {
 		who := domain.Web(aisha, []domain.Role{role})
 		if _, err := a.Social.List(ctx, who); !errors.Is(err, domain.ErrForbidden) {
 			t.Errorf("%s sees the providers: %v", role, err)

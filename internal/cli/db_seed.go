@@ -15,9 +15,7 @@ const samplePassword = "sample-password"
 // sample is one person for each role: the fixtures.
 var sample = []users.Account{
 	{Email: "admin@example.com", Name: "Amina Yusuf", Roles: []domain.Role{domain.RoleAdmin}},
-	{Email: "editor@example.com", Name: "Chidi Okafor", Roles: []domain.Role{domain.RoleEditor}},
-	{Email: "agent@example.com", Name: "Halima Garba", Roles: []domain.Role{domain.RoleAgent}},
-	{Email: "member@example.com", Name: "Tunde Adeyemi", Roles: []domain.Role{domain.RoleMember}},
+	{Email: "user@example.com", Name: "Tunde Adeyemi", Roles: []domain.Role{domain.RoleUser}},
 }
 
 func dbSeedCmd(a *App) *cobra.Command {

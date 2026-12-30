@@ -29,7 +29,7 @@ func (m *[[.Plural]]) List(
 ) (domain.Page[ [[- .One -]] ], error) {
 [[- if .Everyone]]
 	// A command and a job hold every role; a visitor has neither a role nor an account.
-	if actor.UserID == "" && !actor.Is(domain.RoleMember) {
+	if actor.UserID == "" && !actor.Is(domain.RoleUser) {
 [[- else]]
 	if !actor.Is([[.ViewRole]]) {
 [[- end]]
@@ -167,7 +167,7 @@ func (m *[[$.Plural]]) Upload[[.Go]](ctx context.Context, actor domain.Actor, na
 // OpenFile reads a file of one of them. For [[.WhoSees]].
 func (m *[[.Plural]]) OpenFile(ctx context.Context, actor domain.Actor, id, file string) (io.ReadCloser, files.File, error) {
 [[- if .Everyone]]
-	if actor.UserID == "" && !actor.Is(domain.RoleMember) {
+	if actor.UserID == "" && !actor.Is(domain.RoleUser) {
 [[- else]]
 	if !actor.Is([[.ViewRole]]) {
 [[- end]]

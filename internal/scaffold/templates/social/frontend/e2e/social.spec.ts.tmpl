@@ -32,7 +32,7 @@ test('an admin sets up a provider, and its button is on the sign-in page', async
   if (phone)
     await form.getByLabel('Directory (tenant) ID').fill('6f1ed002-ab5c-4d1c-9a5e-0c1b2a3d4e5f')
   await form.getByLabel('Create accounts on first sign-in').check()
-  await expect(form.getByText('gets an account here as a member')).toBeVisible()
+  await expect(form.getByText('gets an account here as a user')).toBeVisible()
   await checkPage(page)
   await save.click()
   await expect(form.getByText('One is saved, and cannot be shown.')).toBeVisible()
@@ -94,8 +94,8 @@ test('someone who was refused is told why', async ({ page }) => {
   )
 })
 
-test('a member has no page for it', async ({ page }) => {
-  await signIn(page, 'member@example.com')
+test('a user has no page for it', async ({ page }) => {
+  await signIn(page, 'user@example.com')
   await openMenu(page)
   const menu = page.getByRole('navigation', { name: 'Main' })
   await expect(menu.getByRole('link', { name: 'Social logins' })).toHaveCount(0)

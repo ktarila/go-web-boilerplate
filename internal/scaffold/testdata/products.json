@@ -36,8 +36,8 @@
     { "name": "photos", "label": "Photos", "type": "files", "required": false, "accept": ["pictures"], "most": "3", "megabytes": 5 },
     { "name": "data_sheet", "label": "Data sheet", "type": "files", "required": true, "accept": ["pictures", "PDFs"], "most": "1", "megabytes": 10 }
   ],
-  "view": "agent",
-  "create": "agent",
+  "view": "admin",
+  "create": "admin",
   "verb": "add",
   "edit": "author or admin",
   "delete": "admin",

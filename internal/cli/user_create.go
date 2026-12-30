@@ -34,7 +34,7 @@ func userCreateCmd(a *App) *cobra.Command {
 		Short: "Make an account, or give one more roles, and email them how to sign in",
 		Long: "Make an account, or give an existing one more roles. Roles: " +
 			roleNames(domain.Roles) + ".",
-		Example: "  app user:create --email musa@example.com --name \"Musa Ali\" --role agent",
+		Example: "  app user:create --email musa@example.com --name \"Musa Ali\" --role user",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			var to []domain.Role
 			for _, r := range roles {

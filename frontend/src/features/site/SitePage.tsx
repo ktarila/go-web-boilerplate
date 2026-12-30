@@ -37,7 +37,7 @@ function NoHomePage() {
     <EmptyState
       icon={Globe}
       title="There is no home page yet"
-      description="Sign in as an editor, open Website, and publish one."
+      description="Sign in as an admin, open Website, and publish one."
       action={<SiteAnchor link={SIGN_IN} className={buttonClass()} />}
     />
   )

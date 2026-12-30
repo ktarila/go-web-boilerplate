@@ -79,7 +79,7 @@ func TestSettings(t *testing.T) {
 	if name() != before {
 		t.Errorf("a saved value that is no longer allowed gives %q", name())
 	}
-	nosy := domain.Web("x", []domain.Role{domain.RoleEditor})
+	nosy := domain.Web("x", []domain.Role{domain.RoleUser})
 	if err := a.Settings.Save(ctx, nosy, nil); !errors.Is(err, domain.ErrForbidden) {
 		t.Error(err)
 	}

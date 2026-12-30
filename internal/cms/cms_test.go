@@ -20,10 +20,10 @@ func text(html string) cms.Block {
 func TestADraftIsNotPublicUntilItIsPublished(t *testing.T) {
 	a := apptest.New(t)
 	ctx := t.Context()
-	a.User("chidi@example.com", domain.RoleEditor)
-	_, editor := a.SignIn("chidi@example.com")
+	a.User("chidi@example.com", domain.RoleAdmin)
+	_, admin := a.SignIn("chidi@example.com")
 
-	p, err := a.CMS.Create(ctx, editor, cms.NewPage{Title: "How to order", Slug: "How-To-Order"})
+	p, err := a.CMS.Create(ctx, admin, cms.NewPage{Title: "How to order", Slug: "How-To-Order"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,32 +41,32 @@ func TestADraftIsNotPublicUntilItIsPublished(t *testing.T) {
 			Blocks: []cms.Block{text(`<p>Register first.</p><script>alert(1)</script>`)},
 		},
 	}
-	if p, err = a.CMS.Save(ctx, editor, p.ID, first); err != nil {
+	if p, err = a.CMS.Save(ctx, admin, p.ID, first); err != nil {
 		t.Fatal(err)
 	}
 	if got := p.Draft.Blocks[0].Text.HTML; got != "<p>Register first.</p>" {
 		t.Errorf("saved as %q", got)
 	}
-	if p, err = a.CMS.Publish(ctx, editor, p.ID); err != nil || p.State != cms.Published {
+	if p, err = a.CMS.Publish(ctx, admin, p.ID); err != nil || p.State != cms.Published {
 		t.Fatalf("published: %+v, %v", p.PageSummary, err)
 	}
 
 	// A change is a draft, and the live page stays as it was.
 	first.Draft.Blocks = []cms.Block{text("<p>Register, then order.</p>")}
-	if p, err = a.CMS.Save(ctx, editor, p.ID, first); err != nil || p.State != cms.Changed {
+	if p, err = a.CMS.Save(ctx, admin, p.ID, first); err != nil || p.State != cms.Changed {
 		t.Fatalf("changed: %+v, %v", p.PageSummary, err)
 	}
 	live, err := a.CMS.Published(ctx, "how-to-order")
 	if err != nil || live.Blocks[0].Text.HTML != "<p>Register first.</p>" {
 		t.Errorf("live: %+v, %v", live, err)
 	}
-	if p, err = a.CMS.Discard(ctx, editor, p.ID); err != nil ||
+	if p, err = a.CMS.Discard(ctx, admin, p.ID); err != nil ||
 		p.State != cms.Published ||
 		p.Draft.Blocks[0].Text.HTML != "<p>Register first.</p>" {
 		t.Errorf("discarded: %+v, %v", p, err)
 	}
 
-	if p, err = a.CMS.Unpublish(ctx, editor, p.ID); err != nil || p.State != cms.Draft {
+	if p, err = a.CMS.Unpublish(ctx, admin, p.ID); err != nil || p.State != cms.Draft {
 		t.Fatalf("unpublished: %+v, %v", p.PageSummary, err)
 	}
 	if _, err := a.CMS.Published(ctx, "how-to-order"); !errors.Is(err, domain.ErrNotFound) {
@@ -77,25 +77,25 @@ func TestADraftIsNotPublicUntilItIsPublished(t *testing.T) {
 func TestOnlyEditorsAndAdminsMayEdit(t *testing.T) {
 	a := apptest.New(t)
 	ctx := t.Context()
-	a.User("musa@example.com", domain.RoleMember)
+	a.User("musa@example.com", domain.RoleUser)
 	a.User("amina@example.com", domain.RoleAdmin)
-	_, member := a.SignIn("musa@example.com")
+	_, user := a.SignIn("musa@example.com")
 	_, admin := a.SignIn("amina@example.com")
 
-	if _, err := a.CMS.Create(ctx, member, cms.NewPage{
+	if _, err := a.CMS.Create(ctx, user, cms.NewPage{
 		Title: "Mine",
 		Slug:  "mine",
 	}); !errors.Is(err, domain.ErrForbidden) {
-		t.Errorf("a member made a page: %v", err)
+		t.Errorf("a user made a page: %v", err)
 	}
-	if _, err := a.CMS.Pages(ctx, member); !errors.Is(err, domain.ErrForbidden) {
-		t.Errorf("a member saw the drafts: %v", err)
+	if _, err := a.CMS.Pages(ctx, user); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("a user saw the drafts: %v", err)
 	}
-	if _, err := a.CMS.SaveSite(ctx, member, cms.Site{}); !errors.Is(err, domain.ErrForbidden) {
-		t.Errorf("a member changed the footer: %v", err)
+	if _, err := a.CMS.SaveSite(ctx, user, cms.Site{}); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("a user changed the footer: %v", err)
 	}
-	if _, err := a.CMS.Upload(ctx, member, "a.png", bytes.NewReader(png)); !errors.Is(err, domain.ErrForbidden) {
-		t.Errorf("a member uploaded a picture: %v", err)
+	if _, err := a.CMS.Upload(ctx, user, "a.png", bytes.NewReader(png)); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("a user uploaded a picture: %v", err)
 	}
 	if _, err := a.CMS.Create(ctx, admin, cms.NewPage{Title: "About", Slug: "about"}); err != nil {
 		t.Errorf("an admin could not: %v", err)

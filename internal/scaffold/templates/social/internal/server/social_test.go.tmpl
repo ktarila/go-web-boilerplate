@@ -25,9 +25,7 @@ func TestSocialLoginsOverHTTP(t *testing.T) {
 		see, save int
 	}{
 		{"", http.StatusUnauthorized, http.StatusUnauthorized},
-		{domain.RoleMember, http.StatusForbidden, http.StatusForbidden},
-		{domain.RoleAgent, http.StatusForbidden, http.StatusForbidden},
-		{domain.RoleEditor, http.StatusForbidden, http.StatusForbidden},
+		{domain.RoleUser, http.StatusForbidden, http.StatusForbidden},
 		{domain.RoleAdmin, http.StatusOK, http.StatusNoContent},
 	} {
 		if c.role != "" {

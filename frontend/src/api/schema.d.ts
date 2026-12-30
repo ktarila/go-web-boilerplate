@@ -744,7 +744,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/options/agents": {
+    "/api/v1/options/admins": {
         parameters: {
             query?: never;
             header?: never;
@@ -752,7 +752,7 @@ export interface paths {
             cookie?: never;
         };
         /** The people a ticket can be given to who match what is typed, twenty at most. */
-        get: operations["findAgents"];
+        get: operations["findAdmins"];
         put?: never;
         post?: never;
         delete?: never;
@@ -819,10 +819,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Tickets, latest first: all of them for an agent, and a member's own. */
+        /** Tickets, latest first: all of them for an admin, and a user's own. */
         get: operations["listTickets"];
         put?: never;
-        /** Open a ticket. The agents are told in the background. */
+        /** Open a ticket. The admins are told in the background. */
         post: operations["openTicket"];
         delete?: never;
         options?: never;
@@ -872,7 +872,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Give a ticket to an agent, or to nobody. */
+        /** Give a ticket to an admin, or to nobody. */
         put: operations["assignTicket"];
         post?: never;
         delete?: never;
@@ -907,7 +907,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reply. An agent's reply answers the ticket; its author's opens it again. */
+        /** Reply. An admin's reply answers the ticket; its author's opens it again. */
         post: operations["replyToTicket"];
         delete?: never;
         options?: never;
@@ -3077,7 +3077,7 @@ export interface operations {
             };
         };
     };
-    findAgents: {
+    findAdmins: {
         parameters: {
             query?: {
                 search?: string;

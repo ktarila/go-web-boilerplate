@@ -1,6 +1,6 @@
 # Build a feature
 
-This guide describes how to build a small feature, **notices**, from the table to the page. An editor posts a
+This guide describes how to build a small feature, **notices**, from the table to the page. A user posts a
 notice, signed-in users read it, and its author or an administrator removes it.
 
 A feature like this one can also be generated, as described in [Generating a feature](#generating-a-feature). The steps
@@ -159,7 +159,7 @@ type Notice struct {
 	CanDelete bool      `json:"canDelete"`
 }
 
-// NewNotice is what an editor types.
+// NewNotice is what a user types.
 type NewNotice struct {
 	Title string `json:"title"`
 	Body  string `json:"body"`
@@ -185,9 +185,9 @@ func (n *Notices) List(ctx context.Context, actor domain.Actor) ([]Notice, error
 	return out, err
 }
 
-// Post puts up a notice. For editors.
+// Post puts up a notice. For users.
 func (n *Notices) Post(ctx context.Context, actor domain.Actor, in NewNotice) error {
-	if actor.UserID == "" || !actor.Is(domain.RoleEditor) {
+	if actor.UserID == "" || !actor.Is(domain.RoleUser) {
 		return domain.ErrForbidden
 	}
 	v := validate.New()
@@ -237,7 +237,7 @@ New file `internal/notices/README.md`:
 
 *In Symfony: an entity, repository, service, and voter.*
 
-This package manages short messages to signed-in users. An editor posts a notice, and its author or an
+This package manages short messages to signed-in users. A user posts a notice, and its author or an
 administrator removes it.
 ```
 
@@ -290,7 +290,7 @@ import (
 )
 
 func (h *Handlers) noticeRoutes() route.Table {
-	editors := []domain.Role{domain.RoleEditor}
+	posters := []domain.Role{domain.RoleUser}
 	return route.Table{
 		{
 			Method:  http.MethodGet,
@@ -308,7 +308,7 @@ func (h *Handlers) noticeRoutes() route.Table {
 			Method:  http.MethodPost,
 			Path:    "/api/v1/notices",
 			Auth:    route.AuthRequired,
-			Access:  editors,
+			Access:  posters,
 			Handler: h.postNotice,
 			Doc: route.Doc{
 				OperationID: "postNotice",
@@ -321,7 +321,7 @@ func (h *Handlers) noticeRoutes() route.Table {
 			Method:  http.MethodDelete,
 			Path:    "/api/v1/notices/{id}",
 			Auth:    route.AuthRequired,
-			Access:  editors,
+			Access:  posters,
 			Handler: h.deleteNotice,
 			Doc: route.Doc{
 				OperationID: "deleteNotice",
@@ -521,34 +521,34 @@ import (
 
 func TestANotice(t *testing.T) {
 	a, ctx := apptest.New(t), t.Context()
-	a.User("editor@example.com", domain.RoleEditor)
-	a.User("other@example.com", domain.RoleEditor)
-	a.User("member@example.com", domain.RoleMember)
-	_, editor := a.SignIn("editor@example.com")
+	a.User("author@example.com", domain.RoleUser)
+	a.User("other@example.com", domain.RoleUser)
+	a.User("nobody@example.com") // no role
+	_, author := a.SignIn("author@example.com")
 	_, other := a.SignIn("other@example.com")
-	_, member := a.SignIn("member@example.com")
+	_, nobody := a.SignIn("nobody@example.com")
 
 	news := notices.NewNotice{Title: "Closed on Friday", Body: "It is a holiday."}
-	if err := a.Notices.Post(ctx, member, news); !errors.Is(err, domain.ErrForbidden) {
-		t.Errorf("a member posted: %v", err)
+	if err := a.Notices.Post(ctx, nobody, news); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("someone with no role posted: %v", err)
 	}
 	var fields domain.FieldErrors
-	if err := a.Notices.Post(ctx, editor, notices.NewNotice{Title: " "}); !errors.As(err, &fields) || len(fields) != 2 {
+	if err := a.Notices.Post(ctx, author, notices.NewNotice{Title: " "}); !errors.As(err, &fields) || len(fields) != 2 {
 		t.Errorf("an empty one: %v", err)
 	}
-	if err := a.Notices.Post(ctx, editor, news); err != nil {
+	if err := a.Notices.Post(ctx, author, news); err != nil {
 		t.Fatal(err)
 	}
 
-	list, err := a.Notices.List(ctx, member)
+	list, err := a.Notices.List(ctx, other)
 	if err != nil || len(list) != 1 || list[0].Title != news.Title || list[0].CanDelete {
-		t.Fatalf("a member sees %+v, %v", list, err)
+		t.Fatalf("another user sees %+v, %v", list, err)
 	}
 	var refused *domain.RuleError
 	if err := a.Notices.Delete(ctx, other, list[0].ID); !errors.As(err, &refused) {
-		t.Errorf("another editor took it down: %v", err)
+		t.Errorf("another user took it down: %v", err)
 	}
-	if err := a.Notices.Delete(ctx, editor, list[0].ID); err != nil {
+	if err := a.Notices.Delete(ctx, author, list[0].ID); err != nil {
 		t.Error(err)
 	}
 }
@@ -788,7 +788,7 @@ which encrypts the secrets of the providers in the database. After it has run:
    where the client ID and secret are made, and a switch.
 
 Someone who already has an account is linked to it by email address. Someone without one is refused, unless
-*Create accounts on first sign-in* is on for that provider: they then receive an account with only the member role. The README
+*Create accounts on first sign-in* is on for that provider: they then receive an account with only the user role. The README
 in `internal/social` describes the rules, and how to add another provider, which takes one Go file and a line in a list.
 
 ## Common errors
@@ -840,7 +840,6 @@ The references in the second table are text or lists, so the compiler does not r
 | `frontend/src/features/admin/SettingsPage.tsx` | the settings area |
 | `frontend/e2e/pages.spec.ts` | the menu shown to each role |
 | `AGENTS.md` | the references to tickets, which should name a feature of the application instead |
-| `internal/domain/roles.go`, `frontend/src/lib/roles.ts` | the `agent` role, if it is not needed |
 
 The migration can be deleted if the database will be created again with `make db-reset`. For an application that is already in use,
 a new migration that drops the tables should be written instead.

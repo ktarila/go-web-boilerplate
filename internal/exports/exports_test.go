@@ -76,7 +76,7 @@ func TestAnAuditSpreadsheetIsMadeInTheBackground(t *testing.T) {
 	}
 
 	// Anyone who is not an admin cannot ask.
-	a.User("musa@example.com", domain.RoleAgent)
+	a.User("musa@example.com", domain.RoleUser)
 	_, musa := a.SignIn("musa@example.com")
 	if _, err := a.Exports.Ask(ctx, musa, exports.Request{Kind: "audit-log"}); !errors.Is(err, domain.ErrForbidden) {
 		t.Errorf("a non-admin asked: %v", err)
@@ -87,7 +87,7 @@ func TestAnAuditSpreadsheetIsMadeInTheBackground(t *testing.T) {
 func TestAListIsExportedAsItIsFiltered(t *testing.T) {
 	a, ctx := apptest.New(t), t.Context()
 	a.User("ada@example.com", domain.RoleAdmin)
-	a.User("bola@example.com", domain.RoleMember)
+	a.User("bola@example.com", domain.RoleUser)
 	_, ada := a.SignIn("ada@example.com")
 	_, bola := a.SignIn("bola@example.com")
 

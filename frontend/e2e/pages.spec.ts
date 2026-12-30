@@ -33,11 +33,7 @@ for (const path of [...EVERYONE, ...ADMIN])
     expect(wrong).toEqual([])
   })
 
-for (const [role, sees, not] of [
-  ['editor', ['Tickets', 'Website'], ['Users']],
-  ['agent', ['Tickets'], ['Website', 'Users']],
-  ['member', ['Tickets'], ['Website', 'Users']],
-] as const)
+for (const [role, sees, not] of [['user', ['Tickets'], ['Website', 'Users']]] as const)
   test(`the menu of the ${role}`, async ({ page }) => {
     await signIn(page, `${role}@example.com`)
     await checkPage(page)

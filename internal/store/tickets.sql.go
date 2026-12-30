@@ -227,7 +227,7 @@ type ListTicketsRow struct {
 	Total        int64
 }
 
-// An empty filter narrows nothing. author_id is how a member sees only their own.
+// An empty filter narrows nothing. author_id is how a user sees only their own.
 func (q *Queries) ListTickets(ctx context.Context, arg ListTicketsParams) ([]ListTicketsRow, error) {
 	rows, err := q.db.Query(ctx, listTickets,
 		arg.AuthorID,
@@ -296,36 +296,36 @@ func (q *Queries) LockTicket(ctx context.Context, id string) (Ticket, error) {
 	return i, err
 }
 
-const optionAgents = `-- name: OptionAgents :many
+const optionAdmins = `-- name: OptionAdmins :many
 SELECT id::text AS value, name AS label FROM users
-WHERE active AND roles && ARRAY['agent', 'admin']
+WHERE active AND 'admin' = ANY (roles)
   AND CASE WHEN $1::text <> '' THEN id::text = $1
            ELSE $2::text = '' OR position(lower($2) IN lower(name || ' ' || email)) > 0 END
 ORDER BY name, id
 LIMIT $3::int
 `
 
-type OptionAgentsParams struct {
+type OptionAdminsParams struct {
 	Picked string
 	Search string
 	Lim    int32
 }
 
-type OptionAgentsRow struct {
+type OptionAdminsRow struct {
 	Value string
 	Label string
 }
 
 // The people a ticket can be given to, for a box that searches as you type.
-func (q *Queries) OptionAgents(ctx context.Context, arg OptionAgentsParams) ([]OptionAgentsRow, error) {
-	rows, err := q.db.Query(ctx, optionAgents, arg.Picked, arg.Search, arg.Lim)
+func (q *Queries) OptionAdmins(ctx context.Context, arg OptionAdminsParams) ([]OptionAdminsRow, error) {
+	rows, err := q.db.Query(ctx, optionAdmins, arg.Picked, arg.Search, arg.Lim)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []OptionAgentsRow{}
+	items := []OptionAdminsRow{}
 	for rows.Next() {
-		var i OptionAgentsRow
+		var i OptionAdminsRow
 		if err := rows.Scan(&i.Value, &i.Label); err != nil {
 			return nil, err
 		}
@@ -341,7 +341,7 @@ const setTicketAnnounced = `-- name: SetTicketAnnounced :execrows
 UPDATE tickets SET announced_at = now() WHERE id = $1 AND announced_at IS NULL
 `
 
-// No row means the agents were told already, by an earlier try of the same job.
+// No row means the admins were told already, by an earlier try of the same job.
 func (q *Queries) SetTicketAnnounced(ctx context.Context, id string) (int64, error) {
 	result, err := q.db.Exec(ctx, setTicketAnnounced, id)
 	if err != nil {

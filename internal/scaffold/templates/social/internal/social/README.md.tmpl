@@ -34,7 +34,7 @@ never sent to the browser. If a sign-in fails with "did not work", the log of th
   is told by email.
 - **After that**, only the provider's own ID for the person is used, as an email address can change or be given to someone else.
 - **Without an account**, the person is refused, unless *Create accounts on first sign-in* is on. The new account has only the
-  member role. For Google, this lets in anyone with a Google account.
+  user role. For Google, this lets in anyone with a Google account.
 - **Microsoft** does not verify email addresses. Therefore, only the accounts of one organisation can sign in, and not its guests.
 - A deactivated account stays out. Turning a provider off does not sign anyone out.
 - Passwords go on working, so a wrong key does not lock out the administrators.
@@ -51,7 +51,7 @@ Auth0, Keycloak, and GitLab do. GitHub does not, for signing people in, and woul
    	ID:      "gitlab", // in the callback URL and the database, so never change it
    	Name:    "GitLab",
    	Console: "https://gitlab.com/-/user_settings/applications",
-   	LetsIn:  "Anyone with a GitLab account, whoever they are, gets an account here as a member.",
+   	LetsIn:  "Anyone with a GitLab account, whoever they are, gets an account here as a user.",
    	Issuer:  func(string) string { return "https://gitlab.com" }, // exactly as the JSON above has it
    	Person: func(c Claims) (Person, error) {
    		if !c.Yes("email_verified") {

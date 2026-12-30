@@ -33,7 +33,7 @@ Commands (`internal/cli`) and jobs call the same actions, so rules belong in the
   asks about a role; a record's `can` field carries the voter's answers, and `moves`
   the workflow transitions to show, with a `reason` on those the person cannot make yet.
 - **Notifications:** `notify.WithRole` finds the people who hold that exact role, so ask
-  for admins too if they should hear. `actor.Is` counts implied roles, so an admin is also an agent.
+  for admins too if they should hear. `actor.Is` counts implied roles, so an admin is also a user.
 - **Live updates:** a React Query key starts with the table's name, and the module's
   `Tables` says who hears of a change.
 

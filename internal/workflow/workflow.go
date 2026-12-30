@@ -4,7 +4,7 @@
 // It knows nothing about any feature. Each module defines its own workflows with
 // New, and moves its items with Apply, inside its own transaction, after
 // locking the item's row. A guard refuses a transition with a reason meant
-// for the person ("Only an editor may approve this").
+// for the person ("Only an admin may approve this").
 //
 // Every transition needs a guard: Check fails, and the app does not start,
 // while one is missing.

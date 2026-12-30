@@ -1,11 +1,9 @@
-import { Headset, Newspaper, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react'
+import { ShieldCheck, UserRound, type LucideIcon } from 'lucide-react'
 import { roleLabel } from '@/lib/roles'
 
 /** Each role's icon, wherever it appears. */
 const ICONS: Record<string, LucideIcon> = {
   admin: ShieldCheck,
-  editor: Newspaper,
-  agent: Headset,
 }
 
 export const roleIcon = (role: string): LucideIcon => ICONS[role] ?? UserRound

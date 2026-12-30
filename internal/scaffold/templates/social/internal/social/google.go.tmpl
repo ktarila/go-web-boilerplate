@@ -5,7 +5,7 @@ var google = Provider{
 	ID:      "google",
 	Name:    "Google",
 	Console: "https://console.cloud.google.com/auth/clients",
-	LetsIn:  "Anyone with a Google account, whoever they are, gets an account here as a member.",
+	LetsIn:  "Anyone with a Google account, whoever they are, gets an account here as a user.",
 	Issuer:  func(string) string { return "https://accounts.google.com" },
 	Person: func(c Claims) (Person, error) {
 		if !c.Yes("email_verified") {

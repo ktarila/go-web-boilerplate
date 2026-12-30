@@ -6,7 +6,7 @@ CREATE TABLE users (
     email           text NOT NULL UNIQUE CHECK (email = lower(email)),
     name            text NOT NULL CHECK (name <> ''),
     -- To add a role: a new migration that replaces this check, and internal/domain/roles.go.
-    roles           text[] NOT NULL DEFAULT '{}' CONSTRAINT users_roles_known CHECK (roles <@ ARRAY['admin', 'editor', 'agent', 'member']),
+    roles           text[] NOT NULL DEFAULT '{}' CONSTRAINT users_roles_known CHECK (roles <@ ARRAY['admin', 'user']),
     active          boolean NOT NULL DEFAULT true,
     password_hash   text, -- NULL until they set one
     last_sign_in_at timestamptz,

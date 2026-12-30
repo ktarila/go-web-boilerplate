@@ -18,12 +18,12 @@ const (
 // may asks Vote: may.Check to enforce its answer, may.Can to show it.
 var may = authz.NewVoter(Vote)
 
-// Vote answers for tickets: the author and the agents may read one and
-// reply, and only an agent may assign or close it.
+// Vote answers for tickets: the author and the admins may read one and
+// reply, and only an admin may assign or close it.
 func Vote(actor domain.Actor, action authz.Action, ticket store.Ticket) authz.Answer {
-	agent := actor.Is(domain.RoleAgent)
+	admin := actor.Is(domain.RoleAdmin)
 	author := actor.UserID != "" && ticket.AuthorID == actor.UserID
-	if !agent && !author {
+	if !admin && !author {
 		return authz.Deny("")
 	}
 	closed := ticket.Place == string(Closed)
@@ -46,7 +46,7 @@ func Vote(actor domain.Actor, action authz.Action, ticket store.Ticket) authz.An
 	default:
 		return authz.Deny("")
 	}
-	if !agent {
+	if !admin {
 		return authz.Deny("") // the page leaves the button out
 	}
 	return authz.Grant

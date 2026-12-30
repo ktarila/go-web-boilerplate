@@ -123,20 +123,16 @@
   },
   "definitions": {
     "role": {
-      "enum": ["admin", "editor", "agent", "member"]
+      "enum": ["admin", "user"]
     },
     "who": {
       "enum": [
         "nobody",
         "author",
         "admin",
-        "editor",
-        "agent",
-        "member",
+        "user",
         "author or admin",
-        "author or editor",
-        "author or agent",
-        "author or member"
+        "author or user"
       ]
     },
     "name": {

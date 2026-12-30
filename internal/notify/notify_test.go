@@ -13,9 +13,9 @@ import (
 func TestANotificationIsSavedForTheBellAndEmailed(t *testing.T) {
 	a := apptest.New(t)
 	ctx := t.Context()
-	ada := a.User("ada@example.com", domain.RoleMember)
+	ada := a.User("ada@example.com", domain.RoleUser)
 	_, adaActor := a.SignIn("ada@example.com")
-	a.User("bola@example.com", domain.RoleMember)
+	a.User("bola@example.com", domain.RoleUser)
 	_, bolaActor := a.SignIn("bola@example.com")
 	send := func(users ...string) {
 		t.Helper()

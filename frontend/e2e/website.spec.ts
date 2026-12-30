@@ -5,7 +5,7 @@ test('a page is written, published and changed', async ({ page, browser }, info)
   test.slow()
   const title = `Opening hours ${info.project.name} ${String(Date.now())}`
   const visitor = await (await browser.newContext()).newPage()
-  await signIn(page, 'editor@example.com', '/app/website')
+  await signIn(page, 'admin@example.com', '/app/website')
   await page.getByRole('button', { name: 'New page' }).click()
   await page.getByRole('dialog').getByLabel('Title').fill(title)
   const address = await page.getByRole('dialog').getByLabel('Address').inputValue()
@@ -46,7 +46,7 @@ test('the website offers the app to someone signed in', async ({ page }) => {
   const open = await page.context().newPage()
   await open.goto('/')
   await expect(open.getByRole('link', { name: 'Go to app' })).toHaveCount(0)
-  await signIn(page, 'member@example.com')
+  await signIn(page, 'user@example.com')
   await expect(open.getByRole('link', { name: 'Go to app' }).first()).toBeVisible()
   await page.goto('/')
   await expect(app.first()).toBeVisible()
@@ -67,7 +67,7 @@ test("someone else's change shows at once, but not over what is being typed", as
   browser,
 }, info) => {
   test.skip(info.project.name !== 'desktop', 'the footer is shared, so only one test changes it')
-  await signIn(page, 'editor@example.com', '/app/website')
+  await signIn(page, 'admin@example.com', '/app/website')
   const line = page.getByLabel('Footer line')
   const was = await line.inputValue()
   const admin = await (await browser.newContext()).newPage()

@@ -56,10 +56,6 @@ var ticketsInGo = []scaffold.Edit{
 	{File: "internal/server/api/api.go", Old: "\t\th.ticketRoutes(),\n"},
 	{
 		File: "internal/cli/db_seed.go",
-		Old:  "\t{Email: \"agent@example.com\", Name: \"Halima Garba\", Roles: []domain.Role{domain.RoleAgent}},\n",
-	},
-	{
-		File: "internal/cli/db_seed.go",
 		Old: `				if err := seedTickets(cmd.Context(), a.Actor(), p); err != nil {
 					return err
 				}
@@ -69,11 +65,6 @@ var ticketsInGo = []scaffold.Edit{
 		File: "internal/cli/db_seed.go",
 		Old:  "one person for each role: the fixtures",
 		New:  "the people to sign in as: the fixtures",
-	},
-	{
-		File: "internal/domain/roles.go",
-		Old:  "// answers tickets",
-		New:  "// nothing yet: it is there for your own feature",
 	},
 	{
 		File: "internal/domain/roles.go",
@@ -154,11 +145,6 @@ var ticketsInReact = []scaffold.Edit{
 	},
 	{
 		File: "frontend/src/lib/roles.ts",
-		Old:  "Answers everyone’s tickets.",
-		New:  "Nothing of its own yet.",
-	},
-	{
-		File: "frontend/src/lib/roles.ts",
 		Old:  "Opens tickets and sees their own.",
 		New:  "Signs in, and uses what is open to everyone.",
 	},
@@ -181,12 +167,10 @@ var ticketsInTests = []scaffold.Edit{
 		Old:  "\t\t\"tickets.close_after_days\": {`0`, `91`, `\"7\"`},\n",
 	},
 	{File: "frontend/e2e/pages.spec.ts", Old: "'/app', '/app/tickets',", New: "'/app',"},
-	{File: "frontend/e2e/pages.spec.ts", Old: "['Tickets', 'Website']", New: "['Website']"},
-	{File: "frontend/e2e/pages.spec.ts", Old: "  ['agent', ['Tickets'], ['Website', 'Users']],\n"},
 	{
 		File: "frontend/e2e/pages.spec.ts",
-		Old:  "['member', ['Tickets'],",
-		New:  "['member', ['Dashboard'],",
+		Old:  "['user', ['Tickets'],",
+		New:  "['user', ['Dashboard'],",
 	},
 }
 
@@ -209,7 +193,7 @@ var ticketsInWords = []scaffold.Edit{
 	},
 	{
 		File: "internal/cms/seed.go",
-		Old:  "The job tells the agents. If the worker",
+		Old:  "The job tells the admins. If the worker",
 		New:  "It makes the spreadsheet, or sends the email. If the worker",
 	},
 	{
@@ -222,8 +206,8 @@ var ticketsInWords = []scaffold.Edit{
 	},
 	{
 		File: "internal/cms/seed.go",
-		Old:  "Sign in with one of the sample accounts, open a ticket as a member and answer it as an agent.",
-		New:  "Sign in with one of the sample accounts, and change this page as an editor.",
+		Old:  "Sign in with one of the sample accounts, open a ticket as a user and answer it as an admin.",
+		New:  "Sign in with one of the sample accounts, and change this page as an admin.",
 	},
 
 	// The guides.
@@ -253,11 +237,15 @@ var ticketsInWords = []scaffold.Edit{
 		Old:  "The pattern is `internal/tickets`.",
 		New:  "The pattern is `internal/cms`.",
 	},
-	{File: "README.md", Old: "| `agent@example.com` | answering tickets |\n"},
 	{
 		File: "README.md",
 		Old:  "email, a website editor, and one example feature.",
 		New:  "email, and a website editor.",
+	},
+	{
+		File: "README.md",
+		Old:  "the website, and everyone's tickets |",
+		New:  "and the website |",
 	},
 	{
 		File: "README.md",
@@ -285,7 +273,7 @@ var ticketsInWords = []scaffold.Edit{
 		File: "docs/symfony-to-go.md",
 		Old:  "and the main differences between them.\n",
 		New: "and the main differences between them.\n" +
-			"The examples are from a support desk, in which a member opens a ticket and an agent answers it. It is not part\n" +
+			"The examples are from a support desk, in which a user opens a ticket and an admin answers it. It is not part\n" +
 			"of this project.\n",
 	},
 	{

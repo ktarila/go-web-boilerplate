@@ -34,10 +34,8 @@ The application is available at http://localhost:5190. The sample users have the
 
 | User | Access |
 |---|---|
-| `admin@example.com` | all pages, including users, settings, and jobs |
-| `editor@example.com` | the website |
-| `agent@example.com` | answering tickets |
-| `member@example.com` | opening tickets |
+| `admin@example.com` | all pages, including users, settings, jobs, the website, and everyone's tickets |
+| `user@example.com` | opening tickets |
 
 | Address | Contents |
 |---|---|
