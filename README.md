@@ -1,5 +1,10 @@
 # Go web boilerplate
 
+Go doesn't need a web framework, but every project needs a structure. This is a starting point with that structure
+decided and the features most web applications need already built. Clone it once, and forget where it came from: the
+code is yours to change, and there is nothing to upgrade. If you fix something every new project would want, a pull
+request is welcome.
+
 This is a web application that can be cloned and extended, for Symfony developers who want to write Go.
 It includes accounts, roles, background jobs, email, a website editor, and one example feature. Every folder
 has a README that states what the folder does and what it is called in Symfony.
