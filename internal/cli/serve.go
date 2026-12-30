@@ -68,6 +68,11 @@ func (a *App) serve(ctx context.Context, migrate, worker bool) error {
 		return err
 	}
 	defer modules.Close()
+	stopMetrics, err := modules.SendMetrics(ctx, a.Version, logger)
+	if err != nil {
+		return err
+	}
+	defer stopMetrics()
 	handler, err := server.New(core.Base{App: modules, Logger: logger, Version: a.Version})
 	if err != nil {
 		return err

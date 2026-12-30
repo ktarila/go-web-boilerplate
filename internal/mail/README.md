@@ -23,4 +23,6 @@ mail.Enqueue(ctx, q, "ada@example.com", mail.Content{
 
 During development, emails are received by mailpit and can be read at http://localhost:8040.
 
+`OnSend` and `Due` report to the [metrics](../metrics/README.md).
+
 [`notify`](../notify) should be used to contact a user who has an account.

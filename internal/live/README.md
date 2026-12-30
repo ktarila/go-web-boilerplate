@@ -12,6 +12,8 @@ This package notifies open pages of changes, so that the data on a page is updat
 The notification contains the name of the table and the ID of the row, without the data. The data is requested
 through the API, where the permissions are checked.
 
+`Count` is the number of open pages, for the [metrics](../metrics/README.md).
+
 **To add live updates to a table:** add the audit trigger to the table ([`db`](../../db)), add the table to
 the `Tables` of its module with who may be notified, and use the name of the table as the first part of its React Query
 keys.

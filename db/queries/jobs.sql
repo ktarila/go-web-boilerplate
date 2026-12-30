@@ -58,3 +58,8 @@ LIMIT @lim OFFSET @off;
 
 -- name: DeleteOldJobs :execrows
 DELETE FROM jobs WHERE status IN ('succeeded', 'failed') AND finished_at < @before;
+
+-- name: CountDueJobs :one
+-- How many could be done now, and how long the oldest has waited, for the metrics.
+SELECT count(*) AS due, coalesce(extract(epoch FROM now() - min(run_after)), 0)::float8 AS oldest_seconds
+FROM jobs WHERE status = 'queued' AND run_after <= now();

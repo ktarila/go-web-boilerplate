@@ -11,6 +11,7 @@ next handler, so one middleware can do the work of a `kernel.request` and a `ker
 |---|---|
 | `RequestID` | assigns an ID to the request, which is returned to the caller and logged |
 | `RequestLog` | writes one line to the log for each request, with the number of its queries and their time |
+| `Measure` | reports each request to the [metrics](../../metrics/README.md), under its route |
 | `Recover` | converts a panic into a 500 response (`kernel.exception`) |
 | `SecureHeaders` | sets the Content Security Policy and similar headers |
 
@@ -30,6 +31,9 @@ func Timed(logger *slog.Logger) func(http.Handler) http.Handler {
 
 **To add a middleware:** write it in this package, and add it to the `Chain` in `server.go`. Business rules belong in a
 module, as commands and jobs do not pass through the middleware.
+
+A middleware listed after `Measure` has to pass on the request it was given. The router notes the route on the request, and
+`Measure` cannot read it from a copy made with `r.WithContext`. `internal/server/metrics_test.go` fails if this happens.
 
 ## The request log
 

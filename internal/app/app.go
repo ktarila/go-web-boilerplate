@@ -22,6 +22,7 @@ import (
 	"github.com/ktarila/go-web-boilerplate/internal/jobs"
 	"github.com/ktarila/go-web-boilerplate/internal/live"
 	"github.com/ktarila/go-web-boilerplate/internal/mail"
+	"github.com/ktarila/go-web-boilerplate/internal/metrics"
 	"github.com/ktarila/go-web-boilerplate/internal/notify"
 	"github.com/ktarila/go-web-boilerplate/internal/postgres"
 	"github.com/ktarila/go-web-boilerplate/internal/settings"
@@ -48,6 +49,7 @@ type App struct {
 	Notify   *notify.Notifier
 	Settings *settings.Settings
 	Users    *users.Users
+	Metrics  *metrics.Metrics // nil unless they are sent
 
 	// Features.
 	Tickets *tickets.Tickets

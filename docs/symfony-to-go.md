@@ -43,6 +43,7 @@ This guide lists common Symfony concepts, their equivalents in this project, and
 | Composer | `go.mod` | |
 | Compiling the container (`cache:warmup`) | the Go compiler | |
 | The profiler | the request log: the queries of each request, and their time | [README](../internal/server/middleware/README.md#the-request-log) |
+| An OpenTelemetry bundle | `internal/metrics` | [README](../internal/metrics/README.md) |
 
 ## Dependency injection
 

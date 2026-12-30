@@ -88,6 +88,7 @@ type Outbox struct {
 	logger *slog.Logger
 	from   string
 	sender sender
+	onSend func(sent bool)
 }
 
 // Tables are the module's: who hears of a change, and their names in the audit log.
@@ -97,8 +98,18 @@ var Tables = []domain.Table{
 
 // New sends through the configured mail server.
 func New(db *postgres.DB, logger *slog.Logger, cfg config.SMTP) *Outbox {
-	return &Outbox{db: db, logger: logger, from: cfg.From, sender: relay{cfg}}
+	return &Outbox{
+		db:     db,
+		logger: logger,
+		from:   cfg.From,
+		sender: relay{cfg},
+		onSend: func(bool) {},
+	}
 }
+
+// OnSend has fn told of each email the mail server took or refused. Call it before
+// Run.
+func (o *Outbox) OnSend(fn func(sent bool)) { o.onSend = fn }
 
 // Run sends emails until ctx ends.
 func (o *Outbox) Run(ctx context.Context) { jobs.Poll(ctx, o.logger, 2*time.Second, o.SendNext) }
@@ -148,6 +159,7 @@ func (o *Outbox) deliver(ctx context.Context) (bool, error) {
 		Text:    e.TextBody,
 		HTML:    e.HtmlBody,
 	})
+	o.onSend(sendErr == nil)
 	err = o.db.InTx(ctx, domain.Job("email"), func(q *store.Queries) error {
 		if sendErr != nil {
 			return q.FailEmail(ctx, store.FailEmailParams{ID: e.ID, LastError: sendErr.Error()})

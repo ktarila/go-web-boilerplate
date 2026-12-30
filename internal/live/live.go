@@ -65,6 +65,13 @@ func New(url string, logger *slog.Logger, tables []domain.Table) *Hub {
 	return h
 }
 
+// Count is how many browsers are listening.
+func (h *Hub) Count() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.subs)
+}
+
 // Subscription is one browser's.
 type Subscription struct {
 	hub   *Hub

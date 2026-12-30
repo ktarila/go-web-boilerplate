@@ -57,15 +57,34 @@ type Queue struct {
 	db     *postgres.DB
 	logger *slog.Logger
 	kinds  map[string]kind
+	onDone OnDone
 }
+
+// How a try at a job ended.
+const (
+	Succeeded = "succeeded"
+	Retrying  = "retrying" // it failed, and will be tried again
+	Failed    = "failed"   // for the last time
+)
+
+// OnDone hears of each try at a job: Succeeded, Retrying or Failed.
+type OnDone func(kind, result string, took time.Duration)
 
 // Tables are the module's: who hears of a change, and their names in the audit log.
 var Tables = []domain.Table{{Name: "jobs", Label: "Job", Heard: domain.HeardBy(domain.RoleAdmin)}}
 
 // New makes a queue. Register its handlers before Run.
 func New(db *postgres.DB, logger *slog.Logger) *Queue {
-	return &Queue{db: db, logger: logger, kinds: map[string]kind{}}
+	return &Queue{
+		db:     db,
+		logger: logger,
+		kinds:  map[string]kind{},
+		onDone: func(string, string, time.Duration) {},
+	}
 }
+
+// OnDone has fn told of each try at a job, from any goroutine. Call it before Run.
+func (q *Queue) OnDone(fn OnDone) { q.onDone = fn }
 
 // Register says how to do a kind of job. label is what people call it.
 func (q *Queue) Register(name, label string, h Handler) { q.kinds[name] = kind{label, h, -1} }
@@ -144,8 +163,18 @@ func (q *Queue) RunOnce(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	start := time.Now()
 	note, runErr := q.run(ctx, Running{ID: row.ID, Kind: row.Kind, Payload: row.Payload, queue: q})
-	return true, q.db.InTx(ctx, domain.Job("jobs"), func(tx *store.Queries) error {
+	took := time.Since(start)
+
+	result := Succeeded
+	if runErr != nil {
+		result = Retrying
+		if row.Attempts >= row.MaxAttempts {
+			result = Failed
+		}
+	}
+	err = q.db.InTx(ctx, domain.Job("jobs"), func(tx *store.Queries) error {
 		if runErr != nil {
 			q.logger.Warn(
 				"job failed",
@@ -158,6 +187,10 @@ func (q *Queue) RunOnce(ctx context.Context) (bool, error) {
 		}
 		return tx.FinishJob(ctx, store.FinishJobParams{ID: row.ID, Note: note})
 	})
+	if err == nil {
+		q.onDone(row.Kind, result, took)
+	}
+	return true, err
 }
 
 func (q *Queue) run(ctx context.Context, r Running) (note string, err error) {

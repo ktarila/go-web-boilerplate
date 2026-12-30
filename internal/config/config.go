@@ -24,6 +24,9 @@ type Config struct {
 	SMTP        SMTP
 	Secret      string // signs access tokens
 	Zone        *time.Location
+	// SendMetrics is whether OTEL_EXPORTER_OTLP_ENDPOINT says where to. The library
+	// that sends them reads the OTEL_ variables itself.
+	SendMetrics bool
 }
 
 // DevSecret is the secret in .env.example, which everyone can read.
@@ -76,6 +79,11 @@ func Load() (*Config, error) {
 		check(errors.New("APP_TIMEZONE must be a name such as Europe/London"))
 	}
 
+	otlp := env("OTEL_EXPORTER_OTLP_ENDPOINT", "")
+	if otlp != "" && !strings.HasPrefix(otlp, "https://") && !strings.HasPrefix(otlp, "http://") {
+		check(errors.New("OTEL_EXPORTER_OTLP_ENDPOINT must start with https:// or http://"))
+	}
+
 	c := &Config{
 		Env:         env("APP_ENV", ""),
 		Addr:        env("APP_ADDR", ":8090"),
@@ -96,8 +104,9 @@ func Load() (*Config, error) {
 			Pass: env("APP_SMTP_PASS", ""),
 			From: env("APP_SMTP_FROM", ""),
 		},
-		Secret: env("APP_SECRET", ""),
-		Zone:   zone,
+		Secret:      env("APP_SECRET", ""),
+		Zone:        zone,
+		SendMetrics: otlp != "",
 	}
 
 	for name, value := range map[string]string{

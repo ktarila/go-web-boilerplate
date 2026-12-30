@@ -3,7 +3,9 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/ktarila/go-web-boilerplate/db/dbtest"
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
@@ -86,5 +88,34 @@ func TestAWriteByNobodyIsRefused(t *testing.T) {
 		if !errors.Is(err, postgres.ErrNoActor) {
 			t.Errorf("%+v: %v", nobody, err)
 		}
+	}
+}
+
+func TestEveryQueryIsReported(t *testing.T) {
+	d, ctx := open(t), t.Context() // not a web request
+	failures := map[string][]bool{}
+	d.OnQuery(func(name string, _ time.Duration, failed bool) {
+		failures[name] = append(failures[name], failed)
+	})
+	add := func(id string) error {
+		return d.InTx(ctx, domain.Command("test"), func(q *store.Queries) error {
+			return q.InsertJob(ctx, store.InsertJobParams{ID: id, Kind: "x", Payload: []byte("{}")})
+		})
+	}
+	id := domain.NewID()
+	if err := add(id); err != nil {
+		t.Fatal(err)
+	}
+	if err := add(id); !errors.Is(err, domain.ErrConflict) {
+		t.Fatal(err)
+	}
+	if got := failures["InsertJob"]; !slices.Equal(got, []bool{false, true}) {
+		t.Errorf("InsertJob failed: %v", got)
+	}
+	if len(failures[""]) == 0 {
+		t.Error("BEGIN and COMMIT were not reported")
+	}
+	if s := d.Stats(); s.Max != 20 || s.InUse != 0 {
+		t.Errorf("%+v", s)
 	}
 }

@@ -111,3 +111,15 @@ func (q *Queue) Housekeep(
 	})
 	return removed, err
 }
+
+// Due is how many jobs could be done now, and how long the oldest has waited. It is for
+// the metrics, and says nothing of what they are.
+func (q *Queue) Due(ctx context.Context) (waiting int64, oldest time.Duration, err error) {
+	err = q.db.Read(ctx, func(tx *store.Queries) error {
+		row, err := tx.CountDueJobs(ctx)
+		waiting = row.Due
+		oldest = time.Duration(row.OldestSeconds * float64(time.Second))
+		return err
+	})
+	return waiting, oldest, err
+}

@@ -42,6 +42,24 @@ func (q *Queries) ClaimEmail(ctx context.Context) (Email, error) {
 	return i, err
 }
 
+const countDueEmails = `-- name: CountDueEmails :one
+SELECT count(*) AS due, coalesce(extract(epoch FROM now() - min(run_after)), 0)::float8 AS oldest_seconds
+FROM emails WHERE status = 'queued' AND run_after <= now()
+`
+
+type CountDueEmailsRow struct {
+	Due           int64
+	OldestSeconds float64
+}
+
+// How many could be sent now, and how long the oldest has waited, for the metrics.
+func (q *Queries) CountDueEmails(ctx context.Context) (CountDueEmailsRow, error) {
+	row := q.db.QueryRow(ctx, countDueEmails)
+	var i CountDueEmailsRow
+	err := row.Scan(&i.Due, &i.OldestSeconds)
+	return i, err
+}
+
 const deleteOldEmails = `-- name: DeleteOldEmails :execrows
 DELETE FROM emails WHERE status <> 'queued' AND created_at < $1
 `

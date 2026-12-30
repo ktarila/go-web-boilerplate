@@ -131,3 +131,15 @@ func (o *Outbox) Housekeep(
 	})
 	return removed, err
 }
+
+// Due is how many emails could be sent now, and how long the oldest has waited. It is for
+// the metrics, and says nothing of what they are.
+func (o *Outbox) Due(ctx context.Context) (waiting int64, oldest time.Duration, err error) {
+	err = o.db.Read(ctx, func(tx *store.Queries) error {
+		row, err := tx.CountDueEmails(ctx)
+		waiting = row.Due
+		oldest = time.Duration(row.OldestSeconds * float64(time.Second))
+		return err
+	})
+	return waiting, oldest, err
+}

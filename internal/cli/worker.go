@@ -23,6 +23,11 @@ func workerCmd(a *App) *cobra.Command {
 				return err
 			}
 			defer modules.Close()
+			stopMetrics, err := modules.SendMetrics(cmd.Context(), a.Version, logger)
+			if err != nil {
+				return err
+			}
+			defer stopMetrics()
 			logger.Info("working")
 			modules.Work(cmd.Context())
 			logger.Info("stopped")

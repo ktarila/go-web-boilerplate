@@ -102,6 +102,50 @@ func RequestLog(logger *slog.Logger) func(http.Handler) http.Handler {
 	}
 }
 
+// methods are the ones worth telling apart. A caller may send any word at all.
+var methods = []string{"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
+
+// OnRequest hears of a request that has ended. route is the pattern that matched
+// it, such as /api/v1/admin/users/{id}, or "none".
+type OnRequest func(route, method string, status int, took time.Duration)
+
+// Measure tells fn of each request, except a stream: how long one stays open says
+// nothing about how fast the app is. The router notes the pattern on the request it
+// is given, so the middleware between here and there must pass on the same one,
+// not a copy made by WithContext.
+func Measure(fn OnRequest) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			start := time.Now()
+			sw := &statusWriter{ResponseWriter: w}
+
+			// Deferred, as Recover lets some panics through.
+			defer func() {
+				if strings.HasPrefix(w.Header().Get("Content-Type"), "text/event-stream") {
+					return
+				}
+				route := r.Pattern
+				if _, path, ok := strings.Cut(route, " "); ok {
+					route = path
+				}
+				if route == "" {
+					route = "none"
+				}
+				method := r.Method
+				if !slices.Contains(methods, method) {
+					method = "_OTHER" // as OpenTelemetry calls it
+				}
+				status := sw.status
+				if status == 0 {
+					status = http.StatusOK
+				}
+				fn(route, method, status, time.Since(start))
+			}()
+			next.ServeHTTP(sw, r)
+		})
+	}
+}
+
 // statusWriter notes the status sent; zero means nothing has been sent.
 type statusWriter struct {
 	http.ResponseWriter

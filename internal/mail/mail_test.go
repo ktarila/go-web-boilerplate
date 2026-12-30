@@ -96,11 +96,23 @@ func TestTheOutbox(t *testing.T) {
 	ctx, admin, server := t.Context(), domain.Command("test"), &fake{}
 	o := New(db, slog.New(slog.DiscardHandler), config.SMTP{From: "x <no-reply@example.com>"})
 	o.sender = server
+	sent, refused := 0, 0
+	o.OnSend(func(ok bool) {
+		if ok {
+			sent++
+		} else {
+			refused++
+		}
+	})
 	if err := o.SendTest(ctx, admin, "nope"); err == nil {
 		t.Error("sent to a bad address")
 	}
 	if err := o.SendTest(ctx, admin, "a@example.com"); err != nil {
 		t.Fatal(err)
+	}
+
+	if n, _, err := o.Due(ctx); err != nil || n != 1 {
+		t.Errorf("%d due: %v", n, err)
 	}
 
 	server.fail = errors.New("the server is down")
@@ -129,6 +141,12 @@ func TestTheOutbox(t *testing.T) {
 		server.sent[0].From != `"Boilerplate" <no-reply@example.com>` ||
 		!strings.Contains(server.sent[0].Text, "working") {
 		t.Errorf("sent %+v", server.sent)
+	}
+	if sent != 1 || refused != 5 {
+		t.Errorf("reported %d sent and %d refused", sent, refused)
+	}
+	if n, _, err := o.Due(ctx); err != nil || n != 0 {
+		t.Errorf("%d due after sending: %v", n, err)
 	}
 	if err := o.Retry(ctx, admin, list.Items[0].ID); err == nil {
 		t.Error("sent an email twice")

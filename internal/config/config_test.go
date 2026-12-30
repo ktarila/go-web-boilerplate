@@ -35,6 +35,9 @@ func TestACompleteConfigurationLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if c.SendMetrics {
+		t.Error("metrics are sent to nowhere")
+	}
 	if !c.IsProd() || c.BaseURL != "https://app.example" || !c.S3.UseSSL {
 		t.Errorf("%+v", c)
 	}
@@ -59,5 +62,16 @@ func TestAnUnusableConfigurationIsRefused(t *testing.T) {
 		if err != nil && strings.Contains(err.Error(), "hunter2") {
 			t.Errorf("the error shows the password: %v", err)
 		}
+	}
+}
+
+func TestMetricsAreSentOnlyToAnAddress(t *testing.T) {
+	const name = "OTEL_EXPORTER_OTLP_ENDPOINT"
+	c, err := load(t, map[string]string{name: "https://otlp.example/otlp"})
+	if err != nil || !c.SendMetrics {
+		t.Errorf("not sent: %v", err)
+	}
+	if _, err := load(t, map[string]string{name: "otlp.example"}); err == nil {
+		t.Error("accepted an address with no https://")
 	}
 }

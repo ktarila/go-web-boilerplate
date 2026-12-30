@@ -48,3 +48,8 @@ FROM emails WHERE id = @id;
 
 -- name: DeleteOldEmails :execrows
 DELETE FROM emails WHERE status <> 'queued' AND created_at < @before;
+
+-- name: CountDueEmails :one
+-- How many could be sent now, and how long the oldest has waited, for the metrics.
+SELECT count(*) AS due, coalesce(extract(epoch FROM now() - min(run_after)), 0)::float8 AS oldest_seconds
+FROM emails WHERE status = 'queued' AND run_after <= now();

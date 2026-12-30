@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -10,8 +11,11 @@ import (
 	"github.com/ktarila/go-web-boilerplate/internal/reqctx"
 )
 
-// tracer times each query of a web request, for the request's line in the log.
-type tracer struct{}
+// tracer times each query: for the metrics, and for the line in the log of the web
+// request that made it, if one did.
+type tracer struct {
+	all atomic.Pointer[func(name string, took time.Duration, failed bool)]
+}
 
 type runningKey struct{}
 
@@ -19,26 +23,35 @@ type runningKey struct{}
 type running struct {
 	name  string
 	since time.Time
-	tell  reqctx.OnQuery
+	// tell is the web request, or nil.
+	tell reqctx.OnQuery
 }
 
 // TraceQueryStart is called by pgx before each query.
-func (tracer) TraceQueryStart(
+func (t *tracer) TraceQueryStart(
 	ctx context.Context,
 	_ *pgx.Conn,
 	data pgx.TraceQueryStartData,
 ) context.Context {
 	tell := reqctx.QueryListener(ctx)
-	if tell == nil {
+	if tell == nil && t.all.Load() == nil {
 		return ctx
 	}
 	return context.WithValue(ctx, runningKey{}, running{queryName(data.SQL), time.Now(), tell})
 }
 
 // TraceQueryEnd is called by pgx once the last row has been read.
-func (tracer) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryEndData) {
-	if q, ok := ctx.Value(runningKey{}).(running); ok {
-		q.tell(q.name, time.Since(q.since))
+func (t *tracer) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryEndData) {
+	q, ok := ctx.Value(runningKey{}).(running)
+	if !ok {
+		return
+	}
+	took := time.Since(q.since)
+	if q.tell != nil {
+		q.tell(q.name, took)
+	}
+	if all := t.all.Load(); all != nil {
+		(*all)(q.name, took, data.Err != nil)
 	}
 }
 

@@ -37,5 +37,7 @@ handler should be safe to repeat. For example, `announce` in [`tickets/jobs.go`]
 marks the ticket as announced, and stops if the ticket was already marked. A job that may take longer than ten
 minutes has to call `Progress`.
 
+`OnDone` and `Due` report to the [metrics](../metrics/README.md), so a new job is measured without further code.
+
 **To add a job:** add a name, a struct, and a handler to `jobs.go` in the module, and register the handler in
 `RegisterJobs`, which is called by [`app`](../app).

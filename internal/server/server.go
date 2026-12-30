@@ -73,12 +73,18 @@ func build(base core.Base, table route.Table) (http.Handler, error) {
 	// Everything else is the React app.
 	mux.Handle("/", web.Handler())
 
+	measure := func(next http.Handler) http.Handler { return next }
+	if base.App != nil && base.App.Metrics != nil {
+		measure = middleware.Measure(base.App.Metrics.Request)
+	}
 	return middleware.Chain(
 		mux,
 		middleware.RequestID(),
 		// The audit log keeps the address each change came from.
 		placed,
 		middleware.RequestLog(base.Logger),
+		// From here to the router, pass on the request itself: see Measure.
+		measure,
 		middleware.Recover(base.Logger),
 		middleware.SecureHeaders(),
 		sameOrigin,

@@ -23,7 +23,10 @@ import (
 var ErrNoActor = errors.New("a database write must say who is acting")
 
 // DB is the connection pool.
-type DB struct{ pool *pgxpool.Pool }
+type DB struct {
+	pool   *pgxpool.Pool
+	tracer *tracer
+}
 
 // Open connects, and fails if the database cannot be reached.
 func Open(ctx context.Context, url string) (*DB, error) {
@@ -32,7 +35,8 @@ func Open(ctx context.Context, url string) (*DB, error) {
 		return nil, errors.New("the database URL is not valid") // err repeats the URL
 	}
 	cfg.ConnConfig.RuntimeParams["search_path"] = "public" // see db/migrate.go
-	cfg.ConnConfig.Tracer = tracer{}
+	t := &tracer{}
+	cfg.ConnConfig.Tracer = t
 	cfg.MaxConns = 20
 	cfg.MaxConnLifetime = 30 * time.Minute
 	cfg.MaxConnIdleTime = 5 * time.Minute
@@ -40,7 +44,7 @@ func Open(ctx context.Context, url string) (*DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open the database: %w", err)
 	}
-	db := &DB{pool: pool}
+	db := &DB{pool: pool, tracer: t}
 	pingCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	if err := db.Ping(pingCtx); err != nil {
@@ -55,6 +59,33 @@ func (d *DB) Close() { d.pool.Close() }
 
 // Ping checks the database answers.
 func (d *DB) Ping(ctx context.Context) error { return d.pool.Ping(ctx) }
+
+// OnQuery has fn told of every query from now on: its name in db/queries, or ""
+// for BEGIN and the like, and how long it took. fn must be safe to call from any
+// goroutine.
+func (d *DB) OnQuery(fn func(name string, took time.Duration, failed bool)) {
+	d.tracer.all.Store(&fn)
+}
+
+// Stats is the state of the connection pool.
+type Stats struct {
+	InUse, Idle, Max int32
+	// Waits is how often no connection was free, and Waited the time that took.
+	Waits  int64
+	Waited time.Duration
+}
+
+// Stats is the state of the connection pool.
+func (d *DB) Stats() Stats {
+	s := d.pool.Stat()
+	return Stats{
+		InUse:  s.AcquiredConns(),
+		Idle:   s.IdleConns(),
+		Max:    s.MaxConns(),
+		Waits:  s.EmptyAcquireCount(),
+		Waited: s.EmptyAcquireWaitTime(),
+	}
+}
 
 // Read runs fn in a transaction that Postgres will not let write.
 func (d *DB) Read(ctx context.Context, fn func(*store.Queries) error) error {

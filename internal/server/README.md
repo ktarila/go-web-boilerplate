@@ -17,7 +17,7 @@ This package contains the web server, including the routes, the middleware, and 
 A request passes through the following steps:
 
 ```
-RequestID → placed → RequestLog → Recover → SecureHeaders → sameOrigin
+RequestID → placed → RequestLog → Measure → Recover → SecureHeaders → sameOrigin
   → the router → authenticate → gate → your handler
 ```
 

@@ -46,6 +46,24 @@ func (q *Queries) ClaimJob(ctx context.Context, staleSeconds int32) (Job, error)
 	return i, err
 }
 
+const countDueJobs = `-- name: CountDueJobs :one
+SELECT count(*) AS due, coalesce(extract(epoch FROM now() - min(run_after)), 0)::float8 AS oldest_seconds
+FROM jobs WHERE status = 'queued' AND run_after <= now()
+`
+
+type CountDueJobsRow struct {
+	Due           int64
+	OldestSeconds float64
+}
+
+// How many could be done now, and how long the oldest has waited, for the metrics.
+func (q *Queries) CountDueJobs(ctx context.Context) (CountDueJobsRow, error) {
+	row := q.db.QueryRow(ctx, countDueJobs)
+	var i CountDueJobsRow
+	err := row.Scan(&i.Due, &i.OldestSeconds)
+	return i, err
+}
+
 const deleteOldJobs = `-- name: DeleteOldJobs :execrows
 DELETE FROM jobs WHERE status IN ('succeeded', 'failed') AND finished_at < $1
 `

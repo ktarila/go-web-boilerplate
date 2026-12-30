@@ -3,7 +3,9 @@ package jobs_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/ktarila/go-web-boilerplate/internal/apptest"
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
@@ -138,5 +140,48 @@ func TestNightlyJobsAreQueuedOnceADay(t *testing.T) {
 	}
 	if n := apptest.One[int](a, `SELECT count(*) FROM jobs WHERE kind = 'midnight'`); n != 2 {
 		t.Errorf("queued %d times in two days", n)
+	}
+}
+
+func TestEachTryIsReported(t *testing.T) {
+	a, ctx := apptest.New(t), t.Context()
+	var got []string
+	a.Jobs.OnDone(func(kind, result string, _ time.Duration) {
+		got = append(got, kind+" "+result)
+	})
+	a.Jobs.Register("good", "Good", func(context.Context, jobs.Running) (string, error) {
+		return "", nil
+	})
+	a.Jobs.Register("bad", "Bad", func(context.Context, jobs.Running) (string, error) {
+		return "", errors.New("no luck")
+	})
+	add := func(kind string) {
+		t.Helper()
+		err := a.DB.InTx(ctx, apptest.Admin, func(q *store.Queries) error {
+			_, err := jobs.Enqueue(ctx, q, kind, nil)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("good")
+	a.RunJobs()
+	add("bad")
+	a.SQL(`UPDATE jobs SET max_attempts = 2 WHERE kind = 'bad'`)
+	a.RunJobs()
+
+	// It is to be tried again, but not yet.
+	if n, oldest, err := a.Jobs.Due(ctx); err != nil || n != 0 || oldest != 0 {
+		t.Errorf("before its time: %d due, for %s: %v", n, oldest, err)
+	}
+	a.SQL(`UPDATE jobs SET run_after = now() - interval '1 minute' WHERE kind = 'bad'`)
+	if n, oldest, err := a.Jobs.Due(ctx); err != nil || n != 1 || oldest < time.Minute {
+		t.Errorf("after it: %d due, for %s: %v", n, oldest, err)
+	}
+	a.RunJobs()
+
+	if want := []string{"good succeeded", "bad retrying", "bad failed"}; !slices.Equal(got, want) {
+		t.Errorf("got %q", got)
 	}
 }
