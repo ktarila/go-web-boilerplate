@@ -106,7 +106,7 @@ func projectInitCmd(a *App) *cobra.Command {
 					"Your .env is from before: delete it, and make setup writes a new one.",
 				)
 			}
-			fmt.Fprintln(a.Out, "Next: make setup, make db-seed, make dev")
+			a.Next("make setup", "make db-seed", "make dev")
 			return nil
 		},
 	}
@@ -196,21 +196,24 @@ func (a *App) applyPreset(
 	if err := change(stage); err != nil {
 		return err
 	}
-	fmt.Fprintln(a.Err, "Generating and checking the code, in a copy…")
+	progress, done := a.progress("Generating and checking the code, in a copy…")
+	stage.Progress = progress
 	for _, step := range []func(context.Context) error{
 		stage.SQLC,
 		stage.OpenAPI,
 		stage.Format,
 	} {
 		if err := step(ctx); err != nil {
+			done(false)
 			return fmt.Errorf("nothing was changed: %w", err)
 		}
 	}
+	done(true)
 	changes, err := stage.Changes()
 	if err != nil {
 		return err
 	}
-	return stage.Diff(diff, changes, a.coloured())
+	return stage.Diff(diff, changes, coloured(a.Out))
 }
 
 // committed refuses a project with changes of its own: a preset is for a clone

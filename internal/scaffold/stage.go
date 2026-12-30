@@ -37,6 +37,8 @@ var built = []string{
 type Stage struct {
 	Root string // the project
 	Dir  string // the copy
+	// Progress, if set, is told what is being done, as some of it takes a while.
+	Progress func(step string)
 	// was is every file as it was copied, by its path from the root.
 	was map[string]file
 }
@@ -66,6 +68,12 @@ func NewStage(root string) (*Stage, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+func (s *Stage) step(name string) {
+	if s.Progress != nil {
+		s.Progress(name)
+	}
 }
 
 // Close removes the copy.

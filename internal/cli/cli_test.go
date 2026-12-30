@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"io"
 	"strings"
 	"testing"
 
@@ -46,6 +47,31 @@ func TestJSONIsNothingButJSON(t *testing.T) {
 	_, out, _ := run(t, "dev", "", "version", "--json")
 	if strings.TrimSpace(out) != "{\n  \"version\": \"1.2.3\"\n}" {
 		t.Errorf("%q", out)
+	}
+}
+
+// Main catches Ctrl-C, so a question has to watch for it.
+func TestCtrlCStopsAtAQuestion(t *testing.T) {
+	never, _ := io.Pipe()
+	var out, errs bytes.Buffer
+	a := &App{In: never, Out: &out, Err: &errs}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if code := a.Run(ctx, []string{"feature:new", "notices"}); code != 1 {
+		t.Errorf("exit %d", code)
+	}
+	if !strings.Contains(errs.String(), "nothing was changed") {
+		t.Errorf("%q", errs.String())
+	}
+}
+
+func TestTablesLineUp(t *testing.T) {
+	var out bytes.Buffer
+	a := &App{Out: &out}
+	a.Table([]string{"name", "state", ""}, [][]string{{"Adé", "active", "x"}, {"Bo", "failed", ""}})
+	want := "NAME   STATE    \nAdé    active   x\nBo     failed   \n"
+	if out.String() != want {
+		t.Errorf("%q, not %q", out.String(), want)
 	}
 }
 

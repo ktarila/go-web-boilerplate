@@ -215,13 +215,15 @@ func checkLabel(text string) string {
 	return ""
 }
 
-func roleNames() string {
+func roles() []string {
 	names := make([]string, len(domain.Roles))
 	for i, r := range domain.Roles {
 		names[i] = string(r)
 	}
-	return strings.Join(names, ", ")
+	return names
 }
+
+func roleNames() string { return strings.Join(roles(), ", ") }
 
 func checkRole(name string) string {
 	if _, ok := domain.ParseRole(name); !ok {
@@ -273,7 +275,7 @@ func (s Spec) checkCreate() string {
 func checkVerb(verb string) string {
 	switch {
 	case verb == "":
-		return "say what adding one is called, such as post or create: it names the button and the operation"
+		return "say what adding one is called, such as post or add: it names the button and the operation"
 	case !word.MatchString(verb):
 		return "use one word, in small letters"
 	case slices.Contains(
@@ -548,10 +550,12 @@ func checkChoices(all []Choice) string {
 	return ""
 }
 
-func (s Spec) typeNames() string {
+func (s Spec) typeList() []string {
 	names := make([]string, len(s.types()))
 	for i, t := range s.types() {
 		names[i] = string(t)
 	}
-	return strings.Join(names, ", ")
+	return names
 }
+
+func (s Spec) typeNames() string { return strings.Join(s.typeList(), ", ") }

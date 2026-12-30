@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"fmt"
-
 	"github.com/spf13/cobra"
 
 	"github.com/ktarila/go-web-boilerplate/internal/scaffold"
@@ -23,13 +21,12 @@ func gotenbergAddCmd(a *App) *cobra.Command {
 			if err != nil || !written {
 				return err
 			}
-			a.Success("PDFs are added. Next:")
-			fmt.Fprintln(
-				a.Out,
-				"  1. add this line to your .env: APP_GOTENBERG_URL=http://127.0.0.1:3040",
+			a.Success("PDFs are added.")
+			a.Next(
+				"add this line to your .env: APP_GOTENBERG_URL=http://127.0.0.1:3040",
+				"make up, which fetches and starts it, then make doctor",
+				"see internal/pdf/README.md",
 			)
-			fmt.Fprintln(a.Out, "  2. make up, which fetches and starts it, then make doctor")
-			fmt.Fprintln(a.Out, "  3. see internal/pdf/README.md")
 			return nil
 		},
 	}

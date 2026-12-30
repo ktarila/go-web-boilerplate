@@ -59,7 +59,7 @@ func (g Guide) Import(feature string) (Import, error) {
 	if why := checkFeature(feature); why != "" {
 		return Import{}, fmt.Errorf("feature: %s", why)
 	}
-	fmt.Fprintf(g.Out, "An import into %s\n", feature)
+	g.title("An import into " + feature)
 	err := g.fields(&s)
 	m := Import{Feature: s.Name, Fields: s.Fields}
 	if err != nil {
@@ -85,6 +85,7 @@ func (s *Stage) Import(ctx context.Context, m Import) error {
 	if err := s.Format(ctx); err != nil {
 		return err
 	}
+	s.step("Compiling")
 	pkg := newNames(m.spec()).Package
 	return s.run(ctx, ".", "go", "vet", "./internal/"+pkg, "./internal/cli")
 }

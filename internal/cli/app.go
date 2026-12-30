@@ -23,6 +23,7 @@ import (
 	"github.com/ktarila/go-web-boilerplate/internal/app"
 	"github.com/ktarila/go-web-boilerplate/internal/config"
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
+	"github.com/ktarila/go-web-boilerplate/internal/style"
 )
 
 // commands is every command, in the order the list shows them.
@@ -113,6 +114,7 @@ type App struct {
 	verbose bool
 	config  *config.Config
 	lines   *bufio.Reader
+	stopped <-chan struct{} // closed by Ctrl-C
 }
 
 // Main runs the command line and returns the exit code.
@@ -125,6 +127,7 @@ func Main(version string) int {
 
 // Run runs one command and returns the exit code.
 func (a *App) Run(ctx context.Context, args []string) int {
+	a.stopped = ctx.Done()
 	root := &cobra.Command{
 		Use:           "app",
 		Short:         "The web server, the worker and every command",
@@ -153,11 +156,36 @@ func (a *App) Run(ctx context.Context, args []string) int {
 		}
 		root.AddCommand(c)
 	}
+	if paint := a.paint(); paint {
+		root.SetUsageTemplate(usage(root.UsageTemplate(), paint))
+	}
 	if err := root.ExecuteContext(ctx); err != nil {
-		fmt.Fprintln(a.Err, a.red("Error: ")+err.Error())
+		paint, mark := a.errPaint(), ""
+		if paint {
+			mark = "✗ "
+		}
+		fmt.Fprintln(a.Err, paint.Red(mark+"Error: ")+err.Error())
 		return 1
 	}
 	return 0
+}
+
+// usage is cobra's list of commands and options, with its headings and names painted.
+func usage(template string, paint style.Paint) string {
+	for _, heading := range []string{
+		"Usage:",
+		"Aliases:",
+		"Examples:",
+		"Available Commands:",
+		"Additional Commands:",
+		"Flags:",
+		"Global Flags:",
+		"{{.Title}}",
+	} {
+		template = strings.ReplaceAll(template, heading, paint.Bold(heading))
+	}
+	name := "{{rpad .Name .NamePadding }}"
+	return strings.ReplaceAll(template, name, paint.Cyan(name))
 }
 
 // Config reads the configuration once, when a command first needs it, so

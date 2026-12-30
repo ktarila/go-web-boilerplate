@@ -200,6 +200,36 @@ func TestAskingGivesTheSameSpecAsAFile(t *testing.T) {
 	}
 }
 
+func TestAChoiceCanBeTypedAsItsNumber(t *testing.T) {
+	who := []string{nobody, author, "admin"}
+	for typed, want := range map[string]string{
+		"1":               nobody,
+		"3":               "admin",
+		"0":               "0",
+		"4":               "4",
+		"author or admin": "author or admin",
+	} {
+		if got := chosen(typed, who); got != want {
+			t.Errorf("%q: %q, not %q", typed, got, want)
+		}
+	}
+	yesOrNo := []string{"yes", "no"}
+	for typed, want := range map[string]string{"y": "yes", "N": "no", "2": "no", "maybe": "maybe"} {
+		if got := chosen(typed, yesOrNo); got != want {
+			t.Errorf("%q: %q, not %q", typed, got, want)
+		}
+	}
+}
+
+// The questions suggest words for adding a record, which have to be allowed.
+func TestTheSuggestedVerbsWillDo(t *testing.T) {
+	for _, verb := range []string{"post", "add"} {
+		if why := checkVerb(verb); why != "" {
+			t.Errorf("%s: %s", verb, why)
+		}
+	}
+}
+
 // The lines that wire a feature in have to fit the project as it is now.
 func TestAFeatureFitsTheProject(t *testing.T) {
 	for _, name := range []string{"notices", "products"} {

@@ -45,7 +45,7 @@ func importNewCmd(a *App) *cobra.Command {
 
 func (a *App) importSpec(file string, args []string) (scaffold.Import, error) {
 	if file == "" {
-		return scaffold.Guide{Out: a.Err, Ask: a.Ask}.Import(args[0])
+		return a.guide().Import(args[0])
 	}
 	f, err := os.Open(file)
 	if err != nil {
@@ -63,8 +63,10 @@ func (a *App) newImport(ctx context.Context, in scaffold.Import, apply bool) err
 	pkg, command := strings.ReplaceAll(in.Feature, "_", ""),
 		strings.ReplaceAll(in.Feature, "_", "-")
 	a.Success("The import is written. It logs each row until you change it.")
-	fmt.Fprintf(a.Out, "Try it:    go run ./cmd/app import:%s FILE\n", command)
-	fmt.Fprintf(a.Out, "Finish it: internal/%s/import.go\n", pkg)
+	a.Next(
+		"try it: go run ./cmd/app import:"+command+" FILE",
+		"finish it: internal/"+pkg+"/import.go",
+	)
 	return nil
 }
 

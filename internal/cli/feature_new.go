@@ -43,7 +43,7 @@ func featureNewCmd(a *App) *cobra.Command {
 
 func (a *App) featureSpec(file string, args []string) (scaffold.Spec, error) {
 	if file == "" {
-		return scaffold.Guide{Out: a.Err, Ask: a.Ask}.Spec(args[0])
+		return a.guide().Spec(args[0])
 	}
 	f, err := os.Open(file)
 	if err != nil {
@@ -53,33 +53,43 @@ func (a *App) featureSpec(file string, args []string) (scaffold.Spec, error) {
 	return scaffold.ReadSpec(f)
 }
 
+// guide asks the questions of feature:new and import:new.
+func (a *App) guide() scaffold.Guide {
+	return scaffold.Guide{Out: a.Err, Ask: a.Ask, Paint: a.errPaint()}
+}
+
 func (a *App) newFeature(ctx context.Context, spec scaffold.Spec, apply bool) error {
 	written, err := a.generate(apply, func(s *scaffold.Stage) error { return s.Feature(ctx, spec) })
 	if err != nil || !written {
 		return err
 	}
 	a.Success("The %s are written. Nothing has been done to the database.", spec.Title)
-	fmt.Fprintln(a.Out, "Next: read the migration, then make migrate, make check and make e2e")
+	a.Next("read the migration", "make migrate", "make check, then make e2e")
 	return nil
 }
 
 // generate makes a change in a copy of the project, shows it, and writes it to the
 // project if the person agrees. It reports whether it was written.
 func (a *App) generate(apply bool, change func(*scaffold.Stage) error) (bool, error) {
+	step, done := a.progress("Writing and checking the code, in a copy…")
+	step("Copying the project")
 	stage, err := scaffold.NewStage(".")
 	if err != nil {
+		done(false)
 		return false, err
 	}
 	defer stage.Close()
-	fmt.Fprintln(a.Err, "Writing and checking the code, in a copy…")
-	if err := change(stage); err != nil {
+	stage.Progress = step
+	err = change(stage)
+	done(err == nil)
+	if err != nil {
 		return false, fmt.Errorf("nothing was changed: %w", err)
 	}
 	changes, err := stage.Changes()
 	if err != nil {
 		return false, err
 	}
-	if err := stage.Diff(a.Out, changes, a.coloured()); err != nil {
+	if err := stage.Diff(a.Out, changes, coloured(a.Out)); err != nil {
 		return false, err
 	}
 	rows := make([][]string, len(changes))

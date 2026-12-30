@@ -9,7 +9,8 @@ Symfony Console. Each command has its own file, which is named after the command
 | | |
 |---|---|
 | `app.go` | the list of commands, and the functions they share |
-| `style.go` | `Success`, `Ask`, and `Table`, which are similar to `SymfonyStyle` |
+| `style.go` | `Success`, `Next`, `Ask`, and `Table`, which are similar to `SymfonyStyle`. Colour comes from [`style`](../style/README.md) |
+| `progress.go` | the spinner shown while code is generated and checked |
 | `serve.go`, `worker.go` | the commands that run until they are stopped |
 | `logs.go` | sends the logs of those two commands to a [monitoring service](../metrics/README.md#logs) |
 | `project_init.go` | `make init`, which renames a new clone. It can be deleted afterwards, with its line in `app.go` |
@@ -42,6 +43,9 @@ func userCountCmd(a *App) *cobra.Command {
 	}
 }
 ```
+
+Colour and the spinner appear only on a terminal, and `NO_COLOR` turns colour off. Thus, what a script or a pipe
+reads is plain text.
 
 `a.with` opens the modules and closes them when the command ends. Options are added with
 `c.Flags().StringVar`, as shown in `user_create.go`.

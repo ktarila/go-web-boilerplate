@@ -9,7 +9,7 @@ which does not use this package.
 |---|---|
 | `stage.go` | `Stage`, a copy of the project in which a change is prepared |
 | `generate.go` | runs sqlc, the OpenAPI generator, the formatters, and the compilers in the copy |
-| `spec.go`, `ask.go` | the answers a feature is made from: read from a file, or asked for |
+| `spec.go`, `ask.go` | the answers a feature is made from: read from a file, or asked for. A question with a few likely answers numbers them |
 | `names.go` | what a feature is called in each place, and which names are taken |
 | `feature.go` | writes a feature into the copy, from `templates/` |
 | `rules.go`, `field.go` | what the templates ask about the feature and its fields |

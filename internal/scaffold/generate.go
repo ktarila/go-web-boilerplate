@@ -27,11 +27,13 @@ func (s *Stage) Ready() error {
 
 // SQLC generates internal/store from the copy's SQL.
 func (s *Stage) SQLC(ctx context.Context) error {
+	s.step("Generating the queries")
 	return s.run(ctx, ".", filepath.Join(s.Dir, "tools/bin/sqlc"), "generate")
 }
 
 // OpenAPI generates the API's description, and the React app's types from it.
 func (s *Stage) OpenAPI(ctx context.Context) error {
+	s.step("Describing the API")
 	if err := s.run(ctx, ".", "go", "run", "./cmd/app", "openapi:dump", "api/openapi.json"); err != nil {
 		return err
 	}
@@ -40,6 +42,7 @@ func (s *Stage) OpenAPI(ctx context.Context) error {
 
 // Format lays out the files that differ from the project's, as make fmt does.
 func (s *Stage) Format(ctx context.Context) error {
+	s.step("Formatting")
 	changes, err := s.Changes()
 	if err != nil {
 		return err
@@ -94,6 +97,7 @@ func (s *Stage) gofmt(name string) error {
 
 // Check compiles the copy: the Go code with its tests, and the React app.
 func (s *Stage) Check(ctx context.Context) error {
+	s.step("Compiling and linting")
 	var vet, types, lint error
 	var wg sync.WaitGroup
 	wg.Go(func() { vet = s.run(ctx, ".", "go", "vet", "./...") })

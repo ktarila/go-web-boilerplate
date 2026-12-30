@@ -14,6 +14,7 @@ func (s *Stage) Gotenberg(ctx context.Context) error {
 	if err := s.Format(ctx); err != nil {
 		return err
 	}
+	s.step("Compiling")
 	return s.run(ctx, ".", "go", "vet", "./...")
 }
 

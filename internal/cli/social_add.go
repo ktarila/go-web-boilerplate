@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"fmt"
-
 	"github.com/spf13/cobra"
 
 	"github.com/ktarila/go-web-boilerplate/internal/scaffold"
@@ -23,15 +21,12 @@ func socialAddCmd(a *App) *cobra.Command {
 			if err != nil || !written {
 				return err
 			}
-			a.Success("Social logins are added. Next:")
-			fmt.Fprintln(
-				a.Out,
-				"  1. add APP_ENCRYPTION_KEY to your .env, as .env.example has it: the app does not start without it",
-			)
-			fmt.Fprintln(a.Out, "  2. make migrate, then make check and make e2e")
-			fmt.Fprintln(
-				a.Out,
-				"  3. turn a provider on at /admin/social: see internal/social/README.md",
+			a.Success("Social logins are added.")
+			a.Next(
+				"add APP_ENCRYPTION_KEY to your .env, as .env.example has it: "+
+					"the app does not start without it",
+				"make migrate, then make check and make e2e",
+				"turn a provider on at /admin/social: see internal/social/README.md",
 			)
 			return nil
 		},
