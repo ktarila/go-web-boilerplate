@@ -8,6 +8,18 @@ import (
 	"testing"
 )
 
+func TestWithoutGitARenamedProjectIsToldSo(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	dir := t.TempDir()
+	said, err := ownHistory(t.Context(), dir, "My Shop", "full")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(said, "not installed") {
+		t.Errorf("it said %q", said)
+	}
+}
+
 func TestARenamedCloneGetsItsOwnHistory(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("needs git")

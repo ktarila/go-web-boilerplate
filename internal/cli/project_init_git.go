@@ -21,6 +21,9 @@ var boilerplateRemote = regexp.MustCompile(`(^|[:/])` + oldProject + `(\.git)?/?
 // boilerplate's: a repository made from the template on GitHub, a folder inside
 // another repository, or a clone holding commits that no remote has.
 func ownHistory(ctx context.Context, dir, name, preset string) (string, error) {
+	if _, err := exec.LookPath("git"); err != nil {
+		return "Git is not installed, so git was not set up for this project.", nil
+	}
 	git := func(args ...string) (string, error) {
 		cmd := exec.CommandContext(ctx, "git", args...)
 		cmd.Dir = dir
