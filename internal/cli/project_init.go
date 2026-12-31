@@ -57,7 +57,8 @@ func projectInitCmd(a *App) *cobra.Command {
 		Use:   "project:init MODULE NAME",
 		Short: "Make a clone your own: rename the module, the app and its local database",
 		Long: "Renames the Go module, what the app calls itself, and the local database, bucket and\n" +
-			"containers, so that two projects started from this one share none of them.\n" +
+			"containers, so that two projects started from this one share none of them. A clone's\n" +
+			"git history is replaced by one commit, with no remote.\n" +
 			"Run it once, in the project's folder, straight after cloning.\n\n" +
 			"The full preset keeps everything, with the example feature. The cms preset leaves the\n" +
 			"example out: its code, its table, its settings and its sample data. The standard\n" +
@@ -100,6 +101,11 @@ func projectInitCmd(a *App) *cobra.Command {
 				done.files,
 				done.database,
 			)
+			history, err := ownHistory(cmd.Context(), ".", name, from)
+			if err != nil {
+				return fmt.Errorf("the project is renamed, but git is not set up: %w", err)
+			}
+			fmt.Fprintln(a.Out, history)
 			if _, err := os.Stat(".env"); err == nil {
 				fmt.Fprintln(
 					a.Out,

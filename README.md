@@ -32,6 +32,9 @@ The preset determines what the project starts with:
 | `cms` | the same, and a public website with its editor | an application with a public website |
 | `full` | the same as `cms`, and the example feature, which is a support desk. This is the default | exploring the code |
 
+`make init` also replaces the history of the clone with a single commit and removes the remote. It leaves git
+alone if no remote is this boilerplate, or if the clone has commits that no remote has.
+
 `DRY_RUN=1` shows what would change and does not write to the project. With `standard` or `cms`, the changes in the
 clone have to be committed first.
 
