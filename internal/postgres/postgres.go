@@ -148,7 +148,35 @@ func (d *DB) run(
 	if err := fn(tx, q); err != nil {
 		return Translate(err)
 	}
-	return Translate(tx.Commit(ctx))
+	changes := changesOf(ctx, tx, opts)
+	if err := tx.Commit(ctx); err != nil {
+		return Translate(err)
+	}
+	tracing.Changed(ctx, changes)
+	return nil
+}
+
+// changesOf is what the transaction has written to the audit log, for the Dev toolbar. In
+// production it asks nothing.
+func changesOf(ctx context.Context, tx pgx.Tx, opts pgx.TxOptions) []tracing.Change {
+	if opts.AccessMode == pgx.ReadOnly || !tracing.WantsChanges(ctx) {
+		return nil
+	}
+	var out []tracing.Change
+	// In a savepoint, so that a failure here does not undo the work.
+	_ = pgx.BeginFunc(tracing.Quiet(ctx), tx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(
+			tracing.Quiet(ctx),
+			`SELECT action, subject, subject_id, changes FROM audit_log
+			 WHERE at >= now() AND xmin = pg_current_xact_id()::xid ORDER BY id LIMIT 100`,
+		)
+		if err != nil {
+			return err
+		}
+		out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[tracing.Change])
+		return err
+	})
+	return out
 }
 
 // Translate turns a Postgres error into a domain error, so no caller needs to

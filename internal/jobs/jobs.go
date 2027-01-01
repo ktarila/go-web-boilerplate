@@ -113,6 +113,7 @@ func Enqueue(ctx context.Context, q *store.Queries, kind string, payload any) (s
 		return "", err
 	}
 	id := domain.NewID()
+	tracing.Queued(ctx, kind, id)
 	return id, q.InsertJob(ctx, store.InsertJobParams{ID: id, Kind: kind, Payload: b})
 }
 

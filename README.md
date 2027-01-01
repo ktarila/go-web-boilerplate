@@ -52,7 +52,7 @@ The application is available at http://localhost:5190. The sample users have the
 | http://localhost:8040 | emails sent during development |
 
 The **Dev toolbar**, at the bottom of each page, is like the toolbar of Symfony's profiler. It lists the requests that the page made and,
-for each, the methods, files, queries, times, permission checks, notifications, and log lines ([`internal/tracing`](internal/tracing/README.md)). For a command, add
+for each, the methods, files, queries, times, permission checks, changes, jobs, notifications, and log lines. It also explains a query, and says whether an index fits ([`internal/tracing`](internal/tracing/README.md)). For a command, add
 `--trace`. It exists only with `make dev`.
 
 The complete application can also be run in containers with `make docker-up`. It is then available at

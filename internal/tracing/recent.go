@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -44,11 +45,19 @@ type Trace struct {
 	Logs      []Line    `json:"logs"`  // the lines of the log it wrote
 	Gate      *Gate     `json:"gate,omitempty"`
 	Told      []Told    `json:"told"`
+	Offers    []*Offer  `json:"offers"`
+	Changes   []Change  `json:"changes"`
+	Started   []Started `json:"started"`
+	JobID     string    `json:"jobId,omitempty"`
+	Try       int       `json:"try,omitempty"`
 	// Left is how many steps there were no room for.
 	Left int `json:"left,omitempty"`
 
 	root trace.SpanID
 	done bool
+
+	queries  map[string]asked // by the id of the step
+	exchange *Exchange
 }
 
 // Step is one thing that it did.
@@ -63,12 +72,18 @@ type Step struct {
 	Ms     float64 `json:"ms"`
 	Error  string  `json:"error,omitempty"` // its type
 	// Path is the methods that led to an action, the nearest first.
-	Path    string `json:"path,omitempty"`
-	SQL     string `json:"sql,omitempty"` // without its arguments
-	Asked   string `json:"asked,omitempty"`
-	Record  string `json:"record,omitempty"` // the type of what a voter was asked about
-	Granted bool   `json:"granted,omitempty"`
-	Reason  string `json:"reason,omitempty"`
+	Path string `json:"path,omitempty"`
+	SQL  string `json:"sql,omitempty"`
+	// Service is what a call asked, such as "GET ecm.example.com", and Status its answer.
+	Service string `json:"service,omitempty"`
+	Status  int    `json:"status,omitempty"`
+	// Values is the values of the query, and Rows how many it returned or changed.
+	Values  []string `json:"values,omitempty"`
+	Rows    int      `json:"rows"`
+	Asked   string   `json:"asked,omitempty"`
+	Record  string   `json:"record,omitempty"` // the type of what a voter was asked about
+	Granted bool     `json:"granted,omitempty"`
+	Reason  string   `json:"reason,omitempty"`
 }
 
 // OnStart makes room for a trace.
@@ -85,7 +100,12 @@ func (r *Recent) OnStart(_ context.Context, s sdk.ReadWriteSpan) {
 		Steps: []Step{},
 		Logs:  []Line{},
 		Told:  []Told{},
-		root:  s.SpanContext().SpanID(),
+
+		Offers:  []*Offer{},
+		Changes: []Change{},
+		Started: []Started{},
+		queries: map[string]asked{},
+		root:    s.SpanContext().SpanID(),
 	}
 	for _, a := range s.Attributes() {
 		if a.Key == "app.request_id" {
@@ -117,7 +137,11 @@ func (r *Recent) OnEnd(s sdk.ReadOnlySpan) {
 		t.Left++
 		return
 	}
-	t.Steps = append(t.Steps, stepOf(s, t, ms))
+	step := stepOf(s, t, ms)
+	if q, ok := t.queries[step.ID]; ok {
+		step.Values = values(q.sql, q.args)
+	}
+	t.Steps = append(t.Steps, step)
 }
 
 func (t *Trace) finish(s sdk.ReadOnlySpan, ms float64) {
@@ -129,6 +153,10 @@ func (t *Trace) finish(s sdk.ReadOnlySpan, ms float64) {
 			t.Kind = "request"
 		case "app.job.kind":
 			t.Kind = "job"
+		case "app.job.id":
+			t.JobID = a.Value.AsString()
+		case "app.job.try":
+			t.Try = int(a.Value.AsInt64())
 		case "http.response.status_code":
 			t.Status = int(a.Value.AsInt64())
 		}
@@ -158,6 +186,7 @@ func stepOf(s sdk.ReadOnlySpan, t *Trace, ms float64) Step {
 	if s.SpanKind() == trace.SpanKindClient {
 		step.Kind = "call"
 	}
+	method := ""
 	for _, a := range s.Attributes() {
 		switch a.Key {
 		case "code.file.path":
@@ -165,13 +194,24 @@ func stepOf(s sdk.ReadOnlySpan, t *Trace, ms float64) Step {
 		case "code.line.number":
 			step.Line = int(a.Value.AsInt64())
 		case "code.stacktrace":
-			step.Kind, step.Path = "action", a.Value.AsString()
+			step.Path = a.Value.AsString()
+			if step.Kind != "call" {
+				step.Kind = "action"
+			}
+		case "http.request.method":
+			method = a.Value.AsString()
+		case "server.address":
+			step.Service = a.Value.AsString()
+		case "http.response.status_code":
+			step.Status = int(a.Value.AsInt64())
 		case "error.type":
 			step.Error = a.Value.AsString()
 		case "db.query.summary":
 			step.Kind = "query"
 		case "db.query.text":
 			step.SQL = a.Value.AsString()
+		case "db.response.returned_rows":
+			step.Rows = int(a.Value.AsInt64())
 		case "app.action":
 			step.Kind, step.Asked = "voter", a.Value.AsString()
 		case "app.record":
@@ -183,6 +223,9 @@ func stepOf(s sdk.ReadOnlySpan, t *Trace, ms float64) Step {
 		case "app.job.kind":
 			step.Kind = "job"
 		}
+	}
+	if step.Service != "" {
+		step.Service = method + " " + step.Service
 	}
 	return step
 }
@@ -214,6 +257,13 @@ func (r *Recent) List() []Trace {
 		if t.done {
 			copied := *t
 			copied.Steps, copied.Logs = slices.Clone(t.Steps), slices.Clone(t.Logs)
+			copied.Changes, copied.Started = slices.Clone(t.Changes), slices.Clone(t.Started)
+			copied.Offers = []*Offer{}
+			for _, o := range t.Offers {
+				same := *o
+				same.Reasons = maps.Clone(o.Reasons)
+				copied.Offers = append(copied.Offers, &same)
+			}
 			copied.Told = slices.Clone(t.Told)
 			for i, told := range copied.Told {
 				copied.Told[i].To = slices.Clone(told.To)

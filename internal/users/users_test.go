@@ -465,7 +465,7 @@ func TestVote(t *testing.T) {
 		},
 		{"an unknown action", admin, "user.explode", on, false},
 	} {
-		if got := authz.NewVoter(users.Vote).Can(c.actor, c.action, c.of); got != c.want {
+		if got := authz.NewVoter(users.Vote).Can(t.Context(), c.actor, c.action, c.of); got != c.want {
 			t.Errorf("%s: %v", c.what, got)
 		}
 	}

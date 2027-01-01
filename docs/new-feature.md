@@ -177,7 +177,7 @@ func (n *Notices) List(ctx context.Context, actor domain.Actor) ([]Notice, error
 				Body:      r.Notice.Body,
 				Author:    r.AuthorName,
 				CreatedAt: r.Notice.CreatedAt,
-				CanDelete: may.Can(actor, Delete, r.Notice),
+				CanDelete: may.Can(ctx, actor, Delete, r.Notice),
 			})
 		}
 		return err

@@ -29,7 +29,7 @@ type running struct {
 	// tell is the web request, or nil.
 	tell reqctx.OnQuery
 	// done ends its step in the trace, or is nil.
-	done func(error)
+	done func(rows int64, err error)
 }
 
 // TraceQueryStart is called by pgx before each query.
@@ -39,7 +39,7 @@ func (t *tracer) TraceQueryStart(
 	data pgx.TraceQueryStartData,
 ) context.Context {
 	name := queryName(data.SQL)
-	tell, done := reqctx.QueryListener(ctx), tracing.Query(ctx, name, data.SQL)
+	tell, done := reqctx.QueryListener(ctx), tracing.Query(ctx, name, data.SQL, data.Args)
 	if tell == nil && done == nil && t.all.Load() == nil {
 		return ctx
 	}
@@ -54,7 +54,7 @@ func (t *tracer) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, data pgx.TraceQ
 	}
 	took := time.Since(q.since)
 	if q.done != nil {
-		q.done(data.Err)
+		q.done(data.CommandTag.RowsAffected(), data.Err)
 	}
 	if q.tell != nil {
 		q.tell(q.name, took)

@@ -415,7 +415,7 @@ func (s *Social) Links(ctx context.Context, actor domain.Actor) ([]SocialLink, e
 				Provider: name,
 				Email:    r.Email,
 				LinkedAt: r.CreatedAt,
-				Can:      SocialLinkCan{Unlink: may.Can(actor, Unlink, r)},
+				Can:      SocialLinkCan{Unlink: may.Can(ctx, actor, Unlink, r)},
 			})
 		}
 		return err

@@ -2,7 +2,37 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { Toolbar } from './Toolbar'
-import { createSeen, grouped, repeated, tree, type Step, type Trace } from './traces'
+import type { Ask } from './panels'
+import { asText } from './text'
+import {
+  createSeen,
+  filtered,
+  grouped,
+  repeated,
+  tree,
+  type Kept,
+  type Step,
+  type Trace,
+} from './traces'
+
+const ask: Ask = {
+  exchange: () =>
+    Promise.resolve({
+      method: 'PUT',
+      path: '/api/v1/users/7',
+      query: [{ name: 'page', value: '2' }],
+      sent: { type: 'application/json', size: 15, text: '{ "active": false }' },
+      answered: { type: 'application/pdf', size: 2048, text: '' },
+    }),
+  explain: (_, id) =>
+    id === 'q'
+      ? Promise.resolve({
+          text: 'Seq Scan on users',
+          ran: false,
+          advice: [{ table: 'users', says: 'No index fits it.', bad: true }],
+        })
+      : Promise.reject(new Error('The server has started again since.')),
+}
 
 const step = (id: string, more: Partial<Step> = {}): Step => ({
   id,
@@ -10,6 +40,7 @@ const step = (id: string, more: Partial<Step> = {}): Step => ({
   name: id,
   from: 0,
   ms: 2,
+  rows: 1,
   ...more,
 })
 
@@ -25,6 +56,9 @@ const trace = (id: string, more: Partial<Trace> = {}): Trace => ({
   steps: [],
   logs: [],
   told: [],
+  offers: [],
+  changes: [],
+  started: [],
   ...more,
 })
 
@@ -50,7 +84,12 @@ test('a query that ran often is first', () => {
 })
 
 test('a request for each row of a list is noticed, and one that is repeated is not', () => {
-  const ask = (name: string, address: string) => ({ ...trace('a', { name }), page: '/', address })
+  const ask = (name: string, address: string) => ({
+    ...trace('a', { name }),
+    page: '/',
+    load: 1,
+    address,
+  })
   const rows = ['1', '2', '3', '4', '5'].map((id) => ask('GET /people/{id}', `/people/${id}`))
   const again = rows.map(() => ask('GET /pages/{id}', '/pages/1'))
   const searches = rows.map((r) => ask('GET /users', `/users?q=${r.address}`))
@@ -103,7 +142,7 @@ test('the bar opens on the slowest request, with its steps and queries', async (
   const store = createSeen(() => Promise.resolve([trace('me'), slow]))
   store.note('request-me', '/api/v1/me')
   store.note('request-users', '/api/v1/users?q=a')
-  render(<Toolbar store={store} />)
+  render(<Toolbar store={store} ask={ask} />)
   await act(() => store.refresh())
 
   await userEvent.click(screen.getByRole('button', { name: /2 requests/ }))
@@ -134,4 +173,139 @@ test('the bar opens on the slowest request, with its steps and queries', async (
   expect(screen.queryByText('the cookie was used')).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Hide' }))
   expect(screen.queryByRole('region', { name: 'Dev toolbar' })).toBeNull()
+})
+
+test('the list is filtered by words, and to what was slow or failed', () => {
+  const all = [
+    trace('users', { ms: 300 }),
+    trace('pages', { status: 404 }),
+    trace('job', { kind: 'job', name: 'job export', failed: true }),
+  ]
+  const ids = (text: string, only: 'all' | 'slow' | 'failed') =>
+    filtered(all, text, only).map((t) => t.id)
+  expect(ids('', 'all')).toHaveLength(3)
+  expect(ids('get PAGES', 'all')).toEqual(['pages'])
+  expect(ids('404', 'all')).toEqual(['pages'])
+  expect(ids('', 'slow')).toEqual(['users'])
+  expect(ids('', 'failed')).toEqual(['pages', 'job'])
+})
+
+test('a reload keeps the requests, as those of a page before', async () => {
+  let saved: ReturnType<Kept['read']> = []
+  const kept: Kept = {
+    read: () => saved,
+    write: (mine) => {
+      saved = mine
+    },
+  }
+  const before = createSeen(() => Promise.resolve([trace('a')]), kept, 1)
+  before.note('request-a', '/api/v1/a')
+  await before.refresh()
+  expect(before.get().here.map((t) => t.id)).toEqual(['a'])
+
+  // The server has started again too, and knows only of the new one.
+  const after = createSeen(() => Promise.resolve([trace('bb')]), kept, 2)
+  after.note('request-bb', '/api/v1/bb')
+  await after.refresh()
+  expect(after.get().here.map((t) => t.id)).toEqual(['bb'])
+  expect(after.get().earlier.map((t) => t.address)).toEqual(['/api/v1/a'])
+})
+
+const busy = trace('users', {
+  steps: [
+    step('q', { name: 'ListUsers', sql: 'SELECT $1', values: ['ada'], rows: 3 }),
+    step('r', { name: 'GetUser', sql: 'SELECT 2' }),
+  ],
+  offers: [
+    {
+      action: 'user.deactivate',
+      record: 'User',
+      voter: 'users.Vote',
+      yes: 48,
+      no: 2,
+      reasons: { 'You cannot deactivate yourself.': 2 },
+    },
+  ],
+  changes: [
+    {
+      action: 'changed',
+      table: 'users',
+      id: '7',
+      changes: { active: [true, false], note: [null, 'x'] },
+    },
+  ],
+  started: [
+    { kind: 'export', id: 'job-1' },
+    { kind: 'email', id: 'job-2' },
+  ],
+})
+
+test('it explains a query, and shows changes, buttons, what was sent, and the jobs', async () => {
+  // A job has no status.
+  const { status: _, ...run } = trace('run', {
+    kind: 'job',
+    name: 'job export',
+    jobId: 'job-1',
+    try: 2,
+    failed: true,
+  })
+  const user = userEvent.setup() // which gives the page a clipboard
+  const store = createSeen(() => Promise.resolve([busy, run]))
+  store.note('request-users', '/api/v1/users')
+  render(<Toolbar store={store} ask={ask} />)
+  await act(() => store.refresh())
+  await user.click(screen.getByRole('button', { name: /1 request/ }))
+  const open = (name: string) => user.click(screen.getByRole('button', { name }))
+
+  await open('Queries (2)')
+  expect(screen.getByText('$1 = ada')).toBeVisible()
+  expect(screen.getByText('3 rows')).toBeVisible()
+  const [first, second] = screen.getAllByRole('button', { name: 'Explain' })
+  if (!first || !second) throw new Error('each query has a button')
+  await user.click(first)
+  expect(await screen.findByText('Seq Scan on users')).toBeVisible()
+  expect(screen.getByText('No index')).toBeVisible()
+  expect(screen.getByText(/It writes, so it was not run again/)).toBeVisible()
+  await user.click(second)
+  expect(await screen.findByText('The server has started again since.')).toBeVisible()
+
+  await open('Security (1)')
+  expect(screen.getByText(/48 yes, 2 no/)).toBeVisible()
+  expect(screen.getByText('You cannot deactivate yourself.')).toBeVisible()
+
+  await open('Changes (1)')
+  expect(screen.getByText(/^active:/)).toHaveTextContent('active: true false')
+  expect(screen.getByText(/^note:/)).toHaveTextContent('note: x')
+
+  await open('Request')
+  expect(await screen.findByText('{ "active": false }')).toBeVisible()
+  expect(screen.getByText(/2.0 KB of application\/pdf, which is not shown/)).toBeVisible()
+
+  await open('Jobs (2)')
+  expect(screen.getByText('It has not run yet, or was not kept.')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: /Try 2: failed/ }))
+  expect(screen.getByText(/Started by/)).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Request' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'GET /api/v1/users' }))
+  expect(screen.getByRole('button', { name: 'Jobs (2)' })).toBeVisible()
+
+  await open('Copy for Claude')
+  expect(await screen.findByRole('button', { name: 'Copied' })).toBeVisible()
+  expect(await navigator.clipboard.readText()).toContain('ListUsers')
+})
+
+test('the text to copy has the steps, queries, checks, changes and log', async () => {
+  const text = asText(busy, await ask.exchange('users'))
+  for (const part of [
+    '## Steps',
+    'ListUsers: 1 time, 2.0 ms, 3 rows',
+    '$1 = ada',
+    'button user.deactivate on User: 48 yes, 2 no. You cannot deactivate yourself.',
+    'changed users 7 {"active":[true,false]',
+    'export job-1',
+    '{ "active": false }',
+  ]) {
+    expect(text).toContain(part)
+  }
+  expect(text).not.toContain('## Log')
 })

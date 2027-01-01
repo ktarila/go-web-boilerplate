@@ -84,6 +84,51 @@ func TestImports(t *testing.T) {
 	}
 }
 
+// tracers are the shared modules that record the steps, each in one place for everybody.
+var tracers = []string{
+	"authz",    // voters
+	"cli",      // commands
+	"jobs",     // jobs
+	"mail",     // emails, which do not go over HTTP
+	"notify",   // who was told
+	"postgres", // actions and queries
+	"server",   // requests and handlers
+	"storage",  // files, as its library sends requests its own way
+}
+
+// Tracing is automatic. A feature that had to ask for it could forget to, so none may: if a
+// kind of step is missing, record it once in the module that all of them go through.
+func TestFeaturesDoNotTrace(t *testing.T) {
+	err := filepath.WalkDir(".", func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(strings.TrimSuffix(path, ".tmpl"), ".go") ||
+			strings.HasSuffix(strings.TrimSuffix(path, ".tmpl"), "_test.go") {
+			return err
+		}
+		from, _, _ := strings.Cut(filepath.ToSlash(path), "/")
+		if from == "tracing" || slices.Contains(tracers, from) {
+			return nil
+		}
+		text, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if strings.Contains(string(text), `/internal/tracing"`) {
+			t.Errorf("%s traces by hand: see internal/tracing/README.md", path)
+		}
+		if strings.Contains(string(text), "http.Transport{") {
+			t.Errorf(
+				"%s sends requests its own way, so they would be no steps: wrap it in tracing.Outgoing, in one of %v",
+				path,
+				tracers,
+			)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 // The rules themselves, so that TestImports passing means something.
 func TestImportRules(t *testing.T) {
 	for _, c := range []struct {

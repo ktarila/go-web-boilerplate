@@ -51,10 +51,10 @@ func (m *[[.Plural]]) List(
 			total = r.Total
 			one := shown(r.[[.Model]], r.AuthorName)
 [[- if .Edits.Can]]
-			one.Can.Edit = may.Can(actor, Edit, r.[[.Model]])
+			one.Can.Edit = may.Can(ctx, actor, Edit, r.[[.Model]])
 [[- end]]
 [[- if .Deletes.Can]]
-			one.Can.Delete = may.Can(actor, Delete, r.[[.Model]])
+			one.Can.Delete = may.Can(ctx, actor, Delete, r.[[.Model]])
 [[- end]]
 			out = append(out, one)
 		}

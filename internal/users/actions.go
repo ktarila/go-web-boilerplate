@@ -462,7 +462,7 @@ func (s *Users) List(
 		})
 		for _, r := range rows {
 			total = r.Total
-			out = append(out, s.present(actor, r.User))
+			out = append(out, s.present(ctx, actor, r.User))
 		}
 		return err
 	})

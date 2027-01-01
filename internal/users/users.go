@@ -72,7 +72,7 @@ type Can struct {
 	SendPassword bool `json:"sendPassword"`
 }
 
-func (s *Users) present(actor domain.Actor, u store.User) User {
+func (s *Users) present(ctx context.Context, actor domain.Actor, u store.User) User {
 	out := User{
 		ID:           u.ID,
 		Email:        u.Email,
@@ -84,10 +84,10 @@ func (s *Users) present(actor domain.Actor, u store.User) User {
 		CreatedAt:    u.CreatedAt,
 	}
 	out.Can = Can{
-		ChangeRoles:  may.Can(actor, ChangeRoles, u),
-		Deactivate:   may.Can(actor, Deactivate, u),
-		Impersonate:  may.Can(actor, Impersonate, u),
-		SendPassword: may.Can(actor, SendPassword, u),
+		ChangeRoles:  may.Can(ctx, actor, ChangeRoles, u),
+		Deactivate:   may.Can(ctx, actor, Deactivate, u),
+		Impersonate:  may.Can(ctx, actor, Impersonate, u),
+		SendPassword: may.Can(ctx, actor, SendPassword, u),
 	}
 	return out
 }
@@ -113,7 +113,7 @@ type Search struct {
 func (s *Users) get(ctx context.Context, actor domain.Actor, id string) (out User, err error) {
 	err = s.DB.Read(ctx, func(q *store.Queries) error {
 		u, err := q.GetUser(ctx, id)
-		out = s.present(actor, u)
+		out = s.present(ctx, actor, u)
 		return err
 	})
 	return out, err

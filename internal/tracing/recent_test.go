@@ -24,8 +24,11 @@ func TestRecentTraces(t *testing.T) {
 	ctx, done := tracing.Request(t.Context(), "GET", "/cases", "the-request")
 	_, acted := tracing.Action(ctx, false)
 	tracing.Voter(ctx, tracing.PlaceOf(vote), "see", "cases.Case")(false, "It is closed.")
-	query := tracing.Query(ctx, "ListCases", "-- name: ListCases :many\nSELECT 1")
-	query(errors.New("no such table"))
+	query := tracing.Query(ctx, "ListCases", "-- name: ListCases :many\nSELECT 1", []any{
+		"ada",
+		nil,
+	})
+	query(2, errors.New("no such table"))
 	acted(nil)
 	if len(recent.List()) != 0 {
 		t.Error("a request in hand is listed")
@@ -52,7 +55,8 @@ func TestRecentTraces(t *testing.T) {
 				t.Errorf("%+v", s)
 			}
 		case "query":
-			if s.SQL != "SELECT 1" || s.Error == "" {
+			if s.SQL != "SELECT 1" || s.Error == "" || s.Rows != 2 ||
+				strings.Join(s.Values, " ") != "ada NULL" {
 				t.Errorf("%+v", s)
 			}
 		default:

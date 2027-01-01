@@ -12,6 +12,7 @@ This package contains the web server, including the routes, the middleware, and 
 | `middleware/` | the code that runs for every request (kernel events) |
 | `core/` | reading and writing JSON, and converting errors into responses |
 | `apidoc/` | the OpenAPI document (NelmioApiDocBundle) |
+| `toolbar.go`, `exchange.go` | what the [Dev toolbar](../tracing/README.md#the-dev-toolbar) asks for, in development only |
 | `docs.go`, `swagger/` | Swagger UI, at http://localhost:8090/api/docs/ |
 
 A request passes through the following steps:

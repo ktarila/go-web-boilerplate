@@ -133,7 +133,7 @@ func TestNothingIsRecordedOutsideATrace(t *testing.T) {
 	}
 	end(nil)
 	steps.Reset()
-	if tracing.Query(t.Context(), "ClaimJob", "") != nil || span != nil || len(steps.GetSpans()) != 0 {
+	if tracing.Query(t.Context(), "ClaimJob", "", nil) != nil || span != nil || len(steps.GetSpans()) != 0 {
 		t.Error("the worker looking for a job is a trace")
 	}
 }

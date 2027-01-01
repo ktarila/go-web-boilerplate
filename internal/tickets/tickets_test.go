@@ -65,7 +65,7 @@ func TestVote(t *testing.T) {
 		{"a visitor reads it", domain.Visitor, tickets.View, open, false},
 		{"an action nobody knows", admin, "ticket.burn", open, false},
 	} {
-		if got := d.Can(c.actor, c.action, c.subject); got != c.allowed {
+		if got := d.Can(t.Context(), c.actor, c.action, c.subject); got != c.allowed {
 			t.Errorf("%s: %v", c.what, got)
 		}
 	}

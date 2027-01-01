@@ -148,7 +148,7 @@ func TestTheToolbarIsOnlyForDevelopment(t *testing.T) {
 	span.End()
 
 	const here = "127.0.0.1:5000"
-	ask := func(env, from string) (int, string, string) {
+	ask := func(env, from, host string) (int, string, string) {
 		t.Helper()
 		a.Config.Env = env
 		h, err := New(core.Base{
@@ -164,19 +164,22 @@ func TestTheToolbarIsOnlyForDevelopment(t *testing.T) {
 		timing := w.Header().Get("Server-Timing")
 		w = httptest.NewRecorder()
 		r := httptest.NewRequestWithContext(ctx, "GET", "/api/dev/traces", nil)
-		r.RemoteAddr = from
+		r.RemoteAddr, r.Host = from, host
 		h.ServeHTTP(w, r)
 		return w.Code, w.Body.String(), timing
 	}
 
-	code, body, timing := ask("dev", here)
+	code, body, timing := ask("dev", here, "localhost:5173")
 	if code != 200 || !strings.Contains(body, "job reminders") || timing == "" {
 		t.Errorf("in development: %d %s, %q", code, body, timing)
 	}
-	if code, body, _ = ask("dev", "192.168.1.20:5000"); code != 404 {
+	if code, body, _ = ask("dev", "192.168.1.20:5000", "localhost:5173"); code != 404 {
 		t.Errorf("another computer: %d %s", code, body)
 	}
-	code, body, timing = ask("prod", here)
+	if code, body, _ = ask("dev", here, "elsewhere.example"); code != 404 {
+		t.Errorf("a name that is not this computer's: %d %s", code, body)
+	}
+	code, body, timing = ask("prod", here, "localhost:5173")
 	if code != 404 || strings.Contains(body, "job reminders") || timing != "" {
 		t.Errorf("in production: %d %s, %q", code, body, timing)
 	}

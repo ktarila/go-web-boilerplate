@@ -33,7 +33,7 @@ func TestVote(t *testing.T) {
 		{admin, Delete, nil, false},
 		{admin, "cms.burn", live, false},
 	} {
-		if got := d.Can(c.actor, c.action, c.subject); got != c.allowed {
+		if got := d.Can(t.Context(), c.actor, c.action, c.subject); got != c.allowed {
 			t.Errorf("%v %s %+v: %v", c.actor.Roles, c.action, c.subject, got)
 		}
 	}

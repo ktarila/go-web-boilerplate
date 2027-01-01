@@ -50,7 +50,7 @@ func (m *CMS) Page(ctx context.Context, actor domain.Actor, id string) (Page, er
 	if err != nil {
 		return Page{}, err
 	}
-	return m.present(actor, row)
+	return m.present(ctx, actor, row)
 }
 
 // Create starts a page, as a draft.

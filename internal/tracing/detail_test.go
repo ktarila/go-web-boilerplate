@@ -57,6 +57,7 @@ func TestATraceSaysHowManyWereToldAndNotWho(t *testing.T) {
 		})
 	}
 	tracing.Tell(ctx, "app", 3, func() tracing.Told { return tracing.Told{} })
+	tracing.Queued(ctx, "export", "job-9")
 	tracing.Voter(ctx, tracing.PlaceOf(vote), "see", "cases.Case")(false, "Ada closed it.")
 	done(200)
 
@@ -69,6 +70,7 @@ func TestATraceSaysHowManyWereToldAndNotWho(t *testing.T) {
 	for _, want := range []string{
 		"app.emailed=2",
 		"app.notified=3",
+		"job-9",
 		"app.gate.needs=any role",
 		"editor",
 		"app.gate.allowed=false",
@@ -80,5 +82,17 @@ func TestATraceSaysHowManyWereToldAndNotWho(t *testing.T) {
 	}
 	if strings.Contains(strings.ToLower(all.String()), "ada") {
 		t.Errorf("it says who:\n%s", all.String())
+	}
+}
+
+// A page of rows asks about hundreds of buttons, so in production that must cost nothing.
+func TestAButtonCostsNothingInProduction(t *testing.T) {
+	ctx, span := sdk.NewTracerProvider().Tracer("test").Start(t.Context(), "GET /users")
+	defer span.End()
+	at := tracing.PlaceOf(TestAButtonCostsNothingInProduction)
+	if n := testing.AllocsPerRun(100, func() {
+		tracing.Offered(ctx, at, "user.edit", "User", false, "Ask an admin.")
+	}); n != 0 {
+		t.Errorf("it took %v pieces of memory", n)
 	}
 }

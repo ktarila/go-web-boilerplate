@@ -76,8 +76,10 @@ func Enqueue(ctx context.Context, q *store.Queries, to string, c Content) error 
 	tracing.Tell(ctx, "email", 1, func() tracing.Told {
 		return tracing.Told{Title: c.Subject, To: []string{to}}
 	})
+	id := domain.NewID()
+	tracing.Queued(ctx, "email", id)
 	return q.InsertEmail(ctx, store.InsertEmailParams{
-		ID:        domain.NewID(),
+		ID:        id,
 		ToAddress: to,
 		Subject:   c.Subject,
 		TextBody:  c.text(foot),
@@ -124,25 +126,30 @@ func (o *Outbox) SendNext(ctx context.Context) (bool, error) {
 	more, err := o.deliver(ctx)
 	var refused *undelivered
 	if errors.As(err, &refused) {
-		o.logger.WarnContext(ctx, "email not sent", "error", refused.error)
+		o.logger.WarnContext(refused.traced, "email not sent", "error", refused.error)
 		return true, nil
 	}
 	return more, err
 }
 
-type undelivered struct{ error }
+// undelivered is a mail server's refusal. traced is the context of the try, for the log.
+type undelivered struct {
+	error
+	traced context.Context
+}
 
 func (o *Outbox) deliver(ctx context.Context) (bool, error) {
 	var e store.Email
 	var name, reply string
-	err := o.db.InTx(ctx, domain.Job("email"), func(q *store.Queries) (err error) {
-		if name, err = senderName.Get(ctx, q); err != nil {
+	quiet := tracing.Quiet(ctx) // only the sending itself is in a trace
+	err := o.db.InTx(quiet, domain.Job("email"), func(q *store.Queries) (err error) {
+		if name, err = senderName.Get(quiet, q); err != nil {
 			return err
 		}
-		if reply, err = replyTo.Get(ctx, q); err != nil {
+		if reply, err = replyTo.Get(quiet, q); err != nil {
 			return err
 		}
-		e, err = q.ClaimEmail(ctx)
+		e, err = q.ClaimEmail(quiet)
 		return err
 	})
 	if errors.Is(err, domain.ErrNotFound) {
@@ -155,7 +162,9 @@ func (o *Outbox) deliver(ctx context.Context) (bool, error) {
 	if a, err := mail.ParseAddress(from); err == nil {
 		from = (&mail.Address{Name: name, Address: a.Address}).String()
 	}
-	sendErr := o.sender.send(ctx, message{
+	traced, done := tracing.Job(ctx, "email", e.ID, int(e.Attempts))
+	calling, answered := tracing.Call(traced, "mail server")
+	sendErr := o.sender.send(calling, message{
 		From:    from,
 		ReplyTo: reply,
 		To:      e.ToAddress,
@@ -163,15 +172,17 @@ func (o *Outbox) deliver(ctx context.Context) (bool, error) {
 		Text:    e.TextBody,
 		HTML:    e.HtmlBody,
 	})
+	answered(sendErr)
+	done(sendErr)
 	o.onSend(sendErr == nil)
-	err = o.db.InTx(ctx, domain.Job("email"), func(q *store.Queries) error {
+	err = o.db.InTx(quiet, domain.Job("email"), func(q *store.Queries) error {
 		if sendErr != nil {
-			return q.FailEmail(ctx, store.FailEmailParams{ID: e.ID, LastError: sendErr.Error()})
+			return q.FailEmail(quiet, store.FailEmailParams{ID: e.ID, LastError: sendErr.Error()})
 		}
-		return q.SetEmailSent(ctx, e.ID)
+		return q.SetEmailSent(quiet, e.ID)
 	})
 	if err == nil && sendErr != nil {
-		err = &undelivered{sendErr}
+		err = &undelivered{sendErr, traced}
 	}
 	return true, err
 }

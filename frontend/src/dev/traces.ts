@@ -12,7 +12,12 @@ export interface Step {
   ms: number
   error?: string
   path?: string
+  /** Of a call: what was asked, such as GET ecm.example.com, and the status of its answer. */
+  service?: string
+  status?: number
   sql?: string
+  values?: string[]
+  rows: number
   asked?: string
   record?: string
   granted?: boolean
@@ -34,6 +39,48 @@ export interface Told {
   link?: string
   to: string[]
   note?: string
+}
+
+/** What a voter said each time it was asked whether to offer something, such as a button. */
+export interface Offer {
+  action: string
+  record: string
+  voter: string
+  file?: string
+  line?: number
+  yes: number
+  no: number
+  reasons: Record<string, number>
+}
+
+/** A row that was written, each column with what it was and what it is. */
+export interface Change {
+  action: string
+  table: string
+  id: string
+  changes: Record<string, [unknown, unknown]> | null
+}
+
+export interface Body {
+  type: string
+  size: number
+  text: string
+}
+
+/** What a request sent, and what it was answered. */
+export interface Exchange {
+  method: string
+  path: string
+  query: { name: string; value: string }[]
+  sent: Body
+  answered: Body
+}
+
+/** How Postgres does a query, as internal/postgres/explain.go says. */
+export interface Plan {
+  text: string
+  ran: boolean
+  advice: { table: string; says: string; bad: boolean }[]
 }
 
 /** One line of the log. */
@@ -60,12 +107,20 @@ export interface Trace {
   logs: Line[]
   gate?: Gate
   told: Told[]
+  offers: Offer[]
+  changes: Change[]
+  started: { kind: string; id: string }[]
+  /** Of a job: its own id, and which try this was. */
+  jobId?: string
+  try?: number
   left?: number
 }
 
 /** A request that this tab made: the page it was made from, and the address it asked for. */
 interface Asked {
   page: string
+  /** When the page was loaded, as a reload starts its list again. */
+  load: number
   address: string
 }
 
@@ -83,10 +138,27 @@ const MOST = 200
 export const requestIdOf = (entry: PerformanceEntry): string | undefined =>
   (entry as PerformanceResourceTiming).serverTiming.find((t) => t.name === 'trace')?.description
 
+/** Where the tab keeps its requests, so that a reload or a new server does not lose them. */
+export interface Kept {
+  read: () => (Trace & Asked)[]
+  write: (mine: (Trace & Asked)[]) => void
+}
+
+const MOST_KEPT = 50
+
 /** The store behind the toolbar: what this tab asked for, and what the server says it did. */
-export const createSeen = (load: () => Promise<Trace[]>) => {
+export const createSeen = (
+  load: () => Promise<Trace[]>,
+  kept: Kept = { read: () => [], write: () => undefined },
+  loaded = performance.timeOrigin,
+) => {
   const asked = new Map<string, Asked>()
   const traces = new Map<string, Trace>()
+  let written = ''
+  for (const { page, load: at, address, ...t } of kept.read()) {
+    traces.set(t.id, t)
+    if (t.requestId) asked.set(t.requestId, { page, load: at, address })
+  }
   const listeners = new Set<() => void>()
   let timer: ReturnType<typeof setTimeout> | undefined
   let now: Seen = { page: '', here: [], earlier: [], jobs: [] }
@@ -99,7 +171,7 @@ export const createSeen = (load: () => Promise<Trace[]>) => {
         const a = asked.get(t.requestId ?? '')
         return a ? [{ ...t, ...a }] : []
       })
-    const left = mine.findIndex((t) => t.page !== page)
+    const left = mine.findIndex((t) => t.page !== page || t.load !== loaded)
     now = {
       page,
       here: left < 0 ? mine : mine.slice(0, left),
@@ -108,6 +180,10 @@ export const createSeen = (load: () => Promise<Trace[]>) => {
         .filter((t) => t.kind === 'job')
         .sort((a, b) => b.at.localeCompare(a.at)),
     }
+    const newest = mine.slice(0, MOST_KEPT)
+    const ids = newest.map((t) => t.id).join()
+    if (ids !== written) kept.write(newest)
+    written = ids
     for (const listener of listeners) listener()
   }
 
@@ -129,7 +205,11 @@ export const createSeen = (load: () => Promise<Trace[]>) => {
     /** Notes a request that is over, and soon asks what it did. */
     note: (requestId: string, url: string): void => {
       const { pathname, search } = new URL(url, window.location.origin)
-      asked.set(requestId, { page: window.location.pathname, address: pathname + search })
+      asked.set(requestId, {
+        page: window.location.pathname,
+        load: loaded,
+        address: pathname + search,
+      })
       clearTimeout(timer)
       timer = setTimeout(() => void refresh(), 150)
     },
@@ -146,6 +226,29 @@ export type SeenStore = ReturnType<typeof createSeen>
 export const useSeen = (store: SeenStore): Seen => useSyncExternalStore(store.subscribe, store.get)
 
 export const queriesOf = (t: Trace): Step[] => t.steps.filter((s) => s.kind === 'query')
+
+/** From this many milliseconds, a request is slow. */
+export const SLOW = 200
+
+export type Only = 'all' | 'slow' | 'failed'
+
+/** Whether a request did badly: it was refused, or it failed. */
+export const isBad = (t: Trace): boolean => t.failed || (t.status ?? 0) >= 400
+
+/** The traces whose route, address or status has every word of the text. */
+export const filtered = <T extends Trace & { address?: string }>(
+  traces: T[],
+  text: string,
+  only: Only,
+): T[] => {
+  const words = text.toLowerCase().split(/\s+/)
+  return traces.filter((t) => {
+    if (only === 'slow' && t.ms < SLOW) return false
+    if (only === 'failed' && !isBad(t)) return false
+    const about = `${t.name} ${t.address ?? ''} ${String(t.status ?? '')}`.toLowerCase()
+    return words.every((w) => about.includes(w))
+  })
+}
 
 /** As often as this, a query or a request looks like one for each row of a list. */
 export const MANY = 5
@@ -164,6 +267,10 @@ export const repeated = (here: Seen['here']): { name: string; times: number }[] 
 
 /** The lines that say something is wrong. */
 export const warningsOf = (t: Trace): Line[] => t.logs.filter((l) => /^(WARN|ERROR)/.test(l.level))
+
+/** What a call asked and was answered. */
+export const called = (s: Step): string =>
+  s.service ? `${s.service}${s.status ? `, ${String(s.status)}` : ''}` : ''
 
 export const total = (steps: Step[]): number => steps.reduce((sum, s) => sum + s.ms, 0)
 

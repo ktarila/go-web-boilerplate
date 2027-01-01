@@ -2,6 +2,8 @@ package tracing
 
 import (
 	"context"
+	"encoding/json"
+	"slices"
 	"sync/atomic"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -72,6 +74,149 @@ func Tell(ctx context.Context, by string, people int, told func() Told) {
 		}
 		t.Told = append(t.Told, new)
 	})
+}
+
+// Started is a job, or an email, that was queued.
+type Started struct {
+	Kind string `json:"kind"`
+	ID   string `json:"id"`
+}
+
+// mostStarted is how many jobs a span names.
+const mostStarted = 20
+
+// Queued notes a job that was queued. Its own trace has the same id, as app.job.id.
+func Queued(ctx context.Context, kind, id string) {
+	if work := workOf(ctx); work != nil {
+		work.mu.Lock()
+		if len(work.queued) < mostStarted {
+			work.queued = append(work.queued, id)
+		}
+		work.mu.Unlock()
+	}
+	note(ctx, func(t *Trace) { t.Started = append(t.Started, Started{kind, id}) })
+}
+
+// Offer is what a voter said each time it was asked whether to offer something, such as a
+// button, by the action and the type of record.
+type Offer struct {
+	Action string `json:"action"`
+	Record string `json:"record"`
+	Voter  string `json:"voter"`
+	File   string `json:"file,omitempty"`
+	Line   int    `json:"line,omitempty"`
+	Yes    int    `json:"yes"`
+	No     int    `json:"no"`
+	// Reasons is how often each reason was given, where one was.
+	Reasons map[string]int `json:"reasons"`
+}
+
+// Offered notes a voter's answer about a button. It is only for the toolbar, as a page of
+// rows asks hundreds of times.
+func Offered(ctx context.Context, at Place, action, record string, granted bool, reason string) {
+	note(ctx, func(t *Trace) {
+		i := slices.IndexFunc(t.Offers, func(o *Offer) bool {
+			return o.Action == action && o.Record == record && o.Voter == at.short()
+		})
+		if i < 0 {
+			i = len(t.Offers)
+			t.Offers = append(t.Offers, &Offer{
+				Action:  action,
+				Record:  record,
+				Voter:   at.short(),
+				File:    at.file,
+				Line:    at.line,
+				Reasons: map[string]int{},
+			})
+		}
+		o := t.Offers[i]
+		if granted {
+			o.Yes++
+			return
+		}
+		o.No++
+		if reason != "" {
+			o.Reasons[reason]++
+		}
+	})
+}
+
+// Change is a row that was written, as the audit log has it.
+type Change struct {
+	Action  string          `json:"action"` // created, changed or deleted
+	Table   string          `json:"table"`
+	ID      string          `json:"id"`
+	Changes json.RawMessage `json:"changes"` // {"column": [before, after]}
+}
+
+// WantsChanges is whether the toolbar would show what a transaction changed.
+func WantsChanges(ctx context.Context) bool {
+	return detail.Load() != nil && trace.SpanFromContext(ctx).IsRecording()
+}
+
+// Changed notes what a transaction changed, once it is committed.
+func Changed(ctx context.Context, changes []Change) {
+	note(ctx, func(t *Trace) {
+		if left := mostChanges - len(t.Changes); left < len(changes) {
+			changes = changes[:left]
+		}
+		t.Changes = append(t.Changes, changes...)
+	})
+}
+
+// mostChanges is how many changes are kept for each trace.
+const mostChanges = 100
+
+// Exchange is what a request sent, and what it was answered.
+type Exchange struct {
+	Method   string  `json:"method"`
+	Path     string  `json:"path"`
+	Query    []Field `json:"query"`
+	Sent     Body    `json:"sent"`
+	Answered Body    `json:"answered"`
+}
+
+// Body is the body of a request or an answer.
+type Body struct {
+	Type string `json:"type"`
+	Size int64  `json:"size"`
+	Text string `json:"text"` // empty if it is not text, or too large
+}
+
+// Exchanged notes what a request sent and was answered.
+func Exchanged(ctx context.Context, e Exchange) {
+	note(ctx, func(t *Trace) { t.exchange = &e })
+}
+
+// Exchange is what the request of a trace sent and was answered, if that is known.
+func (r *Recent) Exchange(traceID string) (Exchange, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, t := range r.traces {
+		if t.ID == traceID && t.exchange != nil {
+			return *t.exchange, true
+		}
+	}
+	return Exchange{}, false
+}
+
+// asked is a query with its values, so that it can be explained.
+type asked struct {
+	sql  string
+	args []any
+}
+
+// Asked is the text and the values of a query that is a step of a trace, if it is still known.
+func (r *Recent) Asked(traceID, stepID string) (sql string, args []any, ok bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, t := range r.traces {
+		if t.ID == traceID {
+			q, ok := t.queries[stepID]
+			return q.sql, q.args, ok
+		}
+	}
+	return "", nil, false
 }
 
 // note changes the trace that ctx is in, if the toolbar has it.

@@ -180,6 +180,8 @@ return exports.List(
   other, appears in the corner by itself.
 - **Logs:** `logger.WarnContext(ctx, …)`, never `logger.Warn(…)`, in anything a request or a job
   runs. The context ties the line to its request, in the Dev toolbar and in production.
+- **Traces:** never by hand. The shared modules and every `http.Client` record the steps, and a test fails if a
+  feature imports `internal/tracing`. Pass the `ctx` on, and that is all.
 - **Jobs:** enqueue in the transaction that causes them, and make the handler safe to
   run twice.
 - **One rule, one place:** a status, label or colour is worked out once and reused.

@@ -105,8 +105,8 @@ func (t *Tickets) Get(ctx context.Context, actor domain.Actor, id string) (out T
 			Body:          r.Ticket.Body,
 			Replies:       []Reply{},
 			Can: TicketCan{
-				Reply:  may.Can(actor, Respond, r.Ticket),
-				Assign: may.Can(actor, Assign, r.Ticket),
+				Reply:  may.Can(ctx, actor, Respond, r.Ticket),
+				Assign: may.Can(ctx, actor, Assign, r.Ticket),
 			},
 			Moves: t.flow.Options(ctx, actor, place(r.Ticket), r.Ticket),
 		}

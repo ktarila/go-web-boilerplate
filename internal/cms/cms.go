@@ -122,14 +122,14 @@ func summary(r store.CmsPage) (PageSummary, PageContent, error) {
 	}, c, nil
 }
 
-func (m *CMS) present(actor domain.Actor, r store.CmsPage) (Page, error) {
+func (m *CMS) present(ctx context.Context, actor domain.Actor, r store.CmsPage) (Page, error) {
 	s, c, err := summary(r)
 	return Page{
 		PageSummary: s,
 		Draft:       c,
 		Can: PageCan{
-			Unpublish: may.Can(actor, Unpublish, &r),
-			Delete:    may.Can(actor, Delete, &r),
+			Unpublish: may.Can(ctx, actor, Unpublish, &r),
+			Delete:    may.Can(ctx, actor, Delete, &r),
 		},
 	}, err
 }
@@ -187,7 +187,7 @@ func (m *CMS) writeChecked(
 	if err != nil || after == "" {
 		return Page{}, err
 	}
-	return m.present(actor, row)
+	return m.present(ctx, actor, row)
 }
 
 // UploadedPicture is a picture, ready to be put on a page.

@@ -59,10 +59,12 @@ type work struct {
 	method  string
 	// notified and emailed are how many people it told.
 	notified, emailed int
+	// queued is the ids of the jobs it queued.
+	queued []string
 }
 
-// told puts on the span how many people were told, if any were.
-func (w *work) told(span trace.Span) {
+// sum puts on the span how many people were told and which jobs were queued, if any were.
+func (w *work) sum(span trace.Span) {
 	if w == nil {
 		return
 	}
@@ -73,6 +75,9 @@ func (w *work) told(span trace.Span) {
 	}
 	if w.emailed > 0 {
 		span.SetAttributes(attribute.Int("app.emailed", w.emailed))
+	}
+	if len(w.queued) > 0 {
+		span.SetAttributes(attribute.StringSlice("app.jobs.queued", w.queued))
 	}
 }
 
@@ -147,7 +152,7 @@ func Request(
 	)
 	return ctx, func(status int) {
 		span.SetAttributes(attribute.Int("http.response.status_code", status))
-		workOf(ctx).told(span)
+		workOf(ctx).sum(span)
 		if status >= http.StatusInternalServerError {
 			span.SetStatus(codes.Error, "")
 		}
@@ -159,7 +164,7 @@ func Request(
 func Command(ctx context.Context, name string) (_ context.Context, done func(error)) {
 	ctx, span := begin(ctx, name, trace.SpanKindInternal, attribute.String("app.command", name))
 	return ctx, func(err error) {
-		workOf(ctx).told(span)
+		workOf(ctx).sum(span)
 		end(span, err)
 	}
 }
@@ -176,7 +181,7 @@ func Job(ctx context.Context, kind, id string, try int) (_ context.Context, done
 		attribute.Int("app.job.try", try),
 	)
 	return ctx, func(err error) {
-		workOf(ctx).told(span)
+		workOf(ctx).sum(span)
 		end(span, err)
 	}
 }
@@ -297,7 +302,11 @@ func Voter(
 
 // Query makes a query a step, by its name in db/queries. One without a name, such as BEGIN,
 // is not worth a step, and done is nil for it.
-func Query(ctx context.Context, name, sql string) (done func(error)) {
+func Query(
+	ctx context.Context,
+	name, sql string,
+	args []any,
+) (done func(rows int64, err error)) {
 	if name == "" || !trace.SpanFromContext(ctx).IsRecording() {
 		return nil
 	}
@@ -312,16 +321,44 @@ func Query(ctx context.Context, name, sql string) (done func(error)) {
 		about = append(about, at.attributes()...)
 	}
 	_, span := step(ctx, name, trace.SpanKindClient, about...)
-	return func(err error) { end(span, err) }
+	if detail.Load() != nil {
+		id := span.SpanContext().SpanID().String()
+		note(ctx, func(t *Trace) {
+			if len(t.queries) < mostSteps {
+				t.queries[id] = asked{withoutName(sql), args}
+			}
+		})
+	}
+	return func(rows int64, err error) {
+		span.SetAttributes(attribute.Int64("db.response.returned_rows", rows))
+		end(span, err)
+	}
 }
 
-// Call makes a call to another service a step. name is one of a few, such as "model", and
-// so are the values in about: an address may hold somebody's personal details.
-func Call(
-	ctx context.Context,
-	name string,
-	about ...attribute.KeyValue,
-) (_ context.Context, done func(error)) {
+// Call makes a call to another service a step, when it does not go over HTTP, as Outgoing has
+// those. name is one of a few, such as "mail server".
+func Call(ctx context.Context, name string) (_ context.Context, done func(error)) {
+	if !trace.SpanFromContext(ctx).IsRecording() {
+		return ctx, func(error) {}
+	}
+	_, about := asker(ctx, name)
 	ctx, span := step(ctx, name, trace.SpanKindClient, about...)
 	return ctx, func(err error) { end(span, err) }
+}
+
+// asker is the name and place of the method of ours that is calling a service, or otherwise
+// if a library is calling from a goroutine of its own, where nobody can say.
+func asker(ctx context.Context, otherwise string) (name string, about []attribute.KeyValue) {
+	method := ""
+	if work := workOf(ctx); work != nil {
+		work.mu.Lock()
+		method = work.method
+		work.mu.Unlock()
+	}
+	path := callers(method)
+	if len(path) == 0 {
+		return otherwise, nil
+	}
+	at := entry(path, method)
+	return at.short(), append(at.attributes(), attribute.String("code.stacktrace", stack(path)))
 }

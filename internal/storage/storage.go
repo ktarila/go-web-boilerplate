@@ -15,6 +15,7 @@ import (
 
 	"github.com/ktarila/go-web-boilerplate/internal/config"
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
+	"github.com/ktarila/go-web-boilerplate/internal/tracing"
 )
 
 // Store holds files by key.
@@ -44,10 +45,17 @@ type s3 struct {
 // New is the store in cfg. It does not connect until it is used; doctor
 // checks that it can.
 func New(cfg config.S3) (Store, error) {
+	// Its own way to send requests, and not the one of net/http, so its calls are made steps here.
+	sender, err := minio.DefaultTransport(cfg.UseSSL)
+	if err != nil {
+		return nil, fmt.Errorf("file storage: %w", err)
+	}
 	c, err := minio.New(cfg.Endpoint, &minio.Options{
 		Creds:  credentials.NewStaticV4(cfg.AccessKey, cfg.SecretKey, ""),
 		Secure: cfg.UseSSL,
 		Region: cfg.Region,
+
+		Transport: tracing.Outgoing(sender),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("file storage: %w", err)

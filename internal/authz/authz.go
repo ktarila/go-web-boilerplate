@@ -61,7 +61,14 @@ func (v Voter[T]) Check(
 }
 
 // Can is the same as a yes or no, for showing or hiding a button. It is asked for every row
-// of a list, so it is not in the trace.
-func (v Voter[T]) Can(actor domain.Actor, action Action, record T) bool {
-	return v.vote(actor, action, record).granted
+// of a list, so it is not in the trace, and the Dev toolbar counts the answers.
+func (v Voter[T]) Can(
+	ctx context.Context,
+	actor domain.Actor,
+	action Action,
+	record T,
+) bool {
+	a := v.vote(actor, action, record)
+	tracing.Offered(ctx, v.at, string(action), v.record, a.granted, a.reason)
+	return a.granted
 }
