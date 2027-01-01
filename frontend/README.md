@@ -15,6 +15,7 @@ with the Go server through the JSON API, and is embedded in the binary when the 
 | [`routes/`](src/routes)         | the address of each page                     |
 | [`styles/`](src/styles)         | the colours, font, and theme                 |
 | [`lib/`](src/lib)               | small shared functions                       |
+| [`dev/`](src/dev)               | the Dev toolbar, which only `make dev` has   |
 
 `e2e/` contains the browser tests, which are run with `make e2e`. They use the compiled application, and check the accessibility of the
 main pages in light and dark themes at desktop and phone sizes.

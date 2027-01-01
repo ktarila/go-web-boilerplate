@@ -431,7 +431,7 @@ func (s *Social) Remove(ctx context.Context, actor domain.Actor, id string) erro
 		if err != nil {
 			return err
 		}
-		if err := may.Check(actor, Unlink, link); err != nil {
+		if err := may.Check(ctx, actor, Unlink, link); err != nil {
 			return err
 		}
 		return q.DeleteSocialLink(ctx, link.ID)

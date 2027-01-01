@@ -2,6 +2,7 @@ package cli
 
 import (
 	"log/slog"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -24,6 +25,11 @@ func workerCmd(a *App) *cobra.Command {
 				return err
 			}
 			defer stopLogs()
+			stopTraces, err := a.startTraces(cmd.Context(), cfg, nil, 5*time.Second)
+			if err != nil {
+				return err
+			}
+			defer stopTraces()
 			logger := slog.New(logs)
 			modules, err := app.Open(cmd.Context(), cfg, logger)
 			if err != nil {

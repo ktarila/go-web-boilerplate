@@ -11,3 +11,10 @@ createRoot(root).render(
     <App />
   </StrictMode>,
 )
+
+// The Dev toolbar is not in what is built for production.
+if (import.meta.env.DEV) {
+  void import('./dev').then(({ start }) => {
+    start()
+  })
+}

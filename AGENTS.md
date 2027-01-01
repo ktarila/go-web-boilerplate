@@ -47,6 +47,7 @@ Commands (`internal/cli`) and jobs call the same actions, so rules belong in the
 | use or change a package | the README in its folder |
 | find an endpoint | `api/openapi.json`, by `operationId` |
 | import a file of rows, or make a PDF | "Generate it first", below, then `internal/filereader/README.md` or `internal/pdf/README.md` |
+| see which methods, files and queries a request, job or command ran (the Dev toolbar) | `internal/tracing/README.md` |
 | run something in the background | `internal/tickets/jobs.go` |
 | add states and transitions | `internal/tickets/workflow.go` |
 | find a shared component | `frontend/src/components/ui`; `/app/design` shows them |

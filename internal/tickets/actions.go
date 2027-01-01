@@ -97,7 +97,7 @@ func (t *Tickets) Get(ctx context.Context, actor domain.Actor, id string) (out T
 		if err != nil {
 			return err
 		}
-		if err := may.Check(actor, View, r.Ticket); err != nil {
+		if err := may.Check(ctx, actor, View, r.Ticket); err != nil {
 			return err
 		}
 		out = Ticket{
@@ -133,7 +133,7 @@ func (t *Tickets) Reply(ctx context.Context, actor domain.Actor, id, body string
 		return Ticket{}, err
 	}
 	return t.change(ctx, actor, id, func(q *store.Queries, row store.Ticket) error {
-		if err := may.Check(actor, Respond, row); err != nil {
+		if err := may.Check(ctx, actor, Respond, row); err != nil {
 			return err
 		}
 		if err := q.InsertTicketReply(ctx, store.InsertTicketReplyParams{
@@ -178,7 +178,7 @@ func (t *Tickets) Assign(
 	id, adminID string,
 ) (Ticket, error) {
 	return t.change(ctx, actor, id, func(q *store.Queries, row store.Ticket) error {
-		if err := may.Check(actor, Assign, row); err != nil {
+		if err := may.Check(ctx, actor, Assign, row); err != nil {
 			return err
 		}
 		if adminID == "" {
@@ -282,7 +282,7 @@ func (t *Tickets) change(
 		if err != nil {
 			return err
 		}
-		if err := may.Check(actor, View, row); err != nil {
+		if err := may.Check(ctx, actor, View, row); err != nil {
 			return err
 		}
 		return do(q, row)

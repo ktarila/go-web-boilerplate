@@ -16,6 +16,7 @@ import (
 	"github.com/ktarila/go-web-boilerplate/internal/app"
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
 	"github.com/ktarila/go-web-boilerplate/internal/reqctx"
+	"github.com/ktarila/go-web-boilerplate/internal/tracing"
 )
 
 // Base is what handlers need.
@@ -23,6 +24,8 @@ type Base struct {
 	App     *app.App
 	Logger  *slog.Logger
 	Version string
+	// Traces is what the toolbar shows. It is nil in production.
+	Traces *tracing.Recent
 }
 
 // Problem is an error body, shaped after RFC 9457.

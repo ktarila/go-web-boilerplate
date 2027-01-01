@@ -19,6 +19,7 @@ import (
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
 	"github.com/ktarila/go-web-boilerplate/internal/postgres"
 	"github.com/ktarila/go-web-boilerplate/internal/store"
+	"github.com/ktarila/go-web-boilerplate/internal/tracing"
 )
 
 // Handler does one kind of job. note says what it did, for the jobs page. An
@@ -153,8 +154,9 @@ const staleAfter = 10 * time.Minute
 // RunOnce does the next job due, and reports whether there was one.
 func (q *Queue) RunOnce(ctx context.Context) (bool, error) {
 	var row store.Job
-	err := q.db.InTx(ctx, domain.Job("jobs"), func(tx *store.Queries) (err error) {
-		row, err = tx.ClaimJob(ctx, int32(staleAfter.Seconds()))
+	quiet := tracing.Quiet(ctx) // only the job itself is in a trace
+	err := q.db.InTx(quiet, domain.Job("jobs"), func(tx *store.Queries) (err error) {
+		row, err = tx.ClaimJob(quiet, int32(staleAfter.Seconds()))
 		return err
 	})
 	if errors.Is(err, domain.ErrNotFound) {
@@ -164,7 +166,14 @@ func (q *Queue) RunOnce(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	start := time.Now()
-	note, runErr := q.run(ctx, Running{ID: row.ID, Kind: row.Kind, Payload: row.Payload, queue: q})
+	traced, done := tracing.Job(ctx, row.Kind, row.ID, int(row.Attempts))
+	note, runErr := q.run(traced, Running{
+		ID:      row.ID,
+		Kind:    row.Kind,
+		Payload: row.Payload,
+		queue:   q,
+	})
+	done(runErr)
 	took := time.Since(start)
 
 	result := Succeeded
@@ -174,7 +183,7 @@ func (q *Queue) RunOnce(ctx context.Context) (bool, error) {
 			result = Failed
 		}
 	}
-	err = q.db.InTx(ctx, domain.Job("jobs"), func(tx *store.Queries) error {
+	err = q.db.InTx(quiet, domain.Job("jobs"), func(tx *store.Queries) error {
 		if runErr != nil {
 			q.logger.Warn(
 				"job failed",
@@ -183,9 +192,9 @@ func (q *Queue) RunOnce(ctx context.Context) (bool, error) {
 				"attempt", row.Attempts,
 				"error", runErr,
 			)
-			return tx.FailJob(ctx, store.FailJobParams{ID: row.ID, LastError: runErr.Error()})
+			return tx.FailJob(quiet, store.FailJobParams{ID: row.ID, LastError: runErr.Error()})
 		}
-		return tx.FinishJob(ctx, store.FinishJobParams{ID: row.ID, Note: note})
+		return tx.FinishJob(quiet, store.FinishJobParams{ID: row.ID, Note: note})
 	})
 	if err == nil {
 		q.onDone(row.Kind, result, took)

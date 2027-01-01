@@ -42,8 +42,9 @@ This guide lists common Symfony concepts, their equivalents in this project, and
 | PHPUnit, `KernelTestCase` | `go test`, `internal/apptest` | [README](../internal/apptest/README.md) |
 | Composer | `go.mod` | |
 | Compiling the container (`cache:warmup`) | the Go compiler | |
-| The profiler | the request log: the queries of each request, and their time | [README](../internal/server/middleware/README.md#the-request-log) |
-| An OpenTelemetry bundle | `internal/metrics` | [README](../internal/metrics/README.md) |
+| The profiler and its toolbar | the Dev toolbar, at the bottom of each page with `make dev`: the handler, action, voter, and queries of each request, with their files and times. `--trace` for a command | [README](../internal/tracing/README.md) |
+| The profiler, in short | the request log: how many queries each request made, and their time | [README](../internal/server/middleware/README.md#the-request-log) |
+| An OpenTelemetry bundle | `internal/metrics` and `internal/tracing` | [README](../internal/metrics/README.md) |
 
 ## Dependency injection
 

@@ -44,8 +44,8 @@ func Flow() *workflow.Workflow[store.Ticket] {
 	)
 	// A guard asks the voter, so a rule is written once.
 	ask := func(action authz.Action) workflow.Guard[store.Ticket] {
-		return func(_ context.Context, actor domain.Actor, ticket store.Ticket) error {
-			return may.Check(actor, action, ticket)
+		return func(ctx context.Context, actor domain.Actor, ticket store.Ticket) error {
+			return may.Check(ctx, actor, action, ticket)
 		}
 	}
 	w.Guard("answer", ask(Respond))

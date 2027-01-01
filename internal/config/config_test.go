@@ -65,6 +65,36 @@ func TestAnUnusableConfigurationIsRefused(t *testing.T) {
 	}
 }
 
+func TestTracesMayGoElsewhere(t *testing.T) {
+	const all, traces = "OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"
+	for _, c := range []struct {
+		change       map[string]string
+		logs, traces bool
+	}{
+		{nil, false, false},
+		{map[string]string{all: "https://otlp.example/otlp"}, true, true},
+		{map[string]string{traces: "http://127.0.0.1:4318/v1/traces"}, false, true},
+		{
+			map[string]string{
+				all:                    "https://otlp.example/otlp",
+				"OTEL_TRACES_EXPORTER": "none",
+			},
+			true,
+			false,
+		},
+	} {
+		t.Run("", func(t *testing.T) {
+			got, err := load(t, c.change)
+			if err != nil || got.SendTelemetry != c.logs || got.SendTraces != c.traces {
+				t.Errorf("%v: %+v, %v", c.change, got, err)
+			}
+		})
+	}
+	if _, err := load(t, map[string]string{traces: "jaeger:4318"}); err == nil {
+		t.Error("accepted an address with no http://")
+	}
+}
+
 func TestLogsAndMetricsAreSentOnlyToAnAddress(t *testing.T) {
 	const name = "OTEL_EXPORTER_OTLP_ENDPOINT"
 	c, err := load(t, map[string]string{name: "https://otlp.example/otlp"})

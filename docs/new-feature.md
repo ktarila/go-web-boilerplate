@@ -213,7 +213,7 @@ func (n *Notices) Delete(ctx context.Context, actor domain.Actor, id string) err
 		if err != nil {
 			return err
 		}
-		if err := may.Check(actor, Delete, notice); err != nil {
+		if err := may.Check(ctx, actor, Delete, notice); err != nil {
 			return err
 		}
 		return q.DeleteNotice(ctx, id)

@@ -51,6 +51,10 @@ The application is available at http://localhost:5190. The sample users have the
 | http://localhost:8090/api/docs/ | the API documentation |
 | http://localhost:8040 | emails sent during development |
 
+The **Dev toolbar**, at the bottom of each page, is like the toolbar of Symfony's profiler. It lists the requests that the page made and,
+for each, the methods, files, queries, and times ([`internal/tracing`](internal/tracing/README.md)). For a command, add
+`--trace`. It exists only with `make dev`.
+
 The complete application can also be run in containers with `make docker-up`. It is then available at
 http://localhost:8090.
 
@@ -128,8 +132,8 @@ Several instances can run behind a load balancer, as users are identified by a s
 kept in the memory of an instance. However, each instance keeps its own count of sign-in attempts
 ([`internal/limit`](internal/limit/README.md)).
 
-To send its logs and metrics to a monitoring service, set `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` to the values given by Grafana Cloud, or
-by any other service that accepts OTLP. Nothing is sent without them ([`internal/metrics`](internal/metrics/README.md)).
+To send its logs, metrics, and traces to a monitoring service, set `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` to the values given by Grafana Cloud, or
+by any other service that accepts OTLP. Nothing is sent without them ([`internal/metrics`](internal/metrics/README.md), [`internal/tracing`](internal/tracing/README.md)).
 
 `make backup` and `make restore` are for development, and refuse to run on other than the local services. Without
 `deploy/server`, backups of Postgres and of the storage bucket in production have to be arranged separately, and restoring them

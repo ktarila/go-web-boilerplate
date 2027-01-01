@@ -158,7 +158,7 @@ func (s *Users) change(
 		if err != nil {
 			return err
 		}
-		if err := may.Check(actor, action, u); err != nil {
+		if err := may.Check(ctx, actor, action, u); err != nil {
 			return err
 		}
 		return do(q, u)

@@ -22,6 +22,13 @@ func (a *App) shipLogs(
 	local slog.Handler,
 	cfg *config.Config,
 ) (slog.Handler, func(context.Context) error, error) {
+	// A failed send, of the metrics and the traces too, is reported here only: sending the
+	// report would fail the same way, over and over.
+	otel.SetErrorHandler(
+		otel.ErrorHandlerFunc(func(err error) {
+			slog.New(local).Warn("logs, metrics or traces not sent", "error", err)
+		}),
+	)
 	if !cfg.SendTelemetry {
 		return local, func(context.Context) error { return nil }, nil
 	}
@@ -36,13 +43,6 @@ func (a *App) shipLogs(
 	provider := sdklog.NewLoggerProvider(
 		sdklog.WithProcessor(sdklog.NewBatchProcessor(exporter)),
 		sdklog.WithResource(about),
-	)
-	// A failed send, of the metrics too, is reported here only: sending the report
-	// would fail the same way, over and over.
-	otel.SetErrorHandler(
-		otel.ErrorHandlerFunc(func(err error) {
-			slog.New(local).Warn("logs or metrics not sent", "error", err)
-		}),
 	)
 	remote := leveled{
 		Handler: otelslog.NewHandler("app", otelslog.WithLoggerProvider(provider)),

@@ -27,6 +27,9 @@ type Config struct {
 	// SendTelemetry is whether OTEL_EXPORTER_OTLP_ENDPOINT says where to send logs and
 	// metrics. The library that sends them reads the OTEL_ variables itself.
 	SendTelemetry bool
+	// SendTraces is whether that, or OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, says where to send
+	// traces.
+	SendTraces bool
 }
 
 // DevSecret is the secret in .env.example, which everyone can read.
@@ -49,6 +52,14 @@ type SMTP struct {
 	User string
 	Pass string
 	From string
+}
+
+func checkOTLP(name, address string) error {
+	if address == "" || strings.HasPrefix(address, "https://") ||
+		strings.HasPrefix(address, "http://") {
+		return nil
+	}
+	return errors.New(name + " must start with https:// or http://")
 }
 
 // IsProd reports whether this is the live system.
@@ -80,9 +91,9 @@ func Load() (*Config, error) {
 	}
 
 	otlp := env("OTEL_EXPORTER_OTLP_ENDPOINT", "")
-	if otlp != "" && !strings.HasPrefix(otlp, "https://") && !strings.HasPrefix(otlp, "http://") {
-		check(errors.New("OTEL_EXPORTER_OTLP_ENDPOINT must start with https:// or http://"))
-	}
+	check(checkOTLP("OTEL_EXPORTER_OTLP_ENDPOINT", otlp))
+	traces := env("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", otlp)
+	check(checkOTLP("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", traces))
 
 	c := &Config{
 		Env:         env("APP_ENV", ""),
@@ -107,6 +118,7 @@ func Load() (*Config, error) {
 		Secret:        env("APP_SECRET", ""),
 		Zone:          zone,
 		SendTelemetry: otlp != "",
+		SendTraces:    traces != "" && env("OTEL_TRACES_EXPORTER", "otlp") != "none",
 	}
 
 	for name, value := range map[string]string{

@@ -16,6 +16,7 @@ import (
 	"github.com/ktarila/go-web-boilerplate/internal/server/core"
 	"github.com/ktarila/go-web-boilerplate/internal/server/middleware"
 	"github.com/ktarila/go-web-boilerplate/internal/server/route"
+	"github.com/ktarila/go-web-boilerplate/internal/tracing"
 	"github.com/ktarila/go-web-boilerplate/internal/web"
 )
 
@@ -65,7 +66,8 @@ func build(base core.Base, table route.Table) (http.Handler, error) {
 		mux.Handle("GET /api/docs/", swaggerUI())
 	}
 	for _, e := range table {
-		mux.Handle(e.Key(), authenticate(base, gate(e)))
+		e.Handler = tracing.Handler(e.Handler)
+		mux.Handle(e.Key(), middleware.Trace(e)(authenticate(base, gate(e))))
 	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		core.WriteProblem(w, http.StatusNotFound, "There is nothing at this address.")
@@ -80,6 +82,7 @@ func build(base core.Base, table route.Table) (http.Handler, error) {
 	return middleware.Chain(
 		mux,
 		middleware.RequestID(),
+		toolbar(base),
 		// The audit log keeps the address each change came from.
 		placed,
 		middleware.RequestLog(base.Logger),

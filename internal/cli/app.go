@@ -112,6 +112,7 @@ type App struct {
 	json    bool
 	yes     bool
 	verbose bool
+	trace   bool
 	config  *config.Config
 	lines   *bufio.Reader
 	stopped <-chan struct{} // closed by Ctrl-C
@@ -143,6 +144,12 @@ func (a *App) Run(ctx context.Context, args []string) int {
 	root.PersistentFlags().BoolVar(&a.json, "json", false, "print JSON, for scripts")
 	root.PersistentFlags().BoolVarP(&a.yes, "yes", "y", false, "do not ask for confirmation")
 	root.PersistentFlags().BoolVarP(&a.verbose, "verbose", "v", false, "log more")
+	root.PersistentFlags().BoolVar(
+		&a.trace,
+		"trace",
+		false,
+		"print which methods and queries ran, with their files and times",
+	)
 	for _, g := range groups {
 		root.AddGroup(&g)
 	}
@@ -151,6 +158,7 @@ func (a *App) Run(ctx context.Context, args []string) int {
 		if group, _, _ := strings.Cut(c.Name(), ":"); root.ContainsGroup(group) {
 			c.GroupID = group
 		}
+		a.traced(c)
 		if c.Args == nil {
 			c.Args = cobra.NoArgs
 		}

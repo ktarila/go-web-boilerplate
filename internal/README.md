@@ -19,7 +19,7 @@ in `users/`.
 | **Imports** | `filereader`, for Excel, CSV, and JSON files |
 | **Data** | `postgres`, `store` (generated), `files`, `storage`, `audit`, and `settings` |
 | **Changing the code** | `scaffold`, for `make init`, `make feature`, `make import`, `make add-gotenberg`, and `make social-logins` |
-| **Shared** | `domain`, `reqctx`, `workflow`, `live`, `metrics`, `xlsx`, `overview`, `doctor`, `web`, and `apptest` |
+| **Shared** | `domain`, `reqctx`, `workflow`, `live`, `metrics`, `tracing`, `xlsx`, `overview`, `doctor`, `web`, and `apptest` |
 
 The structure is enforced by `arch_test.go`, which fails if:
 

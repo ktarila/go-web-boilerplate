@@ -5,7 +5,7 @@
 This package asks a voter whether a user may perform an action on a record.
 
 ```go
-if err := may.Check(actor, Deactivate, user); err != nil {
+if err := may.Check(ctx, actor, Deactivate, user); err != nil {
 	return err // 403, or 409 with the voter's reason
 }
 ```
@@ -15,7 +15,8 @@ module has one, for one type of record, so there is no `supports()`: a record of
 compile, and an action that the voter does not know is denied.
 
 `Check` returns an error and is used to enforce a rule. `Can` returns the same answer as a
-boolean, which is sent to the page so that unavailable buttons can be hidden.
+boolean, which is sent to the page so that unavailable buttons can be hidden. The answers of `Check` are in the
+[trace](../tracing/README.md) of the request.
 
 Permissions are checked in two places. The route lists the roles that may call it, as
 `access_control` does, and the voter then examines the record.

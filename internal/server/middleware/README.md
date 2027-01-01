@@ -46,3 +46,6 @@ to begin and commit, which are not counted as queries.
 
 `make dev ARGS=--verbose` also writes a line for each query of a request, with its name in `db/queries`. The arguments are
 never written, as they can be personal details.
+
+The `request_id` is also in the [trace](../../tracing/README.md) of the request, as `app.request_id`. The trace shows which
+methods ran, and in which files.

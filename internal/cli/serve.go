@@ -16,6 +16,7 @@ import (
 	"github.com/ktarila/go-web-boilerplate/internal/config"
 	"github.com/ktarila/go-web-boilerplate/internal/server"
 	"github.com/ktarila/go-web-boilerplate/internal/server/core"
+	"github.com/ktarila/go-web-boilerplate/internal/tracing"
 )
 
 func serveCmd(a *App) *cobra.Command {
@@ -73,6 +74,15 @@ func (a *App) serve(ctx context.Context, migrate, worker bool) error {
 		return err
 	}
 	defer stopLogs()
+	var recent *tracing.Recent
+	if !cfg.IsProd() {
+		recent = &tracing.Recent{} // for the toolbar
+	}
+	stopTraces, err := a.startTraces(ctx, cfg, recent, 5*time.Second)
+	if err != nil {
+		return err
+	}
+	defer stopTraces()
 	logger := slog.New(logs)
 
 	if migrate {
@@ -92,7 +102,12 @@ func (a *App) serve(ctx context.Context, migrate, worker bool) error {
 		return err
 	}
 	defer stopMetrics()
-	handler, err := server.New(core.Base{App: modules, Logger: logger, Version: a.Version})
+	handler, err := server.New(core.Base{
+		App:     modules,
+		Logger:  logger,
+		Version: a.Version,
+		Traces:  recent,
+	})
 	if err != nil {
 		return err
 	}

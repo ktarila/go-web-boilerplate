@@ -3,7 +3,12 @@
 // voter is for questions about one record.
 package authz
 
-import "github.com/ktarila/go-web-boilerplate/internal/domain"
+import (
+	"context"
+
+	"github.com/ktarila/go-web-boilerplate/internal/domain"
+	"github.com/ktarila/go-web-boilerplate/internal/tracing"
+)
 
 // Action is what someone wants to do, such as "user.deactivate".
 type Action string
@@ -24,15 +29,26 @@ func Deny(reason string) Answer { return Answer{reason: reason} }
 // so it needs no database to test. An action it does not know, it denies.
 type Voter[T any] struct {
 	vote func(actor domain.Actor, action Action, record T) Answer
+	at   tracing.Place
 }
 
 // NewVoter makes a voter of a module's Vote function.
-func NewVoter[T any](vote func(domain.Actor, Action, T) Answer) Voter[T] { return Voter[T]{vote} }
+func NewVoter[T any](vote func(domain.Actor, Action, T) Answer) Voter[T] {
+	return Voter[T]{vote, tracing.PlaceOf(vote)}
+}
 
 // Check is nil if the voter grants it, and otherwise why not: its reason, or
-// domain.ErrForbidden when it gives none.
-func (v Voter[T]) Check(actor domain.Actor, action Action, record T) error {
-	switch a := v.vote(actor, action, record); {
+// domain.ErrForbidden when it gives none. The answer is a step in the trace that ctx is in.
+func (v Voter[T]) Check(
+	ctx context.Context,
+	actor domain.Actor,
+	action Action,
+	record T,
+) error {
+	done := tracing.Voter(ctx, v.at, string(action))
+	a := v.vote(actor, action, record)
+	done(a.granted)
+	switch {
 	case a.granted:
 		return nil
 	case a.reason != "":
@@ -41,7 +57,8 @@ func (v Voter[T]) Check(actor domain.Actor, action Action, record T) error {
 	return domain.ErrForbidden
 }
 
-// Can is Check as a yes or no, for showing or hiding a button.
+// Can is the same as a yes or no, for showing or hiding a button. It is asked for every row
+// of a list, so it is not in the trace.
 func (v Voter[T]) Can(actor domain.Actor, action Action, record T) bool {
-	return v.Check(actor, action, record) == nil
+	return v.vote(actor, action, record).granted
 }

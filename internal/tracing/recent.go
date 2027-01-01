@@ -1,0 +1,239 @@
+package tracing
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+	"sync"
+	"text/tabwriter"
+	"time"
+
+	"go.opentelemetry.io/otel/codes"
+	sdk "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/trace"
+)
+
+const (
+	// keep is how many traces are remembered, and mostSteps how many steps of each.
+	keep      = 100
+	mostSteps = 1000
+)
+
+// Recent remembers the newest traces, in memory: for the toolbar in development, and for a
+// command with --trace. Production has none.
+type Recent struct {
+	mu     sync.Mutex
+	traces []*Trace // the oldest first
+}
+
+// Trace is what one request, job or command did.
+type Trace struct {
+	ID        string    `json:"id"`
+	RequestID string    `json:"requestId,omitempty"`
+	Kind      string    `json:"kind"` // request, job or command
+	Name      string    `json:"name"`
+	At        time.Time `json:"at"`
+	Ms        float64   `json:"ms"`
+	Status    int       `json:"status,omitempty"`
+	Failed    bool      `json:"failed"`
+	Steps     []Step    `json:"steps"` // in the order they began
+	// Left is how many steps there were no room for.
+	Left int `json:"left,omitempty"`
+
+	root trace.SpanID
+	done bool
+}
+
+// Step is one thing that it did.
+type Step struct {
+	ID     string  `json:"id"`
+	Within string  `json:"within,omitempty"` // the step it is part of
+	Kind   string  `json:"kind"`             // handler, action, voter, query, call or job
+	Name   string  `json:"name"`
+	File   string  `json:"file,omitempty"`
+	Line   int     `json:"line,omitempty"`
+	From   float64 `json:"from"` // milliseconds since the trace began
+	Ms     float64 `json:"ms"`
+	Error  string  `json:"error,omitempty"` // its type
+	// Path is the methods that led to an action, the nearest first.
+	Path    string `json:"path,omitempty"`
+	SQL     string `json:"sql,omitempty"` // without its arguments
+	Asked   string `json:"asked,omitempty"`
+	Granted bool   `json:"granted,omitempty"`
+}
+
+// OnStart makes room for a trace.
+func (r *Recent) OnStart(_ context.Context, s sdk.ReadWriteSpan) {
+	if s.Parent().IsValid() {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.traces = append(r.traces, &Trace{
+		ID:    s.SpanContext().TraceID().String(),
+		Name:  s.Name(),
+		At:    s.StartTime(),
+		Steps: []Step{},
+		root:  s.SpanContext().SpanID(),
+	})
+	if len(r.traces) > keep {
+		r.traces = slices.Delete(r.traces, 0, len(r.traces)-keep)
+	}
+}
+
+// OnEnd adds a step to its trace, or finishes the trace.
+func (r *Recent) OnEnd(s sdk.ReadOnlySpan) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	id := s.SpanContext().TraceID().String()
+	i := slices.IndexFunc(r.traces, func(t *Trace) bool { return t.ID == id })
+	if i < 0 {
+		return
+	}
+	t := r.traces[i]
+	ms := float64(s.EndTime().Sub(s.StartTime()).Microseconds()) / 1000
+	if s.SpanContext().SpanID() == t.root {
+		t.finish(s, ms)
+		return
+	}
+	if len(t.Steps) == mostSteps {
+		t.Left++
+		return
+	}
+	t.Steps = append(t.Steps, stepOf(s, t, ms))
+}
+
+func (t *Trace) finish(s sdk.ReadOnlySpan, ms float64) {
+	t.done, t.Ms, t.Failed = true, ms, s.Status().Code == codes.Error
+	t.Kind = "command"
+	for _, a := range s.Attributes() {
+		switch a.Key {
+		case "http.route":
+			t.Kind = "request"
+		case "app.job.kind":
+			t.Kind = "job"
+		case "app.request_id":
+			t.RequestID = a.Value.AsString()
+		case "http.response.status_code":
+			t.Status = int(a.Value.AsInt64())
+		}
+	}
+	slices.SortStableFunc(t.Steps, func(a, b Step) int {
+		if a.From < b.From {
+			return -1
+		}
+		if a.From > b.From {
+			return 1
+		}
+		return 0
+	})
+}
+
+func stepOf(s sdk.ReadOnlySpan, t *Trace, ms float64) Step {
+	step := Step{
+		ID:   s.SpanContext().SpanID().String(),
+		Kind: "handler",
+		Name: s.Name(),
+		From: float64(s.StartTime().Sub(t.At).Microseconds()) / 1000,
+		Ms:   ms,
+	}
+	if s.Parent().SpanID() != t.root {
+		step.Within = s.Parent().SpanID().String()
+	}
+	if s.SpanKind() == trace.SpanKindClient {
+		step.Kind = "call"
+	}
+	for _, a := range s.Attributes() {
+		switch a.Key {
+		case "code.file.path":
+			step.File = a.Value.AsString()
+		case "code.line.number":
+			step.Line = int(a.Value.AsInt64())
+		case "code.stacktrace":
+			step.Kind, step.Path = "action", a.Value.AsString()
+		case "error.type":
+			step.Error = a.Value.AsString()
+		case "db.query.summary":
+			step.Kind = "query"
+		case "db.query.text":
+			step.SQL = a.Value.AsString()
+		case "app.action":
+			step.Kind, step.Asked = "voter", a.Value.AsString()
+		case "app.granted":
+			step.Granted = a.Value.AsBool()
+		case "app.job.kind":
+			step.Kind = "job"
+		}
+	}
+	return step
+}
+
+// Shutdown has nothing to do.
+func (r *Recent) Shutdown(context.Context) error { return nil }
+
+// ForceFlush has nothing to do.
+func (r *Recent) ForceFlush(context.Context) error { return nil }
+
+// List is the traces that are over, the newest first.
+func (r *Recent) List() []Trace {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := []Trace{}
+	for _, t := range slices.Backward(r.traces) {
+		if t.done {
+			copied := *t
+			copied.Steps = slices.Clone(t.Steps)
+			out = append(out, copied)
+		}
+	}
+	return out
+}
+
+// Write prints a trace as a tree, for a terminal.
+func (t Trace) Write(w io.Writer) {
+	out := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	_, _ = fmt.Fprintf(out, "%s\t%.1f ms\t\n", t.Name, t.Ms)
+	known := map[string]bool{}
+	for _, s := range t.Steps {
+		known[s.ID] = true
+	}
+	within := map[string][]Step{}
+	for _, s := range t.Steps {
+		if !known[s.Within] {
+			s.Within = "" // the one it was part of was left out
+		}
+		within[s.Within] = append(within[s.Within], s)
+	}
+	var write func(id, indent string)
+	write = func(id, indent string) {
+		for _, s := range within[id] {
+			at := s.File
+			if s.Line > 0 {
+				at = fmt.Sprintf("%s:%d", s.File, s.Line)
+			}
+			if s.Kind == "voter" {
+				at += map[bool]string{true: "  granted ", false: "  refused "}[s.Granted] + s.Asked
+			}
+			if s.Error != "" {
+				at += "  failed: " + s.Error
+			}
+			_, _ = fmt.Fprintf(out, "%s%s\t%.1f ms\t%s\n", indent, s.Name, s.Ms, at)
+			write(s.ID, indent+"  ")
+		}
+	}
+	write("", "  ")
+	if t.Left > 0 {
+		_, _ = fmt.Fprintf(out, "  and %d more steps\t\t\n", t.Left)
+	}
+	_ = out.Flush()
+}
+
+// withoutName is a query without the line that names it.
+func withoutName(sql string) string {
+	if first, rest, ok := strings.Cut(sql, "\n"); ok && strings.HasPrefix(first, "-- name:") {
+		return strings.TrimSpace(rest)
+	}
+	return strings.TrimSpace(sql)
+}

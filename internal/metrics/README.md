@@ -6,7 +6,7 @@ This package counts and times what the application does, and sends the numbers t
 uses OTLP, the protocol of [OpenTelemetry](https://opentelemetry.io), which most services accept. Nothing else has to be
 installed, and another service can be used without changing the code.
 
-The [logs](#logs) go to the same service. Nothing is measured or sent until these are set, in `.env` or in the environment:
+The [logs](#logs) and the [traces](../tracing/README.md) go to the same service. Nothing is measured or sent until these are set, in `.env` or in the environment:
 
 ```
 OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp-gateway-prod-us-east-0.grafana.net/otlp
@@ -20,7 +20,7 @@ stack. The header is a secret. The service has to accept OTLP over HTTP, as gRPC
 The library reads the [other standard variables](https://opentelemetry.io/docs/specs/otel/protocol/exporter/) too. For
 example, `OTEL_METRIC_EXPORT_INTERVAL=10000` sends every ten seconds, which is useful when trying it.
 
-If the service cannot be reached, the application continues, and writes `logs or metrics not sent` to its own log, with the
+If the service cannot be reached, the application continues, and writes `logs, metrics or traces not sent` to its own log, with the
 reason. `app logs:test` sends one line, and reports whether the service accepted it.
 
 ## What is measured

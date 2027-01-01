@@ -17,6 +17,7 @@ import (
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
 	"github.com/ktarila/go-web-boilerplate/internal/reqctx"
 	"github.com/ktarila/go-web-boilerplate/internal/store"
+	"github.com/ktarila/go-web-boilerplate/internal/tracing"
 )
 
 // ErrNoActor means a write did not say who was making it. It is a bug.
@@ -89,9 +90,13 @@ func (d *DB) Stats() Stats {
 
 // Read runs fn in a transaction that Postgres will not let write.
 func (d *DB) Read(ctx context.Context, fn func(*store.Queries) error) error {
-	return d.run(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		return fn(store.New(tx))
-	})
+	return d.run(
+		ctx,
+		pgx.TxOptions{AccessMode: pgx.ReadOnly},
+		func(_ pgx.Tx, q *store.Queries) error {
+			return fn(q)
+		},
+	)
 }
 
 // InTx runs fn in a transaction on behalf of actor: committed if fn returns
@@ -100,16 +105,16 @@ func (d *DB) InTx(ctx context.Context, actor domain.Actor, fn func(*store.Querie
 	if !actor.Known() {
 		return ErrNoActor
 	}
-	return d.run(ctx, pgx.TxOptions{}, func(tx pgx.Tx) error {
+	return d.run(ctx, pgx.TxOptions{}, func(tx pgx.Tx, q *store.Queries) error {
 		// The final true makes each setting local to this transaction. Without it
 		// the setting would stay on the pooled connection, and the next request to
 		// borrow it would be recorded under this person's name.
-		const q = `SELECT set_config('app.actor_id', $1, true), set_config('app.impersonator_id', $2, true),
+		const who = `SELECT set_config('app.actor_id', $1, true), set_config('app.impersonator_id', $2, true),
 		                  set_config('app.actor_source', $3, true), set_config('app.actor_label', $4, true),
 		                  set_config('app.ip', $5, true)`
 		if _, err := tx.Exec(
 			ctx,
-			q,
+			who,
 			actor.UserID,
 			actor.ImpersonatorID,
 			string(actor.Source),
@@ -118,11 +123,17 @@ func (d *DB) InTx(ctx context.Context, actor domain.Actor, fn func(*store.Querie
 		); err != nil {
 			return fmt.Errorf("record who is acting: %w", err)
 		}
-		return fn(store.New(tx))
+		return fn(q)
 	})
 }
 
-func (d *DB) run(ctx context.Context, opts pgx.TxOptions, fn func(pgx.Tx) error) error {
+func (d *DB) run(
+	ctx context.Context,
+	opts pgx.TxOptions,
+	fn func(pgx.Tx, *store.Queries) error,
+) (err error) {
+	action, done := tracing.Action(ctx, opts.AccessMode != pgx.ReadOnly)
+	defer func() { done(err) }()
 	tx, err := d.pool.BeginTx(ctx, opts)
 	if err != nil {
 		return fmt.Errorf("begin a transaction: %w", err)
@@ -130,7 +141,11 @@ func (d *DB) run(ctx context.Context, opts pgx.TxOptions, fn func(pgx.Tx) error)
 	// After a commit this does nothing. The context outlives ctx so that a
 	// cancelled request still rolls back.
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
-	if err := fn(tx); err != nil {
+	q := store.New(tx)
+	if action != nil {
+		q = store.New(within{tx, action})
+	}
+	if err := fn(tx, q); err != nil {
 		return Translate(err)
 	}
 	return Translate(tx.Commit(ctx))

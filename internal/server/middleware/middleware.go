@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/ktarila/go-web-boilerplate/internal/reqctx"
+	"github.com/ktarila/go-web-boilerplate/internal/server/route"
+	"github.com/ktarila/go-web-boilerplate/internal/tracing"
 )
 
 // Chain applies mw outermost first.
@@ -142,6 +144,31 @@ func Measure(fn OnRequest) func(http.Handler) http.Handler {
 				fn(route, method, status, time.Since(start))
 			}()
 			next.ServeHTTP(sw, r)
+		})
+	}
+}
+
+// Trace records the steps of each request to a route, except a stream: its trace would end
+// only when the page is closed.
+func Trace(e route.Endpoint) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		if slices.Contains(e.Doc.Produces, "text/event-stream") {
+			return next
+		}
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ctx, done := tracing.Request(
+				r.Context(),
+				e.Method,
+				e.Path,
+				reqctx.RequestID(r.Context()),
+			)
+			sw := &statusWriter{ResponseWriter: w}
+			status := http.StatusInternalServerError // if it panics
+			defer func() { done(status) }()
+			next.ServeHTTP(sw, r.WithContext(ctx))
+			if status = sw.status; status == 0 {
+				status = http.StatusOK
+			}
 		})
 	}
 }

@@ -164,7 +164,7 @@ func (m *CMS) writeChecked(
 	action authz.Action,
 	fn func(*store.Queries, store.CmsPage) (string, error),
 ) (Page, error) {
-	if err := may.Check(actor, Edit, nil); err != nil {
+	if err := may.Check(ctx, actor, Edit, nil); err != nil {
 		return Page{}, err
 	}
 	var row store.CmsPage
@@ -174,7 +174,7 @@ func (m *CMS) writeChecked(
 			if row, err = q.GetCMSPageForUpdate(ctx, id); err != nil {
 				return err
 			}
-			if err := may.Check(actor, action, &row); err != nil {
+			if err := may.Check(ctx, actor, action, &row); err != nil {
 				return err
 			}
 		}
