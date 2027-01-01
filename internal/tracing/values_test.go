@@ -43,3 +43,36 @@ func TestSecretsAreNotAmongTheValuesOfAQuery(t *testing.T) {
 		}
 	}
 }
+
+func TestWhatTheAuditLogHidesIsHidden(t *testing.T) {
+	before := hidden.Load()
+	t.Cleanup(func() { hidden.Store(before) })
+	HideColumns([]Column{
+		{"talks", "verdict_comment", true},
+		{"talks", "title", true},
+		{"talks", "round", false},
+		{"pages", "title", false},
+	})
+	for name, want := range map[string]bool{
+		"verdict_comment": true,
+		"verdictComment":  true,
+		"title":           false, // pages shows its own
+		"round":           false,
+		"password_hash":   true,
+	} {
+		if Secret(name) != want {
+			t.Errorf("%s: %v", name, !want)
+		}
+	}
+	for sql, want := range map[string]string{
+		"UPDATE talks SET title = $1":                                   Hidden,
+		"SELECT 1 FROM pages p JOIN talks t ON true WHERE t.title = $1": Hidden,
+		"INSERT INTO talks (title) VALUES ($1)":                         Hidden,
+		"UPDATE pages SET title = $1":                                   "x",
+		"UPDATE talks SET round = $1":                                   "x",
+	} {
+		if got := values(sql, []any{"x"})[0]; got != want {
+			t.Errorf("%s: %s", sql, got)
+		}
+	}
+}

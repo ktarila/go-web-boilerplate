@@ -2,11 +2,14 @@ package postgres_test
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
 	"github.com/ktarila/go-web-boilerplate/internal/store"
+	"github.com/ktarila/go-web-boilerplate/internal/tracing"
 )
 
 func TestAQueryIsExplained(t *testing.T) {
@@ -81,5 +84,37 @@ func TestAQueryIsExplained(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestTheColumnsThatTheAuditLogHidesAreKnown(t *testing.T) {
+	d := open(t)
+	got, err := d.AuditedColumns(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []tracing.Column{
+		{Table: "users", Name: "password_hash", Hidden: true},
+		{Table: "users", Name: "email"},
+	} {
+		if !slices.Contains(got, want) {
+			t.Errorf("%v is not in %v", want, got)
+		}
+	}
+}
+
+func TestAPlanDoesNotShowASecret(t *testing.T) {
+	d := open(t)
+	plan, err := d.Explain(
+		t.Context(),
+		"SELECT 1 FROM users WHERE password_hash = $1",
+		[]any{"my-own-secret"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(fmt.Sprint(plan), "my-own-secret") ||
+		!strings.Contains(plan.Text, tracing.Hidden) {
+		t.Errorf("%+v", plan)
 	}
 }

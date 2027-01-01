@@ -3,7 +3,7 @@ import { checkPage, complaints, openMenu, signIn } from './helpers'
 
 test('the public pages', async ({ page }) => {
   const wrong = complaints(page)
-  for (const path of ['/', '/login', '/forgot-password']) {
+  for (const path of ['/', '/login', '/forgot-password', '/set-password#a-link']) {
     await page.goto(path)
     await checkPage(page)
   }

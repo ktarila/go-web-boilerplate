@@ -130,6 +130,17 @@ func (b *Base) Fail(w http.ResponseWriter, r *http.Request, err error) {
 		// The caller left before the answer, by moving to another page say:
 		// nobody is there to read it, and nothing is wrong on our side.
 		w.WriteHeader(statusClientGone)
+	case errors.Is(r.Context().Err(), context.Canceled):
+		// They left too, and what was cut off says so in words of its own: a query's connection
+		// is closed. It may be a fault as well, so it is kept.
+		b.Logger.WarnContext(
+			r.Context(),
+			"failed after the caller left",
+			"request_id", reqctx.RequestID(r.Context()),
+			"path", r.URL.Path,
+			"error", err,
+		)
+		w.WriteHeader(statusClientGone)
 	default:
 		b.Logger.ErrorContext(
 			r.Context(),

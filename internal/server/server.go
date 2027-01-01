@@ -49,7 +49,7 @@ func build(base core.Base, table route.Table) (http.Handler, error) {
 		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 		defer cancel()
 		if err := base.App.DB.Ping(ctx); err != nil {
-			base.Logger.Error("health check", "error", err)
+			base.Logger.ErrorContext(ctx, "health check", "error", err)
 			http.Error(w, "database unreachable", http.StatusServiceUnavailable)
 			return
 		}

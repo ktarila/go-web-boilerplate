@@ -250,7 +250,7 @@ func Poll(
 	for ctx.Err() == nil {
 		more, err := do(context.WithoutCancel(ctx))
 		if err != nil {
-			logger.Error("background work", "error", err)
+			logger.ErrorContext(ctx, "background work", "error", err)
 		}
 		if more && err == nil {
 			continue

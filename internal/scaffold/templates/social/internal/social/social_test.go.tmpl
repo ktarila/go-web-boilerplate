@@ -75,7 +75,7 @@ func start(t *testing.T) (*apptest.App, *elsewhere) {
 
 func setUp(t *testing.T, a *apptest.App, provider string, create bool) {
 	t.Helper()
-	in := social.Setup{
+	in := social.SocialSetup{
 		Enabled:        true,
 		ClientID:       "client",
 		Secret:         secret,
@@ -313,11 +313,11 @@ func TestSettingUpAProvider(t *testing.T) {
 	}
 	for field, c := range map[string]struct {
 		provider string
-		in       social.Setup
+		in       social.SocialSetup
 	}{
-		"clientId": {"google", social.Setup{Enabled: true, Secret: "s"}},
-		"secret":   {"google", social.Setup{Enabled: true, ClientID: "c"}},
-		"tenant":   {"microsoft", social.Setup{Enabled: true, ClientID: "c", Secret: "s"}},
+		"clientId": {"google", social.SocialSetup{Enabled: true, Secret: "s"}},
+		"secret":   {"google", social.SocialSetup{Enabled: true, ClientID: "c"}},
+		"tenant":   {"microsoft", social.SocialSetup{Enabled: true, ClientID: "c", Secret: "s"}},
 	} {
 		var fields domain.FieldErrors
 		err := a.Social.Save(ctx, apptest.Admin, c.provider, c.in)
@@ -327,7 +327,7 @@ func TestSettingUpAProvider(t *testing.T) {
 	}
 	// Every tenant but one organisation's own.
 	for _, id := range []string{"common", "contoso.com", "9188040d-6c67-4c5b-b112-36a304b66dad"} {
-		if err := a.Social.Save(ctx, apptest.Admin, "microsoft", social.Setup{Tenant: id}); err == nil {
+		if err := a.Social.Save(ctx, apptest.Admin, "microsoft", social.SocialSetup{Tenant: id}); err == nil {
 			t.Errorf("the tenant %s was accepted", id)
 		}
 	}
@@ -346,7 +346,7 @@ func TestSettingUpAProvider(t *testing.T) {
 	}
 
 	// Without a secret, the one there is stays; turned off, so does everything.
-	if err := a.Social.Save(ctx, apptest.Admin, "google", social.Setup{ClientID: "client"}); err != nil {
+	if err := a.Social.Save(ctx, apptest.Admin, "google", social.SocialSetup{ClientID: "client"}); err != nil {
 		t.Fatal(err)
 	}
 	if on, err := a.Social.Enabled(ctx); err != nil || len(on) != 0 {
@@ -355,7 +355,7 @@ func TestSettingUpAProvider(t *testing.T) {
 	if _, _, err := a.Social.Begin(ctx, "google", "/app"); !errors.Is(err, social.Off) {
 		t.Errorf("signing in with one that is off: %v", err)
 	}
-	again := social.Setup{Enabled: true, ClientID: "client"}
+	again := social.SocialSetup{Enabled: true, ClientID: "client"}
 	if err := a.Social.Save(ctx, apptest.Admin, "google", again); err != nil {
 		t.Errorf("turning it on again: %v", err)
 	}
@@ -385,7 +385,7 @@ func TestWhoMayDoWhat(t *testing.T) {
 		if _, err := a.Social.List(ctx, who); !errors.Is(err, domain.ErrForbidden) {
 			t.Errorf("%s sees the providers: %v", role, err)
 		}
-		if err := a.Social.Save(ctx, who, "google", social.Setup{}); !errors.Is(err, domain.ErrForbidden) {
+		if err := a.Social.Save(ctx, who, "google", social.SocialSetup{}); !errors.Is(err, domain.ErrForbidden) {
 			t.Errorf("%s sets one up: %v", role, err)
 		}
 	}

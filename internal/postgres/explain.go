@@ -40,7 +40,7 @@ func (d *DB) Explain(ctx context.Context, sql string, args []any) (Plan, error) 
 	} else if text, err = d.explain(ctx, "COSTS", "", sql, args); err != nil {
 		return out, err
 	}
-	out.Text = text
+	out.Text = tracing.PlanWithoutSecrets(text, sql, args)
 
 	// With few rows Postgres reads the whole table, index or not. So it is asked again with that
 	// made dear, which shows whether an index fits.
@@ -53,6 +53,9 @@ func (d *DB) Explain(ctx context.Context, sql string, args []any) (Plan, error) 
 		return out, err
 	}
 	out.Advice = advise(now, avoided)
+	for i, a := range out.Advice {
+		out.Advice[i].Says = tracing.PlanWithoutSecrets(a.Says, sql, args)
+	}
 	return out, nil
 }
 
@@ -155,4 +158,21 @@ func indexFor(table string, plan []node) string {
 		}
 	}
 	return ""
+}
+
+// AuditedColumns is the columns of the tables with an app.audit trigger, and whether the
+// trigger hides them.
+func (d *DB) AuditedColumns(ctx context.Context) ([]tracing.Column, error) {
+	rows, err := d.pool.Query(tracing.Quiet(ctx), `
+		SELECT c.relname::text, a.attname::text,
+		       a.attname = ANY (string_to_array(
+		           split_part(encode(t.tgargs, 'escape'), '\000', 2), ',')) AS hidden
+		FROM pg_trigger t
+		JOIN pg_class c ON c.oid = t.tgrelid
+		JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+		WHERE t.tgfoid = 'app.audit()'::regprocedure AND NOT t.tgisinternal`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[tracing.Column])
 }

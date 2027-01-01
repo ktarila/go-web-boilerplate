@@ -80,8 +80,8 @@ type SocialProvider struct {
 	LetsIn string `json:"letsIn"`
 }
 
-// Setup is what an admin saves. An empty Secret leaves the one there is.
-type Setup struct {
+// SocialSetup is what an admin saves. An empty Secret leaves the one there is.
+type SocialSetup struct {
 	Enabled        bool   `json:"enabled"`
 	ClientID       string `json:"clientId"`
 	Secret         string `json:"secret"`

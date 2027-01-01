@@ -16,6 +16,7 @@ import { roleIcon } from '@/components/ui/RoleBadge'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { Tile } from '@/components/ui/Tile'
 import { roleLabel } from '@/lib/roles'
+import { count } from '@/lib/number'
 import { ActivityChart } from './ActivityChart'
 
 type Overview = Schema['Overview']
@@ -122,7 +123,7 @@ function Figure({
         <span>
           <span className="block text-[13px] font-medium text-fg-2">{label}</span>
           <span className="block font-display text-[28px] leading-9 font-semibold">
-            {value.toLocaleString('en-GB')}
+            {count(value)}
           </span>
         </span>
         <Tile icon={icon} className="sm:size-11" />

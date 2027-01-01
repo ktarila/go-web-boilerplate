@@ -23,7 +23,7 @@ func Vote(actor domain.Actor, action authz.Action, u store.User) authz.Answer {
 	if !actor.Is(domain.RoleAdmin) {
 		return authz.Deny("")
 	}
-	self := u.ID == actor.UserID || u.ID == actor.ImpersonatorID
+	self := actor.IsSelf(u.ID)
 	switch action {
 	case ChangeRoles, Activate:
 	case Deactivate:

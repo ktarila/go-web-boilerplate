@@ -510,7 +510,7 @@ func (s *Users) SetRoles(
 	}
 	return s.change(ctx, actor, id, ChangeRoles, func(q *store.Queries, u store.User) error {
 		if !slices.Contains(names, string(domain.RoleAdmin)) && slices.Contains(u.Roles, string(domain.RoleAdmin)) {
-			if u.ID == actor.UserID || u.ID == actor.ImpersonatorID {
+			if actor.IsSelf(u.ID) {
 				return domain.Rule("You cannot remove your own admin role. Ask another admin.")
 			}
 			if err := anotherAdmin(ctx, q, u.ID); err != nil {

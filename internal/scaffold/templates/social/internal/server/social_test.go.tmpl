@@ -104,7 +104,7 @@ func TestASocialLoginThereAndBack(t *testing.T) {
 	a.User("aisha@example.com")
 	there := &google{}
 	a.Social.HTTP = &http.Client{Transport: there}
-	err := a.Social.Save(t.Context(), apptest.Admin, "google", social.Setup{
+	err := a.Social.Save(t.Context(), apptest.Admin, "google", social.SocialSetup{
 		Enabled:  true,
 		ClientID: "client",
 		Secret:   "secret",

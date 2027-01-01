@@ -140,7 +140,7 @@ func (h *Hub) publish(e Event) {
 func (h *Hub) Run(ctx context.Context) {
 	for ctx.Err() == nil {
 		if err := h.listen(ctx); err != nil && ctx.Err() == nil {
-			h.logger.Warn("live updates: connection lost; reconnecting", "error", err)
+			h.logger.WarnContext(ctx, "live updates: connection lost; reconnecting", "error", err)
 			select {
 			case <-ctx.Done():
 			case <-time.After(2 * time.Second):

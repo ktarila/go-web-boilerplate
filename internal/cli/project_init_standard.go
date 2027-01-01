@@ -174,8 +174,8 @@ var websiteInTests = []scaffold.Edit{
 	},
 	{
 		File: "frontend/e2e/pages.spec.ts",
-		Old:  "  for (const path of ['/', '/login', '/forgot-password']) {",
-		New:  "  for (const path of ['/login', '/forgot-password']) {",
+		Old:  "  for (const path of ['/', '/login', '/forgot-password', '/set-password#a-link']) {",
+		New:  "  for (const path of ['/login', '/forgot-password', '/set-password#a-link']) {",
 	},
 	{
 		File: "frontend/e2e/pages.spec.ts",

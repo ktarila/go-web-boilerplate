@@ -98,6 +98,13 @@ func (a *App) serve(ctx context.Context, migrate, worker bool) error {
 		return err
 	}
 	defer modules.Close()
+	if recent != nil {
+		columns, err := modules.DB.AuditedColumns(ctx)
+		if err != nil {
+			return fmt.Errorf("ask which columns are private: %w", err)
+		}
+		tracing.HideColumns(columns)
+	}
 	stopMetrics, err := modules.SendMetrics(ctx, a.Version, logger)
 	if err != nil {
 		return err

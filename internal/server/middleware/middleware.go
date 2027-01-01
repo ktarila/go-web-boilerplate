@@ -81,8 +81,8 @@ func RequestLog(logger *slog.Logger) func(http.Handler) http.Handler {
 				}
 				queries.Add(1)
 				ms := float64(took.Microseconds()) / 1000
-				// Without the context: a trace has its queries already.
-				logger.Debug("query", "request_id", id, "name", name, "ms", ms)
+				at := []any{"request_id", id, "name", name, "ms", ms}
+				logger.Debug("query", at...) // Without the context: a trace has its queries already.
 			})
 
 			defer func() {

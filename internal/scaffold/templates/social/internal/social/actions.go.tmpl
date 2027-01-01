@@ -84,7 +84,7 @@ func (s *Social) rows(ctx context.Context) (map[string]store.SocialProvider, err
 
 // Save sets up a provider, and turns it on or off. Turning it off keeps what was
 // saved, and nobody is signed out. Admins only.
-func (s *Social) Save(ctx context.Context, actor domain.Actor, id string, in Setup) error {
+func (s *Social) Save(ctx context.Context, actor domain.Actor, id string, in SocialSetup) error {
 	if !actor.Is(domain.RoleAdmin) {
 		return domain.ErrForbidden
 	}
@@ -127,7 +127,7 @@ func (s *Social) Save(ctx context.Context, actor domain.Actor, id string, in Set
 }
 
 // ready says what is missing before a provider can be turned on.
-func (s *Social) ready(v *validate.Validator, p Provider, in Setup, sealed string) {
+func (s *Social) ready(v *validate.Validator, p Provider, in SocialSetup, sealed string) {
 	const missing = "This is needed before it can be turned on."
 	if in.ClientID == "" {
 		v.Add("clientId", missing)

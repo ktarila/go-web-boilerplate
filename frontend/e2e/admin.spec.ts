@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { emailTo, signIn } from './helpers'
+import { checkPage, emailTo, signIn } from './helpers'
 
 test('someone is invited, and an admin acts as them', async ({ page, browser }) => {
   test.slow()
@@ -26,5 +26,7 @@ test('someone is invited, and an admin acts as them', async ({ page, browser }) 
   await expect(page.getByText('you are acting as')).toBeVisible()
   await page.getByRole('button', { name: 'Stop' }).click()
   await expect(page.getByRole('heading', { name: 'Ngozi Bello' })).toBeVisible()
+  await expect(page).toHaveURL(/\/admin\/users\/.+/)
+  await checkPage(page)
   await expect(page.getByText('you are acting as')).toHaveCount(0)
 })

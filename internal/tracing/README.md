@@ -48,6 +48,10 @@ Press it to see each request:
 so is the text of an email, which may have a link that signs somebody in. `Secret` in `values.go` has the names. Add to it if a new secret is called
 something else.
 
+**So is what the audit log hides:** a column in the second argument of its table's `app.audit` trigger is hidden in the values of every query
+that names the table, and in the plan that Explain prints. Nothing says which table a field of a request or an answer is for, so there a
+name is hidden only if every audited table that has it hides it: a `title` that one table hides and another shows can be read.
+
 **For a command,** add `--trace`, as in `app user:list --trace`. It prints the tree to stderr.
 
 The toolbar is in [`frontend/src/dev`](../../frontend/src/dev), which is left out of what is built. `Recent` keeps the newest

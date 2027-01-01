@@ -86,7 +86,7 @@ func (h *Handlers) socialRoutes() route.Table {
 			Doc: route.Doc{
 				OperationID: "saveSocialProvider",
 				Summary:     "Set up a provider, and turn it on or off.",
-				Request:     social.Setup{},
+				Request:     social.SocialSetup{},
 				Status:      http.StatusNoContent,
 			},
 		},
@@ -113,7 +113,7 @@ func (h *Handlers) listSocialProviders(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) saveSocialProvider(w http.ResponseWriter, r *http.Request) {
-	in, ok := core.Read[social.Setup](w, r)
+	in, ok := core.Read[social.SocialSetup](w, r)
 	if ok {
 		h.done(
 			w,
@@ -210,7 +210,8 @@ func (h *Handlers) refuseSocialLogin(w http.ResponseWriter, r *http.Request, to 
 	case errors.Is(err, domain.ErrNotFound):
 		why = string(social.Off)
 	default:
-		h.Logger.Error(
+		h.Logger.ErrorContext(
+			r.Context(),
 			"social sign-in",
 			"request_id", reqctx.RequestID(r.Context()),
 			"provider", r.PathValue("provider"),

@@ -48,6 +48,22 @@ export default tseslint.config(
   },
 
   {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/lib/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'MemberExpression[object.name="Intl"], MemberExpression[property.name=/^toLocale(Date|Time)?String$/]',
+          message:
+            'Use src/lib/number.ts or src/lib/date.ts, so that it looks the same on every page.',
+        },
+      ],
+    },
+  },
+
+  {
     files: ['public/**/*.js', '*.config.{ts,js}'],
     ...tseslint.configs.disableTypeChecked,
     languageOptions: {

@@ -66,3 +66,10 @@ func (a Actor) HasAny(roles []Role) bool {
 func (a Actor) Is(role Role) bool {
 	return a.Source == SourceCLI || a.Source == SourceJob || slices.Contains(a.Roles, role)
 }
+
+// IsSelf reports whether a user is the person acting, or the admin behind them while they are
+// signed in as somebody else. A rule of "never their own" asks this, so that an admin cannot
+// get round it by impersonating.
+func (a Actor) IsSelf(userID string) bool {
+	return userID != "" && (userID == a.UserID || userID == a.ImpersonatorID)
+}

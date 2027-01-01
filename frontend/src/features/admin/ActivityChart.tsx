@@ -1,6 +1,7 @@
 import { Tooltip } from '@base-ui/react/tooltip'
 import type { Schema } from '@/api/client'
 import { dayOf } from '@/lib/date'
+import { count } from '@/lib/number'
 
 type Day = Schema['Day']
 
@@ -37,7 +38,7 @@ export function ActivityChart({ days }: { days: Day[] }) {
         >
           {[top, top / 2, 0].map((n) => (
             <span key={n} className="-my-2 bg-surface leading-4 max-sm:pr-1">
-              {n.toLocaleString('en-GB')}
+              {count(n)}
             </span>
           ))}
         </div>

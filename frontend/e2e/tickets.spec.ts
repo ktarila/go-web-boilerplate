@@ -15,6 +15,7 @@ test('a ticket is opened, answered and closed', async ({ page, browser }, info) 
   await form.getByLabel('Details').fill('Only a little, so far.')
   await form.getByRole('button', { name: 'Open the ticket' }).click()
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+  await expect(page).toHaveURL(/\/app\/tickets\/.+/)
   await checkPage(page)
 
   // The job told the admins. The email leads to the ticket.

@@ -3,7 +3,8 @@
 [[- else if .Is "yes or no"]]one.[[.JSON]] ? 'Yes' : 'No'
 [[- else if and (.Is "date") .Optional]]one.[[.JSON]] && dayOf(one.[[.JSON]])
 [[- else if .Is "date"]]dayOf(one.[[.JSON]])
-[[- else if .Is "whole number"]]one.[[.JSON]][[if .Optional]]?[[end]].toLocaleString()
+[[- else if and (.Is "whole number") .Optional]]one.[[.JSON]] && count(one.[[.JSON]])
+[[- else if .Is "whole number"]]count(one.[[.JSON]])
 [[- else]]one.[[.JSON]]
 [[- end]][[end -]]
 import { useState[[if .Beneath]], type ReactNode[[end]] } from 'react'
@@ -34,6 +35,9 @@ import { When } from '@/components/ui/When'
 import { given, useFilters } from '@/components/ui/filters'
 [[- if .Has "date"]]
 import { dayOf } from '@/lib/date'
+[[- end]]
+[[- if .Has "whole number"]]
+import { count } from '@/lib/number'
 [[- end]]
 import { NotAllowed } from '@/routes/ErrorPage'
 import { [[.One]]Form } from './[[.One]]Form'

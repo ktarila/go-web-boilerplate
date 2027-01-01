@@ -43,6 +43,10 @@ export const switchTheme = (page: Page): Promise<void> =>
 
 /** WCAG 2.2 AA in both themes, and nothing wider than the screen or cut off by its card. */
 export const checkPage = async (page: Page): Promise<void> => {
+  // From the top: a page that is scrolled has things under its bar, which count as too small.
+  await page.evaluate(() => {
+    scrollTo(0, 0)
+  })
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(page.getByText('Loading…')).toHaveCount(0)
   for (const theme of ['first', 'second']) {

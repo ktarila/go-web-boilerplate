@@ -98,6 +98,7 @@ By hand, in this order; each step compiles before the next:
    its line in `frontend/src/components/layout/menu.ts`.
 7. Tests with `apptest.New(t)`: each role allowed and refused, and invalid input. In
    `frontend/e2e/`: a spec that calls `checkPage`, and the menus in `pages.spec.ts`.
+   `frontend/src/routes/pages.test.ts` fails on a page that no spec names.
 
 These fail without a compile error:
 
@@ -105,8 +106,8 @@ These fail without a compile error:
   gives it to other roles.
 - **A form that loses what is being typed:** it is keyed by its record, which a live
   update replaces. Keep the form's own state.
-- **An admin deciding on their own record:** a "never their own" rule in a voter compares
-  the owner with `actor.UserID` and `actor.ImpersonatorID`.
+- **An admin deciding on their own record:** a "never their own" rule in a voter asks
+  `actor.IsSelf(owner)`, which also counts the admin behind somebody else's account.
 - **Tests that pass without running:** `go test` skips the database tests; use
   `make test-db`.
 
@@ -179,12 +180,15 @@ return exports.List(
 - **Refusals:** show each field's with `fieldError`, beside it. One no form shows, and any
   other, appears in the corner by itself.
 - **Logs:** `logger.WarnContext(ctx, …)`, never `logger.Warn(…)`, in anything a request or a job
-  runs. The context ties the line to its request, in the Dev toolbar and in production.
+  runs; a test fails on it. The context ties the line to its request, in the Dev toolbar and in production.
 - **Traces:** never by hand. The shared modules and every `http.Client` record the steps, and a test fails if a
   feature imports `internal/tracing`. Pass the `ctx` on, and that is all.
 - **Jobs:** enqueue in the transaction that causes them, and make the handler safe to
   run twice.
-- **One rule, one place:** a status, label or colour is worked out once and reused.
+- **One rule, one place:** a status, label or colour is worked out once and reused. Numbers and
+  dates are written by `frontend/src/lib/number.ts` and `date.ts`; ESLint refuses any other way.
+- **Nothing to remember at each place:** what every request, query or page needs goes in the layer
+  they all pass through, with a test that fails when something goes round it.
 - **UI:** use the shared `Card`, `Table`, `Button` and `PageHeader`; colours only from
   `frontend/src/styles/theme.css`. Flat: no shadows or gradients. Check every page at phone width.
 

@@ -5,6 +5,7 @@ import { api, body, type Schema } from '@/api/client'
 import { useCan } from '@/auth/can'
 import { download } from '@/lib/download'
 import { when } from '@/lib/date'
+import { count } from '@/lib/number'
 import { Button } from './Button'
 import { Card } from './Card'
 import { forExport } from './filters'
@@ -122,7 +123,7 @@ function Row({ x }: { x: Export }) {
           </span>
           {x.total > 0 && (
             <span className="text-[13px] text-fg-3 tabular-nums">
-              {x.progress.toLocaleString()} of {x.total.toLocaleString()} rows
+              {count(x.progress)} of {count(x.total)} rows
             </span>
           )}
         </p>
@@ -148,7 +149,7 @@ function Row({ x }: { x: Export }) {
       <span className="min-w-0 flex-[1_1_12rem]">
         <span className="block font-medium wrap-anywhere">{x.fileName}</span>
         <span className="text-[13px] text-fg-3">
-          {x.rows.toLocaleString()} rows
+          {count(x.rows)} rows
           {x.expiresAt && ` · the link works until ${when(x.expiresAt)}`}
         </span>
       </span>
