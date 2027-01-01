@@ -43,6 +43,7 @@ func Keep(
 			if err := Attach(ctx, q, actor, kind, id, ownerID); err != nil {
 				return nil, err
 			}
+			// In a loop: a form has a few files, and each is attached by itself.
 			if row, err = q.GetFile(ctx, id); err != nil {
 				return nil, err
 			}

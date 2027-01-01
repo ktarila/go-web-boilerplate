@@ -254,7 +254,8 @@ func (s *Users) Refresh(ctx context.Context, cookie string) (g Grant, err error)
 		}
 		if t.Replayed {
 			refused = true
-			s.Logger.Warn(
+			s.Logger.WarnContext(
+				ctx,
 				"a used sign-in cookie was sent again; its session is ended",
 				"session", t.SessionID,
 			)

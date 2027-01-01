@@ -131,11 +131,16 @@ func authenticate(base core.Base, next http.Handler) http.Handler {
 
 // gate enforces what a route declares, so no handler has to remember to.
 func gate(e route.Endpoint) http.Handler {
+	needs := needs(e)
 	if e.Auth == route.AuthPublic {
-		return e.Handler
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			noteAccess(r.Context(), needs, true)
+			e.Handler(w, r)
+		})
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		actor, ok := reqctx.Actor(r.Context())
+		noteAccess(r.Context(), needs, ok && e.Allows(actor))
 		switch {
 		case !ok:
 			core.WriteProblem(w, http.StatusUnauthorized, "Please sign in.")

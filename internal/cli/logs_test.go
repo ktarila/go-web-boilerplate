@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.opentelemetry.io/otel/trace"
+
 	"github.com/ktarila/go-web-boilerplate/internal/config"
 )
 
@@ -118,5 +120,37 @@ func TestSendingATestLineSaysWhetherItArrived(t *testing.T) {
 	status = http.StatusUnauthorized
 	if err := send(); err == nil || !strings.Contains(err.Error(), "401") {
 		t.Errorf("refused: %v", err)
+	}
+}
+
+func TestALineThatIsSentSaysWhichTraceItIsFrom(t *testing.T) {
+	var body string
+	collector := httptest.NewServer(
+		http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			b, _ := io.ReadAll(r.Body)
+			body = string(b)
+		}),
+	)
+	defer collector.Close()
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", collector.URL)
+	h, shutdown, err := (&App{}).shipLogs(
+		t.Context(),
+		slog.DiscardHandler,
+		&config.Config{Env: "prod", SendTelemetry: true},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := trace.TraceID([]byte("sixteen letters!"))
+	ctx := trace.ContextWithSpanContext(
+		t.Context(),
+		trace.NewSpanContext(trace.SpanContextConfig{TraceID: id, SpanID: trace.SpanID{1}}),
+	)
+	slog.New(h).WarnContext(ctx, "a used cookie")
+	if err := shutdown(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body, "a used cookie") || !strings.Contains(body, string(id[:])) {
+		t.Errorf("sent %q", body)
 	}
 }

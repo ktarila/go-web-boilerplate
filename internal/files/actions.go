@@ -139,6 +139,7 @@ func (f *Files) Sweep(ctx context.Context, actor domain.Actor) (removed int, err
 		}
 		var known []string
 		err := f.db.Read(ctx, func(q *store.Queries) (err error) {
+			// In a loop: each turn asks for 500 files at once.
 			known, err = q.KnownFiles(ctx, ids)
 			return err
 		})

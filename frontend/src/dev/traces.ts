@@ -14,7 +14,36 @@ export interface Step {
   path?: string
   sql?: string
   asked?: string
+  record?: string
   granted?: boolean
+  reason?: string
+}
+
+/** How a route decided whether to let its caller in. */
+export interface Gate {
+  needs: string
+  who: string
+  holds: string[] | null
+  allowed: boolean
+}
+
+/** One thing that people were told, in the app or by email. */
+export interface Told {
+  by: 'app' | 'email'
+  title: string
+  link?: string
+  to: string[]
+  note?: string
+}
+
+/** One line of the log. */
+export interface Line {
+  from: number
+  level: string
+  message: string
+  fields?: { name: string; value: string }[]
+  file?: string
+  line?: number
 }
 
 /** What one request or job did. */
@@ -28,6 +57,9 @@ export interface Trace {
   status?: number
   failed: boolean
   steps: Step[]
+  logs: Line[]
+  gate?: Gate
+  told: Told[]
   left?: number
 }
 
@@ -114,6 +146,24 @@ export type SeenStore = ReturnType<typeof createSeen>
 export const useSeen = (store: SeenStore): Seen => useSyncExternalStore(store.subscribe, store.get)
 
 export const queriesOf = (t: Trace): Step[] => t.steps.filter((s) => s.kind === 'query')
+
+/** As often as this, a query or a request looks like one for each row of a list. */
+export const MANY = 5
+
+/** Whether a query ran often enough to be in a loop. */
+export const loops = (t: Trace): boolean => grouped(queriesOf(t)).some((g) => g.times >= MANY)
+
+/** The routes that a page asked about many different things, such as each person in a list. */
+export const repeated = (here: Seen['here']): { name: string; times: number }[] => {
+  const by = new Map<string, Set<string>>()
+  for (const t of here) by.set(t.name, (by.get(t.name) ?? new Set()).add(t.address))
+  return [...by]
+    .filter(([name, addresses]) => name.includes('{') && addresses.size >= MANY)
+    .map(([name, addresses]) => ({ name, times: addresses.size }))
+}
+
+/** The lines that say something is wrong. */
+export const warningsOf = (t: Trace): Line[] => t.logs.filter((l) => /^(WARN|ERROR)/.test(l.level))
 
 export const total = (steps: Step[]): number => steps.reduce((sum, s) => sum + s.ms, 0)
 

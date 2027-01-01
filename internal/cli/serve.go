@@ -76,7 +76,8 @@ func (a *App) serve(ctx context.Context, migrate, worker bool) error {
 	defer stopLogs()
 	var recent *tracing.Recent
 	if !cfg.IsProd() {
-		recent = &tracing.Recent{} // for the toolbar
+		recent = &tracing.Recent{} // for the Dev toolbar
+		logs = slog.NewMultiHandler(logs, recent.Logs())
 	}
 	stopTraces, err := a.startTraces(ctx, cfg, recent, 5*time.Second)
 	if err != nil {

@@ -5,6 +5,7 @@ package authz
 
 import (
 	"context"
+	"reflect"
 
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
 	"github.com/ktarila/go-web-boilerplate/internal/tracing"
@@ -30,11 +31,13 @@ func Deny(reason string) Answer { return Answer{reason: reason} }
 type Voter[T any] struct {
 	vote func(actor domain.Actor, action Action, record T) Answer
 	at   tracing.Place
+	// record is the name of T, such as "users.User".
+	record string
 }
 
 // NewVoter makes a voter of a module's Vote function.
 func NewVoter[T any](vote func(domain.Actor, Action, T) Answer) Voter[T] {
-	return Voter[T]{vote, tracing.PlaceOf(vote)}
+	return Voter[T]{vote, tracing.PlaceOf(vote), reflect.TypeFor[T]().String()}
 }
 
 // Check is nil if the voter grants it, and otherwise why not: its reason, or
@@ -45,9 +48,9 @@ func (v Voter[T]) Check(
 	action Action,
 	record T,
 ) error {
-	done := tracing.Voter(ctx, v.at, string(action))
+	done := tracing.Voter(ctx, v.at, string(action), v.record)
 	a := v.vote(actor, action, record)
-	done(a.granted)
+	done(a.granted, a.reason)
 	switch {
 	case a.granted:
 		return nil

@@ -2,19 +2,21 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import {
   grouped,
+  loops,
+  MANY,
   ms,
   plural,
   queriesOf,
+  repeated,
   total,
   tree,
   useSeen,
+  warningsOf,
+  type Line,
   type SeenStore,
   type Step,
   type Trace,
 } from './traces'
-
-/** As often as this, a query looks like one inside a loop. */
-const MANY = 5
 
 const HIDDEN = 'toolbar-hidden'
 
@@ -95,6 +97,9 @@ export function Toolbar({ store }: { store: SeenStore }) {
   const queries = here.flatMap(queriesOf)
   const slowest = here.reduce<Trace | undefined>((a, b) => (a && a.ms >= b.ms ? a : b), undefined)
   const failed = here.filter((t) => (t.status ?? 0) >= 400).length
+  const again = repeated(here)
+  const inLoop = here.some(loops)
+  const warnings = here.flatMap(warningsOf).length
   const all: Trace[] = [...here, ...earlier, ...jobs]
   const shown = all.find((t) => t.id === chosen) ?? slowest ?? all[0]
   const show = (t: Trace): void => {
@@ -113,6 +118,11 @@ export function Toolbar({ store }: { store: SeenStore }) {
             aria-label="Requests and jobs"
             className="w-80 shrink-0 overflow-y-auto border-line max-md:h-1/3 max-md:w-full max-md:border-b md:border-r"
           >
+            {again.map(({ name, times }) => (
+              <p key={name} className="border-b border-line px-3 py-2 break-all">
+                <Warning>N+1?</Warning> {name} was asked {times} times. Ask for all of them at once.
+              </p>
+            ))}
             <Group title="This page" traces={here} shown={shown} onShow={show} />
             <Group title="Pages before" traces={earlier} shown={shown} onShow={show} />
             <Group title="Jobs" traces={jobs} shown={shown} onShow={show} />
@@ -131,7 +141,7 @@ export function Toolbar({ store }: { store: SeenStore }) {
           onClick={() => {
             setOpen(!open)
           }}
-          className="flex h-full min-w-0 grow items-center gap-6 px-3 max-sm:gap-4 text-left whitespace-nowrap"
+          className="flex h-full min-w-0 grow items-center gap-6 overflow-hidden px-3 max-sm:gap-4 text-left whitespace-nowrap"
         >
           <b>Dev toolbar</b>
           <span>{plural(here.length, 'request', 'requests')}</span>
@@ -143,6 +153,14 @@ export function Toolbar({ store }: { store: SeenStore }) {
           <span>
             {plural(queries.length, 'query', 'queries')}, {ms(total(queries))}
           </span>
+          {(again.length > 0 || inLoop) && (
+            <span className="bg-danger-soft px-1.5 text-danger-text">N+1?</span>
+          )}
+          {warnings > 0 && (
+            <span className="bg-danger-soft px-1.5 text-danger-text">
+              {plural(warnings, 'warning', 'warnings')}
+            </span>
+          )}
           {slowest && (
             <span className="truncate max-md:hidden">
               slowest: {slowest.name}, {ms(slowest.ms)}
@@ -194,7 +212,11 @@ function Group({
             >
               <span className="block break-all">{t.name.replace('/api/v1/', '/')}</span>
               <span className="text-fg-2">
-                <Outcome trace={t} /> {ms(t.ms)}, {plural(queriesOf(t).length, 'query', 'queries')}
+                <Outcome trace={t} /> {ms(t.ms)}, {plural(queriesOf(t).length, 'query', 'queries')}{' '}
+                {loops(t) && <Warning>N+1?</Warning>}{' '}
+                {warningsOf(t).length > 0 && (
+                  <Warning>{plural(warningsOf(t).length, 'warning', 'warnings')}</Warning>
+                )}
               </span>
             </button>
           </li>
@@ -212,11 +234,15 @@ function Outcome({ trace: t }: { trace: Trace }) {
 }
 
 function Detail({ trace: t }: { trace: Trace & { address?: string } }) {
-  const [tab, setTab] = useState<'steps' | 'queries'>('steps')
+  const [tab, setTab] = useState<'steps' | 'queries' | 'security' | 'told' | 'logs'>('steps')
   const queries = queriesOf(t)
+  const votes = t.steps.filter((s) => s.kind === 'voter')
   const tabs = [
     { key: 'steps', label: `Steps (${String(t.steps.length)})` },
     { key: 'queries', label: `Queries (${String(queries.length)})` },
+    { key: 'security', label: `Security (${String(votes.length + (t.gate ? 1 : 0))})` },
+    { key: 'told', label: `Notifications (${String(t.told.length)})` },
+    { key: 'logs', label: `Logs (${String(t.logs.length)})` },
   ] as const
   return (
     <div className="flex min-h-0 min-w-0 grow flex-col">
@@ -228,7 +254,7 @@ function Detail({ trace: t }: { trace: Trace & { address?: string } }) {
           <Outcome trace={t} /> in {ms(t.ms)}, {ms(total(queries))} of it in queries
           {t.requestId && `. In the log: request_id=${t.requestId}`}
         </p>
-        <div className="mt-2 flex gap-4">
+        <div className="mt-2 flex flex-wrap gap-x-4">
           {tabs.map(({ key, label }) => (
             <button
               key={key}
@@ -260,6 +286,12 @@ function Detail({ trace: t }: { trace: Trace & { address?: string } }) {
               <Code>{first.sql}</Code>
             </li>
           ))}
+        {tab === 'security' && <Security trace={t} votes={votes} />}
+        {tab === 'told' && <Notifications trace={t} />}
+        {tab === 'logs' && t.logs.map((l, i) => <LogRow key={i} line={l} />)}
+        {tab === 'logs' && t.logs.length === 0 && (
+          <li className="px-3 py-2">It wrote nothing to the log.</li>
+        )}
         {t.left && <li className="px-3 py-2">And {t.left} more steps, which were not kept.</li>}
       </ul>
     </div>
@@ -306,7 +338,86 @@ function StepRow({ step: s, of }: { step: Step & { depth: number }; of: Trace })
   )
 }
 
-function Place({ step: s }: { step: Step }) {
+/** What was checked before the request could do its work: the route's roles, then each voter. */
+function Security({ trace: t, votes }: { trace: Trace; votes: Step[] }) {
+  const g = t.gate
+  return (
+    <>
+      {g && (
+        <li className="border-b border-line px-3 py-2">
+          <p>
+            <Answer yes={g.allowed} /> <b>the route</b> needs {g.needs}
+          </p>
+          <p className="break-words text-fg-2">
+            Called by {g.who}
+            {g.holds && g.holds.length > 0 && `, with the roles ${g.holds.join(', ')}`}
+          </p>
+        </li>
+      )}
+      {votes.map((s) => (
+        <li key={s.id} className="border-b border-line px-3 py-2">
+          <p className="break-words">
+            <Answer yes={s.granted} /> <b>{s.asked}</b> on {s.record}, by {s.name}
+          </p>
+          <Place step={s} />
+          {s.reason && <p>{s.reason}</p>}
+        </li>
+      ))}
+      {votes.length === 0 && (
+        <li className="px-3 py-2">
+          No voter was asked{g && ', so only the route decided who may do this'}.
+        </li>
+      )}
+    </>
+  )
+}
+
+/** Who was told what, in the app and by email. */
+function Notifications({ trace: t }: { trace: Trace }) {
+  if (t.told.length === 0) return <li className="px-3 py-2">Nobody was told anything.</li>
+  return (
+    <>
+      {(t.failed || (t.status ?? 0) >= 400) && (
+        <li className="border-b border-line px-3 py-2">
+          <Warning>It failed</Warning>, so what it was about to send may have been undone.
+        </li>
+      )}
+      {t.told.map((told, i) => (
+        <li key={i} className="border-b border-line px-3 py-2">
+          <p className="break-words">
+            <span className="text-fg-3">{told.by === 'app' ? 'In the app' : 'Email'}</span>{' '}
+            <b>{told.title}</b> {told.link && <span className="text-fg-2">{told.link}</span>}
+          </p>
+          <p>To {plural(told.to.length, 'person', 'people')}</p>
+          <Code>{told.to.join('\n')}</Code>
+          {told.note && <p className="text-fg-2">{told.note}</p>}
+        </li>
+      ))}
+    </>
+  )
+}
+
+const Answer = ({ yes }: { yes: boolean | undefined }) =>
+  yes ? <span className="text-fg-2">granted</span> : <Warning>refused</Warning>
+
+/** One line of the log: what it says, then its fields, and where it was written. */
+function LogRow({ line: l }: { line: Line }) {
+  const wrong = /^(WARN|ERROR)/.test(l.level)
+  return (
+    <li className="border-b border-line px-3 py-2">
+      <p className="flex items-baseline justify-between gap-3">
+        <span className="min-w-0 break-words">
+          {wrong ? <Warning>{l.level}</Warning> : <span className="text-fg-3">{l.level}</span>}{' '}
+          <b>{l.message}</b> <Place step={l} />
+        </span>
+        <span className="shrink-0">at {ms(l.from)}</span>
+      </p>
+      <Code>{l.fields?.map((f) => `${f.name}=${f.value}`).join('\n')}</Code>
+    </li>
+  )
+}
+
+function Place({ step: s }: { step: Pick<Step, 'file' | 'line'> }) {
   if (!s.file) return null
   return (
     <span className="break-all text-fg-2">

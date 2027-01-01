@@ -60,6 +60,7 @@ func (e *Exports) audit() Source {
 			for {
 				var rows []store.ExportAuditRow
 				if err := e.db.Read(ctx, func(q *store.Queries) (err error) {
+					// In a loop: each turn is the next of many pages.
 					rows, err = q.ExportAudit(ctx, store.ExportAuditParams{
 						Before:    before,
 						Subject:   in.Subject,

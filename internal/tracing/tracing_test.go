@@ -93,7 +93,7 @@ func TestAStepSaysWhereItIs(t *testing.T) {
 func TestAVoterIsUnderTheOneActionInHand(t *testing.T) {
 	steps := record(t)
 	ctx, end := tracing.Command(t.Context(), "case:close")
-	ask := func() { tracing.Voter(ctx, tracing.PlaceOf(vote), "close")(false) }
+	ask := func() { tracing.Voter(ctx, tracing.PlaceOf(vote), "close", "cases.Case")(false, "") }
 
 	first, endFirst := tracing.Action(ctx, true)
 	ask()
@@ -124,7 +124,7 @@ func TestNothingIsRecordedOutsideATrace(t *testing.T) {
 	steps := record(t)
 	span, done := tracing.Action(t.Context(), true)
 	done(nil)
-	tracing.Voter(t.Context(), tracing.PlaceOf(vote), "close")(true)
+	tracing.Voter(t.Context(), tracing.PlaceOf(vote), "close", "cases.Case")(true, "")
 	ctx, end := tracing.Command(t.Context(), "job:run")
 	_, done = tracing.Action(tracing.Quiet(ctx), true)
 	done(nil)

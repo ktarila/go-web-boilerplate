@@ -4,10 +4,43 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/ktarila/go-web-boilerplate/internal/apptest"
 	"github.com/ktarila/go-web-boilerplate/internal/domain"
+	"github.com/ktarila/go-web-boilerplate/internal/reqctx"
+	"github.com/ktarila/go-web-boilerplate/internal/settings"
+	"github.com/ktarila/go-web-boilerplate/internal/store"
 )
+
+func TestSettingsReadTogetherAreTheSame(t *testing.T) {
+	a, ctx := apptest.New(t), t.Context()
+	err := a.DB.Read(ctx, func(q *store.Queries) error {
+		asked := 0
+		counted := reqctx.WithOnQuery(ctx, func(string, time.Duration) { asked++ })
+		one, err := settings.AppName.Get(counted, q)
+		if err != nil {
+			return err
+		}
+		together, err := settings.Together(counted, q)
+		if err != nil {
+			return err
+		}
+		before := asked
+		for range 3 {
+			if got, err := settings.AppName.Get(together, q); err != nil || got != one {
+				t.Errorf("%q and not %q, %v", got, one, err)
+			}
+		}
+		if before != 2 || asked != before {
+			t.Errorf("%d queries, then %d more", before, asked-before)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestSettings(t *testing.T) {
 	a, ctx := apptest.New(t), t.Context()

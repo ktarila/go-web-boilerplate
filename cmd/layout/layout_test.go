@@ -60,6 +60,12 @@ func TestLayout(t *testing.T) {
 			"log.Info(\n\t\"done\",\n\t\"first\", " + long + ",\n\t\"second\", " + long + ",\n)",
 		},
 		{
+			"with a context before its message too",
+			`log.InfoContext(ctx, "done", "first", ` + long + `, "second", ` + long + `)`,
+			"log.InfoContext(\n\tctx,\n\t\"done\",\n\t\"first\", " + long + ",\n\t\"second\", " +
+				long + ",\n)",
+		},
+		{
 			"and puts them back together",
 			"log.Info(\n\t\"done\",\n\t\"first\",\n\t" + long + ",\n\t\"second\",\n\t" + long +
 				",\n)",

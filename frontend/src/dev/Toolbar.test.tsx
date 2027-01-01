@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { Toolbar } from './Toolbar'
-import { createSeen, grouped, tree, type Step, type Trace } from './traces'
+import { createSeen, grouped, repeated, tree, type Step, type Trace } from './traces'
 
 const step = (id: string, more: Partial<Step> = {}): Step => ({
   id,
@@ -23,6 +23,8 @@ const trace = (id: string, more: Partial<Trace> = {}): Trace => ({
   status: 200,
   failed: false,
   steps: [],
+  logs: [],
+  told: [],
   ...more,
 })
 
@@ -47,6 +49,16 @@ test('a query that ran often is first', () => {
   ])
 })
 
+test('a request for each row of a list is noticed, and one that is repeated is not', () => {
+  const ask = (name: string, address: string) => ({ ...trace('a', { name }), page: '/', address })
+  const rows = ['1', '2', '3', '4', '5'].map((id) => ask('GET /people/{id}', `/people/${id}`))
+  const again = rows.map(() => ask('GET /pages/{id}', '/pages/1'))
+  const searches = rows.map((r) => ask('GET /users', `/users?q=${r.address}`))
+  expect(repeated([...rows, ...again, ...searches])).toEqual([
+    { name: 'GET /people/{id}', times: 5 },
+  ])
+})
+
 test('requests are by the page that made them, and not those of another tab', async () => {
   vi.useFakeTimers()
   const store = createSeen(() => Promise.resolve([trace('a'), trace('bb'), trace('ccc')]))
@@ -64,9 +76,27 @@ test('the bar opens on the slowest request, with its steps and queries', async (
   const slow = trace('users', {
     ms: 40,
     status: 403,
+    gate: { needs: 'one of the roles admin', who: 'user 7', holds: ['user'], allowed: false },
+    told: [{ by: 'email', title: 'A new user', to: ['ada@example.com', 'bola@example.com'] }],
+    logs: [
+      {
+        from: 3,
+        level: 'WARN',
+        message: 'the cookie was used',
+        fields: [{ name: 'session', value: '12' }],
+        file: 'internal/users.go',
+        line: 9,
+      },
+    ],
     steps: [
       step('h', { kind: 'handler', name: 'api.listUsers', file: 'internal/api.go', line: 12 }),
-      step('v', { kind: 'voter', name: 'users.Vote', within: 'h', asked: 'user.list' }),
+      step('v', {
+        kind: 'voter',
+        name: 'users.Vote',
+        within: 'h',
+        asked: 'user.list',
+        reason: 'Ask an admin.',
+      }),
       ...['1', '2', '3', '4', '5'].map((id) => step(id, { name: 'GetUser', sql: 'SELECT 1' })),
     ],
   })
@@ -84,8 +114,24 @@ test('the bar opens on the slowest request, with its steps and queries', async (
   expect(screen.getByText('SELECT 1')).toBeVisible()
   expect(screen.getByText('Is it in a loop?')).toBeVisible()
 
+  await userEvent.click(screen.getByRole('button', { name: 'Security (2)' }))
+  expect(screen.getByText(/needs one of the roles admin/)).toBeVisible()
+  expect(screen.getByText('Called by user 7, with the roles user')).toBeVisible()
+  expect(screen.getByText('Ask an admin.')).toBeVisible()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Notifications (1)' }))
+  expect(screen.getByText('A new user')).toBeVisible()
+  expect(screen.getByText('To 2 people')).toBeVisible()
+  expect(screen.getByText('It failed')).toBeVisible()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Logs (1)' }))
+  expect(screen.getByText('the cookie was used')).toBeVisible()
+  expect(screen.getByText('session=12')).toBeVisible()
+  expect(screen.getByText('internal/users.go:9')).toBeVisible()
+  expect(screen.getByRole('button', { name: /2 requests.*N\+1\?.*1 warning/ })).toBeVisible()
+
   await userEvent.keyboard('{Escape}')
-  expect(screen.queryByText('SELECT 1')).toBeNull()
+  expect(screen.queryByText('the cookie was used')).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Hide' }))
   expect(screen.queryByRole('region', { name: 'Dev toolbar' })).toBeNull()
 })

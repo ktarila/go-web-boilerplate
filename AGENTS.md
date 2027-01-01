@@ -167,11 +167,19 @@ return exports.List(
 - **Lists:** search, filter, sort and page in SQL (`count(*) OVER ()`, `LIMIT`,
   `OFFSET`). Filters live in the address (`useFilters`). What narrows a list is said once,
   in its `Search` struct: the route, the page and the spreadsheet all read it.
+- **No N+1:** a page makes as many queries and requests for 500 rows as for 5.
+  - Queries: never one for each row. Join, or ask for all with `WHERE id = ANY (@ids)`.
+    `internal/loops_test.go` fails on a query in a loop.
+  - Requests: a component shown in each row fetches nothing. Put what it needs in the answer of
+    the list, or ask for all the rows at once.
+  - Look at the Dev toolbar with a full page of rows. It warns of both.
 - **Permissions:** enforce in the route and the voter. Hide any link or button the
   person cannot use, or disable it with the reason shown. A page asks `useCan('listUsers')`,
   never the name of a role.
 - **Refusals:** show each field's with `fieldError`, beside it. One no form shows, and any
   other, appears in the corner by itself.
+- **Logs:** `logger.WarnContext(ctx, …)`, never `logger.Warn(…)`, in anything a request or a job
+  runs. The context ties the line to its request, in the Dev toolbar and in production.
 - **Jobs:** enqueue in the transaction that causes them, and make the handler safe to
   run twice.
 - **One rule, one place:** a status, label or colour is worked out once and reused.

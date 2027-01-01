@@ -185,7 +185,8 @@ func (q *Queue) RunOnce(ctx context.Context) (bool, error) {
 	}
 	err = q.db.InTx(quiet, domain.Job("jobs"), func(tx *store.Queries) error {
 		if runErr != nil {
-			q.logger.Warn(
+			q.logger.WarnContext(
+				traced,
 				"job failed",
 				"job", row.ID,
 				"kind", row.Kind,
@@ -205,7 +206,8 @@ func (q *Queue) RunOnce(ctx context.Context) (bool, error) {
 func (q *Queue) run(ctx context.Context, r Running) (note string, err error) {
 	defer func() {
 		if v := recover(); v != nil {
-			q.logger.Error(
+			q.logger.ErrorContext(
+				ctx,
 				"job panicked",
 				"job", r.ID,
 				"kind", r.Kind,

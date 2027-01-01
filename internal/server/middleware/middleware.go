@@ -42,7 +42,8 @@ func Recover(logger *slog.Logger) func(http.Handler) http.Handler {
 				if v == http.ErrAbortHandler {
 					panic(v)
 				}
-				logger.Error(
+				logger.ErrorContext(
+					r.Context(),
 					"panic",
 					"request_id", reqctx.RequestID(r.Context()),
 					"method", r.Method,
@@ -80,6 +81,7 @@ func RequestLog(logger *slog.Logger) func(http.Handler) http.Handler {
 				}
 				queries.Add(1)
 				ms := float64(took.Microseconds()) / 1000
+				// Without the context: a trace has its queries already.
 				logger.Debug("query", "request_id", id, "name", name, "ms", ms)
 			})
 
@@ -88,7 +90,8 @@ func RequestLog(logger *slog.Logger) func(http.Handler) http.Handler {
 				if status == 0 {
 					status = http.StatusOK
 				}
-				logger.Info(
+				logger.InfoContext(
+					r.Context(),
 					"request",
 					"request_id", id,
 					"method", r.Method,

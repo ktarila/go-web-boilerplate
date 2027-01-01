@@ -8,6 +8,7 @@ package notify
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/ktarila/go-web-boilerplate/internal/postgres"
 	"github.com/ktarila/go-web-boilerplate/internal/settings"
 	"github.com/ktarila/go-web-boilerplate/internal/store"
+	"github.com/ktarila/go-web-boilerplate/internal/tracing"
 )
 
 var emailToo = settings.Bool(
@@ -67,10 +69,17 @@ func (n *Notifier) Send(ctx context.Context, q *store.Queries, users []string, m
 	if err != nil {
 		return err
 	}
+	// Each email reads settings too.
+	if ctx, err = settings.Together(ctx, q); err != nil {
+		return err
+	}
 	email, err := emailToo.Get(ctx, q)
 	if err != nil {
 		return err
 	}
+	tracing.Tell(ctx, "app", len(people), func() tracing.Told {
+		return told(people, len(users), email, m)
+	})
 	for _, p := range people {
 		if err := q.InsertNotification(ctx, store.InsertNotificationParams{
 			ID:     domain.NewID(),
@@ -103,6 +112,24 @@ func (n *Notifier) Send(ctx context.Context, q *store.Queries, users []string, m
 		}
 	}
 	return nil
+}
+
+// told is what the Dev toolbar shows of a message.
+func told(people []store.ListRecipientsRow, asked int, email bool, m Message) tracing.Told {
+	out := tracing.Told{Title: m.Title, Link: m.Link, To: []string{}}
+	for _, p := range people {
+		out.To = append(out.To, p.Name+" <"+p.Email+">")
+	}
+	if n := asked - len(people); n > 0 {
+		out.Note = fmt.Sprintf("%d passed over: not active, or listed twice. ", n)
+	}
+	switch {
+	case m.NoEmail:
+		out.Note += "Not emailed: this message is only for the app."
+	case !email:
+		out.Note += "Not emailed: the setting “" + emailToo.Label + "” is off."
+	}
+	return out
 }
 
 // WithRole is the ids of the active users who hold the role.

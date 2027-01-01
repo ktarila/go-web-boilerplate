@@ -13,11 +13,13 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	sdk "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/ktarila/go-web-boilerplate/internal/reqctx"
 )
 
 const (
-	// keep is how many traces are remembered, and mostSteps how many steps of each.
-	keep      = 100
+	// most is how many traces are remembered, and mostSteps how many steps of each.
+	most      = 100
 	mostSteps = 1000
 )
 
@@ -39,6 +41,9 @@ type Trace struct {
 	Status    int       `json:"status,omitempty"`
 	Failed    bool      `json:"failed"`
 	Steps     []Step    `json:"steps"` // in the order they began
+	Logs      []Line    `json:"logs"`  // the lines of the log it wrote
+	Gate      *Gate     `json:"gate,omitempty"`
+	Told      []Told    `json:"told"`
 	// Left is how many steps there were no room for.
 	Left int `json:"left,omitempty"`
 
@@ -61,7 +66,9 @@ type Step struct {
 	Path    string `json:"path,omitempty"`
 	SQL     string `json:"sql,omitempty"` // without its arguments
 	Asked   string `json:"asked,omitempty"`
+	Record  string `json:"record,omitempty"` // the type of what a voter was asked about
 	Granted bool   `json:"granted,omitempty"`
+	Reason  string `json:"reason,omitempty"`
 }
 
 // OnStart makes room for a trace.
@@ -71,15 +78,23 @@ func (r *Recent) OnStart(_ context.Context, s sdk.ReadWriteSpan) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.traces = append(r.traces, &Trace{
+	t := &Trace{
 		ID:    s.SpanContext().TraceID().String(),
 		Name:  s.Name(),
 		At:    s.StartTime(),
 		Steps: []Step{},
+		Logs:  []Line{},
+		Told:  []Told{},
 		root:  s.SpanContext().SpanID(),
-	})
-	if len(r.traces) > keep {
-		r.traces = slices.Delete(r.traces, 0, len(r.traces)-keep)
+	}
+	for _, a := range s.Attributes() {
+		if a.Key == "app.request_id" {
+			t.RequestID = a.Value.AsString()
+		}
+	}
+	r.traces = append(r.traces, t)
+	if len(r.traces) > most {
+		r.traces = slices.Delete(r.traces, 0, len(r.traces)-most)
 	}
 }
 
@@ -114,8 +129,6 @@ func (t *Trace) finish(s sdk.ReadOnlySpan, ms float64) {
 			t.Kind = "request"
 		case "app.job.kind":
 			t.Kind = "job"
-		case "app.request_id":
-			t.RequestID = a.Value.AsString()
 		case "http.response.status_code":
 			t.Status = int(a.Value.AsInt64())
 		}
@@ -161,6 +174,10 @@ func stepOf(s sdk.ReadOnlySpan, t *Trace, ms float64) Step {
 			step.SQL = a.Value.AsString()
 		case "app.action":
 			step.Kind, step.Asked = "voter", a.Value.AsString()
+		case "app.record":
+			step.Record = a.Value.AsString()
+		case "app.reason":
+			step.Reason = a.Value.AsString()
 		case "app.granted":
 			step.Granted = a.Value.AsBool()
 		case "app.job.kind":
@@ -168,6 +185,18 @@ func stepOf(s sdk.ReadOnlySpan, t *Trace, ms float64) Step {
 		}
 	}
 	return step
+}
+
+// of is the trace that ctx is in, or nil. By the time the request log writes its line the
+// trace is over, and the context has the request's id and no longer the trace's.
+func (r *Recent) of(ctx context.Context) *Trace {
+	request, id := reqctx.RequestID(ctx), trace.SpanContextFromContext(ctx).TraceID()
+	for _, t := range slices.Backward(r.traces) {
+		if id.IsValid() && t.ID == id.String() || !id.IsValid() && request != "" && t.RequestID == request {
+			return t
+		}
+	}
+	return nil
 }
 
 // Shutdown has nothing to do.
@@ -184,7 +213,11 @@ func (r *Recent) List() []Trace {
 	for _, t := range slices.Backward(r.traces) {
 		if t.done {
 			copied := *t
-			copied.Steps = slices.Clone(t.Steps)
+			copied.Steps, copied.Logs = slices.Clone(t.Steps), slices.Clone(t.Logs)
+			copied.Told = slices.Clone(t.Told)
+			for i, told := range copied.Told {
+				copied.Told[i].To = slices.Clone(told.To)
+			}
 			out = append(out, copied)
 		}
 	}

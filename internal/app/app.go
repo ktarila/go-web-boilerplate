@@ -199,6 +199,9 @@ type Public struct {
 // Public is what anyone may know about the app.
 func (a *App) Public(ctx context.Context) (p Public, err error) {
 	err = a.DB.Read(ctx, func(q *store.Queries) error {
+		if ctx, err = settings.Together(ctx, q); err != nil {
+			return err
+		}
 		if p.Name, err = settings.AppName.Get(ctx, q); err != nil {
 			return err
 		}

@@ -131,7 +131,8 @@ func (b *Base) Fail(w http.ResponseWriter, r *http.Request, err error) {
 		// nobody is there to read it, and nothing is wrong on our side.
 		w.WriteHeader(statusClientGone)
 	default:
-		b.Logger.Error(
+		b.Logger.ErrorContext(
+			r.Context(),
 			"unhandled error",
 			"request_id", reqctx.RequestID(r.Context()),
 			"method", r.Method,

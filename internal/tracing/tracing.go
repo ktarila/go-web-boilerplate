@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"net/http"
 	"sync"
-	"sync/atomic"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -22,9 +21,6 @@ import (
 	sdk "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
 )
-
-// showSQL is whether a query's step has its text, which is for who is building the app.
-var showSQL atomic.Bool
 
 // Start records traces until stop. It keeps the newest in recent, unless that is nil, and if
 // send is true it sends them to where the standard OTEL_EXPORTER_OTLP_ variables say. Until
@@ -46,7 +42,7 @@ func Start(
 		}
 		options = append(options, sdk.WithBatcher(exporter))
 	}
-	showSQL.Store(recent != nil)
+	detail.Store(recent)
 	provider := sdk.NewTracerProvider(options...)
 	otel.SetTracerProvider(provider)
 	return provider.Shutdown, nil
@@ -61,6 +57,23 @@ type work struct {
 	// handler is the step of the route's handler, and method its name.
 	handler trace.Span
 	method  string
+	// notified and emailed are how many people it told.
+	notified, emailed int
+}
+
+// told puts on the span how many people were told, if any were.
+func (w *work) told(span trace.Span) {
+	if w == nil {
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.notified > 0 {
+		span.SetAttributes(attribute.Int("app.notified", w.notified))
+	}
+	if w.emailed > 0 {
+		span.SetAttributes(attribute.Int("app.emailed", w.emailed))
+	}
 }
 
 type workKey struct{}
@@ -134,6 +147,7 @@ func Request(
 	)
 	return ctx, func(status int) {
 		span.SetAttributes(attribute.Int("http.response.status_code", status))
+		workOf(ctx).told(span)
 		if status >= http.StatusInternalServerError {
 			span.SetStatus(codes.Error, "")
 		}
@@ -144,7 +158,10 @@ func Request(
 // Command starts the trace of a command.
 func Command(ctx context.Context, name string) (_ context.Context, done func(error)) {
 	ctx, span := begin(ctx, name, trace.SpanKindInternal, attribute.String("app.command", name))
-	return ctx, func(err error) { end(span, err) }
+	return ctx, func(err error) {
+		workOf(ctx).told(span)
+		end(span, err)
+	}
 }
 
 // Job starts the trace of one try at a background job. A job that a command runs is part of
@@ -158,7 +175,10 @@ func Job(ctx context.Context, kind, id string, try int) (_ context.Context, done
 		attribute.String("app.job.id", id),
 		attribute.Int("app.job.try", try),
 	)
-	return ctx, func(err error) { end(span, err) }
+	return ctx, func(err error) {
+		workOf(ctx).told(span)
+		end(span, err)
+	}
 }
 
 // Quiet is for bookkeeping, such as looking for a job: what runs with it is no step.
@@ -242,12 +262,16 @@ func (w *work) leave() {
 	w.action = nil
 }
 
-// Voter makes a voter's answer a step. A voter is asked within a transaction, whose context
+// Voter makes a voter's answer a step. record is the type of what it was asked about. A voter is asked within a transaction, whose context
 // does not reach it, so the step goes under the action in hand. If there are several at
 // once, nobody can say which, and it goes under what ctx is in.
-func Voter(ctx context.Context, at Place, action string) (done func(granted bool)) {
+func Voter(
+	ctx context.Context,
+	at Place,
+	action, record string,
+) (done func(granted bool, reason string)) {
 	if !trace.SpanFromContext(ctx).IsRecording() {
-		return func(bool) {}
+		return func(bool, string) {}
 	}
 	if work := workOf(ctx); work != nil {
 		work.mu.Lock()
@@ -256,9 +280,16 @@ func Voter(ctx context.Context, at Place, action string) (done func(granted bool
 		}
 		work.mu.Unlock()
 	}
-	about := append(at.attributes(), attribute.String("app.action", action))
+	about := append(
+		at.attributes(),
+		attribute.String("app.action", action),
+		attribute.String("app.record", record),
+	)
 	_, span := step(ctx, at.short(), trace.SpanKindInternal, about...)
-	return func(granted bool) {
+	return func(granted bool, reason string) {
+		if detail.Load() != nil && reason != "" {
+			span.SetAttributes(attribute.String("app.reason", reason))
+		}
 		span.SetAttributes(attribute.Bool("app.granted", granted))
 		span.End()
 	}
@@ -274,7 +305,7 @@ func Query(ctx context.Context, name, sql string) (done func(error)) {
 		attribute.String("db.system.name", "postgresql"),
 		attribute.String("db.query.summary", name),
 	}
-	if showSQL.Load() {
+	if detail.Load() != nil {
 		about = append(about, attribute.String("db.query.text", withoutName(sql)))
 	}
 	if at, ok := callerIn("internal/store"); ok {

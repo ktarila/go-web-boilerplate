@@ -150,11 +150,20 @@ func parse(src []byte) (*page, error) {
 // paired keeps each name with its value in a log: log.Info("request", "path", path, …).
 func (p *page) paired(call *ast.CallExpr, args []item) []item {
 	f, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok || !slices.Contains([]string{"Debug", "Info", "Warn", "Error"}, f.Sel.Name) || len(args)%2 == 0 {
+	if !ok {
 		return args
 	}
-	out := args[:1:1]
-	for i := 1; i < len(args); i += 2 {
+	first := 1 // the message, after the context if there is one
+	level, withContext := strings.CutSuffix(f.Sel.Name, "Context")
+	if withContext {
+		first = 2
+	}
+	if !slices.Contains([]string{"Debug", "Info", "Warn", "Error"}, level) ||
+		len(args) < first || (len(args)-first)%2 != 0 {
+		return args
+	}
+	out := args[:first:first]
+	for i := first; i < len(args); i += 2 {
 		name, value := args[i], args[i+1]
 		if text, ok := name.node.(*ast.BasicLit); !ok || text.Kind != token.STRING || p.comment(name.to, value.from) {
 			return args

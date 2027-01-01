@@ -57,7 +57,7 @@ type Value[T any] struct{ Definition }
 // Get is the setting's value now: the admin's, or the default.
 func (v Value[T]) Get(ctx context.Context, q *store.Queries) (T, error) {
 	var zero T
-	raw, err := q.GetSetting(ctx, v.Key)
+	raw, err := saved(ctx, q, v.Key)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return v.fallback.(T), nil
 	}

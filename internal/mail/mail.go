@@ -16,6 +16,7 @@ import (
 	"github.com/ktarila/go-web-boilerplate/internal/postgres"
 	"github.com/ktarila/go-web-boilerplate/internal/settings"
 	"github.com/ktarila/go-web-boilerplate/internal/store"
+	"github.com/ktarila/go-web-boilerplate/internal/tracing"
 )
 
 var (
@@ -72,6 +73,9 @@ func Enqueue(ctx context.Context, q *store.Queries, to string, c Content) error 
 	if err != nil {
 		return err
 	}
+	tracing.Tell(ctx, "email", 1, func() tracing.Told {
+		return tracing.Told{Title: c.Subject, To: []string{to}}
+	})
 	return q.InsertEmail(ctx, store.InsertEmailParams{
 		ID:        domain.NewID(),
 		ToAddress: to,
@@ -120,7 +124,7 @@ func (o *Outbox) SendNext(ctx context.Context) (bool, error) {
 	more, err := o.deliver(ctx)
 	var refused *undelivered
 	if errors.As(err, &refused) {
-		o.logger.Warn("email not sent", "error", refused.error)
+		o.logger.WarnContext(ctx, "email not sent", "error", refused.error)
 		return true, nil
 	}
 	return more, err
