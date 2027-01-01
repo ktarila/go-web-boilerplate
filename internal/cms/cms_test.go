@@ -269,6 +269,19 @@ func TestTheFooterIsChecked(t *testing.T) {
 	if site, err = a.CMS.Site(ctx); err != nil || site.Header[0] != want.Header[0] || site.Note != "Hello" {
 		t.Errorf("saved: %+v, %v", site, err)
 	}
+
+	// A request that leaves the links out is refused, and one that says "none" is not.
+	_, err = a.CMS.SaveSite(ctx, apptest.Admin, cms.Site{})
+	if !errors.As(err, &fields) || fields["header"] == "" || fields["footer"] == "" {
+		t.Errorf("nothing sent: %v", err)
+	}
+	if site, err = a.CMS.Site(ctx); err != nil || len(site.Header) != 1 || len(site.Footer) != 1 {
+		t.Errorf("after nothing sent: %+v, %v", site, err)
+	}
+	none := cms.Site{Header: []cms.SiteLink{}, Footer: []cms.SiteLink{}}
+	if _, err := a.CMS.SaveSite(ctx, apptest.Admin, none); err != nil {
+		t.Errorf("no links: %v", err)
+	}
 }
 
 func TestTheLandingBlocksAreCheckedAndTheHomeCanBeReset(t *testing.T) {

@@ -16,6 +16,13 @@ type Site struct {
 }
 
 func (s *Site) check(c checker) {
+	// Left out is not the same as none: saving would take every link off the website.
+	if s.Header == nil {
+		c.Add("header", "Send the header's links, or an empty list for none.")
+	}
+	if s.Footer == nil {
+		c.Add("footer", "Send the footer's links, or an empty list for none.")
+	}
 	c.Counts(s)
 	for i := range s.Header {
 		c.link(fmt.Sprintf("header.%d", i), &s.Header[i])

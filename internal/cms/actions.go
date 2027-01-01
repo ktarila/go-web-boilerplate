@@ -358,12 +358,6 @@ func (m *CMS) SaveSite(ctx context.Context, actor domain.Actor, in Site) (Site, 
 	if err := may.Check(ctx, actor, Edit, nil); err != nil {
 		return Site{}, err
 	}
-	if in.Header == nil {
-		in.Header = []SiteLink{}
-	}
-	if in.Footer == nil {
-		in.Footer = []SiteLink{}
-	}
 	c := newChecker()
 	in.check(c)
 	if err := c.Err(); err != nil {
