@@ -91,7 +91,7 @@ export function Toolbar({ store, ask }: { store: SeenStore; ask: Ask }) {
         onClick={() => {
           hide(false)
         }}
-        className={cn(PLACE, 'left-0 h-8 bg-ink px-3 font-mono text-xs text-on-ink')}
+        className={cn(PLACE, 'right-0 h-8 bg-ink px-3 font-mono text-xs text-on-ink')}
       >
         Dev toolbar
       </button>
